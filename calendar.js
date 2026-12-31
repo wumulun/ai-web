@@ -284,6 +284,9 @@
     els.themeIconSun.style.display = theme === 'dark' ? 'block' : 'none';
     els.themeIconMoon.style.display = theme === 'light' ? 'block' : 'none';
     localStorage.setItem('mkt_theme', theme);
+    if (window.PwaHelper) {
+      window.PwaHelper.syncThemeColorMeta();
+    }
     if (window.MarketApp && calState.activeTab === 'markets') {
       window.MarketApp.redraw();
     }

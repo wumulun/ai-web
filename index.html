@@ -2,29 +2,57 @@
 <html lang="zh-CN" data-theme="dark" data-color-scheme="cn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>通用日历 · 全球核心指数与加密看板</title>
   <meta name="description" content="多功能通用日历（公历农历、节气节日、本地日程、日期计算）与全球核心股指（A股/港股/美股/欧亚）及主流虚拟货币实时行情走势看板。" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Crect x='6' y='8' width='20' height='18' rx='3' fill='none' stroke='%2338bdf8' stroke-width='2.2'/%3E%3Cline x1='6' y1='14' x2='26' y2='14' stroke='%2338bdf8' stroke-width='2'/%3E%3Cline x1='11' y1='5' x2='11' y2='10' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cline x1='21' y1='5' x2='21' y2='10' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='20' r='2.3' fill='%23f43f5e'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+
+  <!-- PWA & Mobile Fullscreen / Safe Area Configuration -->
+  <meta name="theme-color" content="#080d17" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AI行情日历" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Global App Header & Primary Tab Navigation -->
     <header class="topbar">
-      <div class="brand-group">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="3" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-            <path d="M8 16l2.5-2.5 2.5 2 3.5-3.5" />
-          </svg>
+      <div class="topbar-row-main">
+        <div class="brand-group">
+          <img class="brand-icon-img" src="./icons/icon-192.png" alt="" width="36" height="36" />
+          <div>
+            <h1 class="brand-title">AI Web 工作台</h1>
+            <p class="brand-subtitle">通用日历 · 全球核心指数与虚拟货币行情</p>
+          </div>
         </div>
-        <div>
-          <h1 class="brand-title">AI Web 工作台</h1>
-          <p class="brand-subtitle">通用日历 · 全球核心指数与虚拟货币行情</p>
+
+        <div class="toolbar-actions">
+          <div class="live-clock tabular" id="global-clock" title="当前北京时间">--:--:--</div>
+          <button id="btn-install-app" class="chip-btn accent-chip install-btn" type="button" title="安装到手机或电脑桌面" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>安装 App</span>
+          </button>
+          <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯" hidden>
+            <span class="color-indicator"></span>
+            <span id="color-mode-label">红涨绿跌</span>
+          </button>
+          <button id="btn-theme" class="icon-btn square" type="button" title="切换深色/浅色主题" aria-label="切换深色或浅色主题">
+            <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -47,24 +75,19 @@
           <span>全球指数 &amp; 加密</span>
         </button>
       </nav>
-
-      <div class="toolbar-actions">
-        <div class="live-clock tabular" id="global-clock" title="当前北京时间">--:--:--</div>
-        <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯" hidden>
-          <span class="color-indicator"></span>
-          <span id="color-mode-label">红涨绿跌</span>
-        </button>
-        <button id="btn-theme" class="icon-btn square" type="button" title="切换深色/浅色主题" aria-label="切换深色或浅色主题">
-          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41 1.41M19.07 4.93l-1.41 1.41" />
-          </svg>
-          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-        </button>
-      </div>
     </header>
+
+    <!-- Dismissible PWA Install Hint Banner -->
+    <div class="pwa-install-banner" id="pwa-install-banner" hidden>
+      <div class="pwa-banner-left">
+        <img src="./icons/icon-192.png" alt="" width="28" height="28" />
+        <span id="pwa-banner-text">可安装到手机主屏幕，像原生 App 一样全屏快速打开</span>
+      </div>
+      <div class="pwa-banner-actions">
+        <button id="pwa-banner-action" class="chip-btn accent-chip" type="button">查看安装方法</button>
+        <button id="pwa-banner-close" class="icon-btn square" type="button" title="暂时隐藏提示" aria-label="关闭安装提示">×</button>
+      </div>
+    </div>
 
     <!-- ===================================================================
          VIEW 1: UNIVERSAL CALENDAR (DEFAULT ACTIVE)
@@ -221,10 +244,10 @@
 
         <div class="refresh-control" title="自动刷新频率">
           <select id="refresh-interval" aria-label="自动刷新间隔">
-            <option value="15">15秒刷新</option>
-            <option value="30" selected>30秒刷新</option>
-            <option value="60">60秒刷新</option>
-            <option value="0">暂停自动</option>
+            <option value="15">15秒</option>
+            <option value="30" selected>30秒</option>
+            <option value="60">60秒</option>
+            <option value="0">暂停</option>
           </select>
           <button id="btn-refresh" class="icon-btn" type="button" title="立即刷新行情">
             <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -236,7 +259,7 @@
         </div>
       </section>
 
-      <!-- Market Overview Summary Strip -->
+      <!-- Market Overview Summary Strip (Swipeable Row on Mobile) -->
       <section class="overview-strip" aria-label="市场核心概览">
         <div class="stat-tile">
           <span class="stat-label">沪深两市成交额</span>
@@ -267,7 +290,7 @@
           <span class="stat-sub tabular" id="stat-top-loser-sub">等待行情...</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">更新时间（北京时间）</span>
+          <span class="stat-label">更新时间（北京）</span>
           <strong class="stat-value tabular" id="stat-updated-at">--:--:--</strong>
           <span class="stat-sub tabular" id="stat-countdown">自动刷新已就绪</span>
         </div>
@@ -278,9 +301,9 @@
         <span id="notice-text"></span>
       </div>
 
-      <!-- Main Layout: Interactive Detail Chart + Comparison Panel -->
+      <!-- Main Layout: Interactive Detail Chart + Collapsible Ranking Panel -->
       <section class="workspace-hero" aria-label="行情详情与涨跌对比">
-        <article class="panel detail-panel">
+        <article class="panel detail-panel" id="detail-panel">
           <div class="detail-header">
             <div class="detail-identity">
               <div class="detail-title-row">
@@ -330,50 +353,108 @@
           </div>
         </article>
 
-        <!-- Cross-Market Daily Change Ranking -->
-        <aside class="panel comparison-panel">
-          <div class="panel-header">
-            <div>
+        <!-- Cross-Market Daily Change Ranking (Collapsible on Mobile) -->
+        <aside class="panel comparison-panel" id="comparison-panel">
+          <button class="panel-header-btn" id="btn-toggle-ranking" type="button" aria-expanded="true">
+            <div class="panel-header-text">
               <h3>涨跌幅排行对比</h3>
               <p class="panel-sub" id="comparison-sub">当前筛选范围内资产强弱一览</p>
             </div>
-          </div>
+            <span class="chevron-icon" aria-hidden="true">▾</span>
+          </button>
           <div class="comparison-list" id="comparison-list"></div>
         </aside>
       </section>
 
-      <!-- Asset Cards Section -->
-      <section class="cards-section" aria-label="行情卡片列表">
+      <!-- Categorized & Collapsible Index Sections -->
+      <section class="cards-section" aria-label="分类指数与虚拟货币行情">
         <div class="section-bar">
           <div class="filter-tabs" role="tablist" aria-label="市场分类筛选">
-            <button class="filter-btn active" data-market="all" role="tab" aria-selected="true">全部标的 <span class="count-tag">27</span></button>
-            <button class="filter-btn" data-market="CN" role="tab" aria-selected="false">A股核心 <span class="count-tag">8</span></button>
-            <button class="filter-btn" data-market="HK" role="tab" aria-selected="false">港股核心 <span class="count-tag">4</span></button>
-            <button class="filter-btn" data-market="GLOBAL" role="tab" aria-selected="false">全球国家指数 <span class="count-tag">9</span></button>
+            <button class="filter-btn active" data-market="all" role="tab" aria-selected="true">全部 <span class="count-tag">27</span></button>
+            <button class="filter-btn" data-market="CN" role="tab" aria-selected="false">A股 <span class="count-tag">8</span></button>
+            <button class="filter-btn" data-market="HK" role="tab" aria-selected="false">港股 <span class="count-tag">4</span></button>
+            <button class="filter-btn" data-market="GLOBAL" role="tab" aria-selected="false">全球指数 <span class="count-tag">9</span></button>
             <button class="filter-btn" data-market="CRYPTO" role="tab" aria-selected="false">虚拟货币 <span class="count-tag">6</span></button>
           </div>
-          <div class="sort-control">
-            <label for="sort-select">排序</label>
-            <select id="sort-select">
-              <option value="default">默认权重</option>
-              <option value="pct-desc">涨幅从高到低</option>
-              <option value="pct-asc">跌幅从高到低</option>
-              <option value="turnover-desc">成交额从高到低</option>
-            </select>
+
+          <div class="section-actions">
+            <button id="btn-toggle-all-groups" class="chip-btn" type="button">全部折叠</button>
+            <div class="sort-control">
+              <label for="sort-select">排序</label>
+              <select id="sort-select">
+                <option value="default">默认权重</option>
+                <option value="pct-desc">涨幅降序</option>
+                <option value="pct-asc">跌幅降序</option>
+                <option value="turnover-desc">成交额降序</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div class="cards-grid" id="cards-grid"></div>
+        <div class="market-groups" id="market-groups"></div>
       </section>
     </main>
 
     <footer class="site-footer">
       <p>日历日程仅保存在您的本地浏览器中；市场与加密行情直连公开数据源（东方财富、腾讯财经、Binance / OKX），仅供参考，不构成投资建议。</p>
-      <p class="footer-meta">托管于 GitHub Pages · <a href="https://github.com/wumulun/ai-web" target="_blank" rel="noopener noreferrer">wumulun/ai-web</a></p>
+      <p class="footer-meta">PWA 应用 · 托管于 GitHub Pages · <a href="https://github.com/wumulun/ai-web" target="_blank" rel="noopener noreferrer">wumulun/ai-web</a></p>
     </footer>
   </div>
 
-  <script src="./calendar.js?v=5"></script>
-  <script src="./markets.js?v=5"></script>
+  <!-- PWA Installation Guide Modal -->
+  <div class="pwa-modal" id="pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title" hidden>
+    <div class="pwa-modal-backdrop" id="pwa-modal-backdrop"></div>
+    <div class="pwa-modal-sheet">
+      <div class="pwa-modal-head">
+        <div class="pwa-modal-app">
+          <img src="./icons/icon-192.png" alt="" width="44" height="44" />
+          <div>
+            <h2 id="pwa-modal-title">安装到桌面（PWA 全屏模式）</h2>
+            <p>支持 iOS / Android / 电脑桌面，无浏览器地址栏全屏体验</p>
+          </div>
+        </div>
+        <button id="pwa-modal-close" class="icon-btn square" type="button" aria-label="关闭窗口">×</button>
+      </div>
+
+      <div class="pwa-inapp-warn" id="pwa-inapp-warn" hidden>
+        检测到你当前处于微信 / 飞书等内置浏览器中，请先点击右上角「···」选择<strong>“在 Safari / 系统浏览器中打开”</strong>，再按下方步骤添加到主屏幕。
+      </div>
+
+      <button id="pwa-native-install-btn" class="pwa-primary-btn" type="button" hidden>
+        一键安装到桌面
+      </button>
+
+      <div class="pwa-guide-tabs" role="tablist">
+        <button class="pwa-guide-tab active" data-os="ios" role="tab" aria-selected="true">iOS (Safari)</button>
+        <button class="pwa-guide-tab" data-os="android" role="tab" aria-selected="false">Android (Chrome/Edge)</button>
+        <button class="pwa-guide-tab" data-os="desktop" role="tab" aria-selected="false">电脑桌面</button>
+      </div>
+
+      <div class="pwa-guide-body">
+        <ol class="pwa-guide-panel" data-os="ios">
+          <li><strong>使用 Safari 打开本页面</strong>（iOS 仅 Safari 支持直接添加到主屏幕全屏运行）。</li>
+          <li>点击底部工具栏正中央的<strong>「分享」按钮 ⬆️</strong>（方框带向上箭头图标）。</li>
+          <li>在弹出菜单中向上滑动，点击<strong>「添加到主屏幕」➕</strong>。</li>
+          <li>点击右上角<strong>「添加」</strong>即可在桌面看到 <strong>AI行情日历</strong> 图标，点击后全屏打开并自动适配刘海与灵动岛安全区。</li>
+        </ol>
+
+        <ol class="pwa-guide-panel" data-os="android" hidden>
+          <li>使用 <strong>Chrome / Edge / 系统浏览器</strong> 打开本页面。</li>
+          <li>如果上方出现<strong>「一键安装到桌面」</strong>按钮，直接点击即可完成安装。</li>
+          <li>或者点击浏览器右上角<strong>「⋮」菜单</strong>，选择<strong>「安装应用」</strong>或<strong>「添加到主屏幕」</strong>。</li>
+          <li>确认后桌面会生成独立 App 图标，支持全屏无地址栏浏览。</li>
+        </ol>
+
+        <ol class="pwa-guide-panel" data-os="desktop" hidden>
+          <li><strong>Chrome / Edge</strong>：点击浏览器地址栏最右侧的<strong>「安装」图标（带向下箭头的屏幕）</strong>，或在右上角菜单中选择「安装 AI Web」。</li>
+          <li><strong>macOS Safari</strong>：点击顶部菜单栏的<strong>「文件」→「添加到程序坞…」</strong>，即可像原生桌面应用一样在 Dock 栏独立窗口运行。</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <script src="./pwa.js?v=6"></script>
+  <script src="./calendar.js?v=6"></script>
+  <script src="./markets.js?v=6"></script>
 </body>
 </html>

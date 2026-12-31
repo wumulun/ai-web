@@ -53,6 +53,27 @@
     if (a.altSecid) SECID_TO_ID[a.altSecid] = a.id;
   });
 
+  const CATEGORY_GROUPS = [
+    { key: 'CN', title: 'A股核心指数', badgeCls: 'cn', sub: '沪深京主要宽基与科技基准' },
+    { key: 'HK', title: '港股核心指数', badgeCls: 'hk', sub: '恒生系蓝筹、科技与中资股' },
+    { key: 'GLOBAL', title: '全球国家指数', badgeCls: 'global', sub: '欧美及亚太主要经济体股市' },
+    { key: 'CRYPTO', title: '主流虚拟货币', badgeCls: 'crypto', sub: '24小时全天候数字资产行情' },
+  ];
+
+  const COLLAPSED_STORAGE_KEY = 'aiweb_collapsed_groups_v1';
+
+  function loadInitialCollapsedGroups() {
+    try {
+      const saved = localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch (_) { /* ignore */ }
+    // On mobile phones, start with CN expanded and other 3 groups collapsed for fast scanning
+    if (window.innerWidth <= 768) {
+      return { CN: false, HK: true, GLOBAL: true, CRYPTO: true };
+    }
+    return { CN: false, HK: false, GLOBAL: false, CRYPTO: false };
+  }
+
   const state = {
     initialized: false,
     isActive: false,
@@ -63,6 +84,8 @@
     timeframe: '1d',
     marketFilter: 'all',
     sortBy: 'default',
+    collapsedGroups: loadInitialCollapsedGroups(),
+    rankingCollapsed: window.innerWidth <= 768,
     refreshSec: 30,
     countdown: 30,
     lastUpdated: null,
@@ -103,6 +126,7 @@
     statCountdown: $('stat-countdown'),
     noticeBanner: $('notice-banner'),
     noticeText: $('notice-text'),
+    detailPanel: $('detail-panel'),
     detailMarketBadge: $('detail-market-badge'),
     detailName: $('detail-name'),
     detailCode: $('detail-code'),
@@ -128,9 +152,12 @@
     mLow: $('m-low'),
     mAmp: $('m-amp'),
     mTurnover: $('m-turnover'),
+    comparisonPanel: $('comparison-panel'),
+    btnToggleRanking: $('btn-toggle-ranking'),
     comparisonSub: $('comparison-sub'),
     comparisonList: $('comparison-list'),
-    cardsGrid: $('cards-grid'),
+    marketGroups: $('market-groups'),
+    btnToggleAllGroups: $('btn-toggle-all-groups'),
     sortSelect: $('sort-select'),
   };
 
@@ -1105,81 +1132,152 @@
   }
 
   function updateCardSparkline(id) {
-    const el = els.cardsGrid.querySelector(`.index-card[data-id="${id}"] .card-sparkline`);
+    const el = els.marketGroups.querySelector(`.index-card[data-id="${id}"] .card-sparkline`);
     if (el) el.innerHTML = buildSparklineSvg(id);
   }
 
-  function renderCards() {
-    let list = getFilteredAssets();
+  function saveCollapsedGroups() {
+    try {
+      localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(state.collapsedGroups));
+    } catch (_) { /* ignore */ }
+  }
 
-    if (state.sortBy !== 'default') {
-      list = [...list].sort((a, b) => {
-        const qa = state.quotes[a.id];
-        const qb = state.quotes[b.id];
-        if (state.sortBy === 'pct-desc') return (qb?.pct ?? -999) - (qa?.pct ?? -999);
-        if (state.sortBy === 'pct-asc') return (qa?.pct ?? 999) - (qb?.pct ?? 999);
-        if (state.sortBy === 'turnover-desc') return (qb?.turnover ?? -1) - (qa?.turnover ?? -1);
-        return 0;
-      });
+  function sortList(list) {
+    if (state.sortBy === 'default') return list;
+    return [...list].sort((a, b) => {
+      const qa = state.quotes[a.id];
+      const qb = state.quotes[b.id];
+      if (state.sortBy === 'pct-desc') return (qb?.pct ?? -999) - (qa?.pct ?? -999);
+      if (state.sortBy === 'pct-asc') return (qa?.pct ?? 999) - (qb?.pct ?? 999);
+      if (state.sortBy === 'turnover-desc') return (qb?.turnover ?? -1) - (qa?.turnover ?? -1);
+      return 0;
+    });
+  }
+
+  function renderCardHtml(item) {
+    const q = state.quotes[item.id];
+    const cls = dirClass(q?.pct);
+    const tone = dirTone(q?.pct);
+    const selected = item.id === state.selectedId ? 'selected' : '';
+    const bCls = badgeClass(item.market);
+    const diffDec = item.decimals || 2;
+
+    let rangePos = 50;
+    if (q && q.high !== null && q.low !== null && q.high > q.low && q.price !== null) {
+      rangePos = Math.max(0, Math.min(100, ((q.price - q.low) / (q.high - q.low)) * 100));
     }
 
-    els.cardsGrid.innerHTML = list
-      .map((item) => {
-        const q = state.quotes[item.id];
-        const cls = dirClass(q?.pct);
-        const tone = dirTone(q?.pct);
-        const selected = item.id === state.selectedId ? 'selected' : '';
-        const bCls = badgeClass(item.market);
-        const diffDec = item.decimals || 2;
+    const turnoverText = item.isCrypto
+      ? `24H ${fmtTurnover(q?.turnover, true)}`
+      : `额 ${fmtTurnover(q?.turnover, false)}`;
 
-        let rangePos = 50;
-        if (q && q.high !== null && q.low !== null && q.high > q.low && q.price !== null) {
-          rangePos = Math.max(0, Math.min(100, ((q.price - q.low) / (q.high - q.low)) * 100));
-        }
+    return `
+      <article class="index-card ${tone} ${selected}" data-id="${item.id}" role="button" tabindex="0">
+        <div class="card-top">
+          <div class="card-id-col">
+            <div class="card-name">${item.name}</div>
+            <div class="card-code">${item.code}</div>
+          </div>
+          <span class="market-badge ${bCls}">${item.region}</span>
+        </div>
 
-        const turnoverText = item.isCrypto
-          ? `24H额 ${fmtTurnover(q?.turnover, true)}`
-          : `成交额 ${fmtTurnover(q?.turnover, false)}`;
+        <div class="card-price-row tabular">
+          <div class="card-price ${cls}">${fmtAssetPrice(q?.price, item)}</div>
+          <div class="card-change-stack">
+            <span class="card-pct ${cls}">${fmtSigned(q?.pct, '%')}</span>
+            <span class="card-diff ${cls}">${fmtSigned(q?.change, '', diffDec)}</span>
+          </div>
+        </div>
+
+        <div class="card-sparkline">${buildSparklineSvg(item.id)}</div>
+
+        <div class="range-block tabular">
+          <div class="range-labels">
+            <span>低 ${fmtAssetPrice(q?.low, item)}</span>
+            <span>高 ${fmtAssetPrice(q?.high, item)}</span>
+          </div>
+          <div class="range-track">
+            <div class="range-fill" style="width:${rangePos.toFixed(1)}%"></div>
+            <div class="range-dot" style="left:${rangePos.toFixed(1)}%"></div>
+          </div>
+        </div>
+
+        <div class="card-footer tabular">
+          <span>${turnoverText}</span>
+          <span>振 ${q && q.amplitude !== null ? q.amplitude.toFixed(2) + '%' : '--'}</span>
+        </div>
+      </article>
+    `;
+  }
+
+  function updateToggleAllBtn() {
+    if (!els.btnToggleAllGroups) return;
+    const activeGroups = CATEGORY_GROUPS.filter(
+      (g) => state.marketFilter === 'all' || state.marketFilter === g.key
+    );
+    const anyExpanded = activeGroups.some((g) => !state.collapsedGroups[g.key]);
+    els.btnToggleAllGroups.textContent = anyExpanded ? '全部折叠' : '全部展开';
+  }
+
+  function renderCards() {
+    const groupsToRender = CATEGORY_GROUPS.filter(
+      (g) => state.marketFilter === 'all' || state.marketFilter === g.key
+    );
+
+    els.marketGroups.innerHTML = groupsToRender
+      .map((group) => {
+        const items = sortList(ASSETS.filter((a) => a.market === group.key));
+        const isCollapsed = state.marketFilter === 'all' && Boolean(state.collapsedGroups[group.key]);
+
+        const loaded = items.map((i) => state.quotes[i.id]).filter(Boolean);
+        let up = 0;
+        let down = 0;
+        let sumPct = 0;
+        loaded.forEach((q) => {
+          if (q.pct > 0) up++;
+          else if (q.pct < 0) down++;
+          if (Number.isFinite(q.pct)) sumPct += q.pct;
+        });
+        const avgPct = loaded.length > 0 ? sumPct / loaded.length : null;
+        const avgCls = dirClass(avgPct);
+        const summaryHtml = loaded.length > 0
+          ? `<span class="group-stat-pill tabular"><b class="is-up">${up}涨</b> / <b class="is-down">${down}跌</b></span>
+             <span class="group-avg-pill tabular ${avgCls}">均 ${fmtSigned(avgPct, '%')}</span>`
+          : `<span class="group-stat-pill">${items.length} 只</span>`;
 
         return `
-          <article class="index-card ${tone} ${selected}" data-id="${item.id}" role="button" tabindex="0">
-            <div class="card-top">
-              <div>
-                <div class="card-name">${item.name}</div>
-                <div class="card-code">${item.code}</div>
+          <section class="market-group ${isCollapsed ? 'is-collapsed' : ''}" data-group="${group.key}">
+            <button class="market-group-header" type="button" data-toggle-group="${group.key}" aria-expanded="${!isCollapsed}">
+              <div class="group-title-left">
+                <span class="group-dot dot-${group.badgeCls}"></span>
+                <div class="group-title-text">
+                  <span class="group-title">${group.title}</span>
+                  <span class="group-count tabular">${items.length}</span>
+                  <span class="group-sub">${group.sub}</span>
+                </div>
               </div>
-              <span class="market-badge ${bCls}">${item.region}</span>
-            </div>
-
-            <div class="card-price-row tabular">
-              <div class="card-price ${cls}">${fmtAssetPrice(q?.price, item)}</div>
-              <div class="card-change-stack">
-                <span class="card-pct ${cls}">${fmtSigned(q?.pct, '%')}</span>
-                <span class="card-diff ${cls}">${fmtSigned(q?.change, '', diffDec)}</span>
+              <div class="group-header-right">
+                ${summaryHtml}
+                <span class="chevron-icon" aria-hidden="true">▾</span>
               </div>
-            </div>
-
-            <div class="card-sparkline">${buildSparklineSvg(item.id)}</div>
-
-            <div class="range-block tabular">
-              <div class="range-labels">
-                <span>低 ${fmtAssetPrice(q?.low, item)}</span>
-                <span>高 ${fmtAssetPrice(q?.high, item)}</span>
-              </div>
-              <div class="range-track">
-                <div class="range-fill" style="width:${rangePos.toFixed(1)}%"></div>
-                <div class="range-dot" style="left:${rangePos.toFixed(1)}%"></div>
+            </button>
+            <div class="market-group-body">
+              <div class="cards-grid">
+                ${items.map(renderCardHtml).join('')}
               </div>
             </div>
-
-            <div class="card-footer tabular">
-              <span>${turnoverText}</span>
-              <span>振幅 ${q && q.amplitude !== null ? q.amplitude.toFixed(2) + '%' : '--'}</span>
-            </div>
-          </article>
+          </section>
         `;
       })
       .join('');
+
+    updateToggleAllBtn();
+  }
+
+  function applyRankingCollapseState() {
+    if (!els.comparisonPanel || !els.btnToggleRanking) return;
+    els.comparisonPanel.classList.toggle('is-collapsed', state.rankingCollapsed);
+    els.btnToggleRanking.setAttribute('aria-expanded', String(!state.rankingCollapsed));
   }
 
   function renderDetailHeader() {
@@ -1578,13 +1676,16 @@
   // Interactions & Lifecycle
   // =========================================================================
 
-  function selectAsset(id) {
+  function selectAsset(id, scrollToChart = false) {
     if (!ASSET_MAP[id]) return;
     state.selectedId = id;
     renderDetailHeader();
     renderCards();
     renderComparison();
     loadDetailChart(false);
+    if (scrollToChart && window.innerWidth <= 860 && els.detailPanel) {
+      els.detailPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function applyColorScheme(scheme) {
@@ -1595,14 +1696,44 @@
   }
 
   function bindEvents() {
-    els.cardsGrid.addEventListener('click', (e) => {
+    // Collapsible group header toggle & card selection
+    els.marketGroups.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('[data-toggle-group]');
+      if (toggleBtn) {
+        const key = toggleBtn.dataset.toggleGroup;
+        state.collapsedGroups[key] = !state.collapsedGroups[key];
+        saveCollapsedGroups();
+        renderCards();
+        return;
+      }
       const card = e.target.closest('.index-card');
-      if (card) selectAsset(card.dataset.id);
+      if (card) selectAsset(card.dataset.id, true);
     });
+
+    if (els.btnToggleAllGroups) {
+      els.btnToggleAllGroups.addEventListener('click', () => {
+        const activeGroups = CATEGORY_GROUPS.filter(
+          (g) => state.marketFilter === 'all' || state.marketFilter === g.key
+        );
+        const anyExpanded = activeGroups.some((g) => !state.collapsedGroups[g.key]);
+        activeGroups.forEach((g) => {
+          state.collapsedGroups[g.key] = anyExpanded;
+        });
+        saveCollapsedGroups();
+        renderCards();
+      });
+    }
+
+    if (els.btnToggleRanking) {
+      els.btnToggleRanking.addEventListener('click', () => {
+        state.rankingCollapsed = !state.rankingCollapsed;
+        applyRankingCollapseState();
+      });
+    }
 
     els.comparisonList.addEventListener('click', (e) => {
       const row = e.target.closest('.comp-row');
-      if (row) selectAsset(row.dataset.id);
+      if (row) selectAsset(row.dataset.id, true);
     });
 
     document.querySelectorAll('.filter-btn').forEach((btn) => {
@@ -1614,6 +1745,9 @@
         btn.classList.add('active');
         btn.setAttribute('aria-selected', 'true');
         state.marketFilter = btn.dataset.market;
+        if (state.marketFilter !== 'all') {
+          state.collapsedGroups[state.marketFilter] = false;
+        }
         renderCards();
         renderComparison();
       });
@@ -1693,6 +1827,7 @@
     if (!state.initialized) {
       state.initialized = true;
       applyColorScheme(localStorage.getItem('mkt_color_scheme') || 'cn');
+      applyRankingCollapseState();
       bindEvents();
       renderCards();
       renderComparison();
