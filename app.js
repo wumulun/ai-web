@@ -462,11 +462,11 @@
       if (amp === null && high !== null && low !== null && prevClose) {
         amp = ((high - low) / prevClose) * 100;
       }
-      // Tencent f[37] is in 万元 for A-shares; for HK indices it may be 元 or 0
+      // Tencent f[37] is reported in 万元 for both A-share and HK indices
       const rawTurnover = parseNum(f[37]);
       let turnover = null;
       if (rawTurnover !== null && rawTurnover > 0) {
-        turnover = item.market === 'CN' ? rawTurnover * 1e4 : rawTurnover;
+        turnover = rawTurnover * 1e4;
       }
 
       results[item.id] = {
