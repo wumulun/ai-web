@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body>
   <div class="app-shell">
@@ -72,7 +72,14 @@
             <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
             <polyline points="16 7 22 7 22 13" />
           </svg>
-          <span>全球指数 &amp; 加密</span>
+          <span>指数 &amp; 加密</span>
+        </button>
+        <button class="primary-tab" id="tab-vault" data-tab="vault" role="tab" aria-selected="false" aria-controls="view-vault">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>个人记录</span>
         </button>
       </nav>
     </header>
@@ -395,6 +402,254 @@
       </section>
     </main>
 
+    <!-- ===================================================================
+         VIEW 3: PERSONAL VAULT (SPENDING QUOTA, BOOKS SYNC, ASSET SHEET)
+         =================================================================== -->
+    <main id="view-vault" class="tab-view" role="tabpanel" aria-labelledby="tab-vault" hidden>
+      <!-- Lock Screen (Default until unlocked) -->
+      <section class="vault-lock-wrap" id="vault-lock-screen">
+        <div class="panel vault-lock-card">
+          <div class="vault-lock-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2.5" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              <circle cx="12" cy="16.5" r="1.5" />
+            </svg>
+          </div>
+          <h2>个人私密记录空间</h2>
+          <p class="vault-lock-desc">消费额度、书单同步与个人资产表仅保存在你的私有 Cloudflare D1 数据库中；公开仓库不包含任何个人数据与密码。</p>
+
+          <form class="vault-login-form" id="vault-login-form">
+            <label class="vault-field">
+              <span>Cloudflare Worker API 地址</span>
+              <input id="vault-api-url" type="url" placeholder="https://ai-web-vault-api.你的子域.workers.dev" autocomplete="url" />
+            </label>
+            <label class="vault-field">
+              <span>个人解锁口令</span>
+              <input id="vault-passcode" type="password" placeholder="输入你设置的私有口令" autocomplete="current-password" />
+            </label>
+            <label class="vault-checkbox">
+              <input id="vault-remember" type="checkbox" checked />
+              <span>记住当前设备（7 天免重复输入，可随时手动锁定）</span>
+            </label>
+            <div class="vault-error" id="vault-login-error" hidden></div>
+            <button id="vault-btn-unlock" class="pwa-primary-btn" type="submit">解锁云端数据</button>
+          </form>
+
+          <div class="vault-divider"><span>或先在本机体验</span></div>
+          <button id="vault-btn-local" class="chip-btn vault-local-btn" type="button">暂用本机浏览器存储进入（支持后续一键迁移至 D1）</button>
+        </div>
+      </section>
+
+      <!-- Unlocked Vault Workspace -->
+      <section class="vault-workspace" id="vault-workspace" hidden>
+        <!-- Vault Top Control Bar -->
+        <div class="vault-topbar">
+          <div class="vault-subtabs" role="tablist" aria-label="个人记录子模块">
+            <button class="vault-subtab active" data-subtab="budget" role="tab" aria-selected="true">消费额度</button>
+            <button class="vault-subtab" data-subtab="books" role="tab" aria-selected="false">书单同步</button>
+            <button class="vault-subtab" data-subtab="assets" role="tab" aria-selected="false">个人资产表</button>
+          </div>
+
+          <div class="vault-actions">
+            <span class="vault-mode-pill" id="vault-mode-badge">本机隐私模式</span>
+            <button id="vault-btn-sync-up" class="chip-btn accent-chip" type="button" hidden>迁移本地数据至云端</button>
+            <button id="vault-btn-mask" class="chip-btn" type="button" title="隐藏或显示真实金额">
+              <span id="vault-mask-label">金额打码</span>
+            </button>
+            <button id="vault-btn-export" class="chip-btn" type="button" title="导出 JSON 备份">导出</button>
+            <button id="vault-btn-lock" class="chip-btn danger-chip" type="button" title="立即清除会话并锁定">锁定</button>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW A: SPENDING QUOTA -->
+        <div class="vault-subview" id="vault-panel-budget">
+          <div class="vault-two-col">
+            <section class="panel vault-card">
+              <div class="vault-card-head">
+                <div class="budget-month-nav">
+                  <button id="budget-prev-month" class="icon-btn square" type="button" aria-label="上个月">‹</button>
+                  <strong class="tabular" id="budget-month-label">----</strong>
+                  <button id="budget-next-month" class="icon-btn square" type="button" aria-label="下个月">›</button>
+                </div>
+                <form class="budget-limit-form" id="budget-limit-form">
+                  <input id="budget-limit-input" type="number" step="100" min="0" placeholder="月预算(元)" aria-label="月度预算金额" />
+                  <button class="chip-btn accent-chip" type="submit">保存额度</button>
+                </form>
+              </div>
+
+              <div class="vault-kpi-grid">
+                <div class="vault-kpi"><span>本月额度</span><strong class="vault-kpi-val tabular" id="budget-limit-val">--</strong></div>
+                <div class="vault-kpi"><span>已消费</span><strong class="vault-kpi-val tabular" id="budget-spent-val">--</strong></div>
+                <div class="vault-kpi"><span>剩余可用</span><strong class="vault-kpi-val tabular" id="budget-left-val">--</strong></div>
+              </div>
+
+              <div class="vault-progress-wrap">
+                <div class="vault-progress-head tabular">
+                  <span id="budget-pct-label">等待设置预算</span>
+                </div>
+                <div class="vault-progress-track">
+                  <div class="vault-progress-fill" id="budget-bar-fill" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div class="budget-cats-section">
+                <h4>分类占比</h4>
+                <div class="budget-cat-bars" id="budget-cat-bars"></div>
+              </div>
+            </section>
+
+            <section class="panel vault-card">
+              <h3>记一笔 &amp; 消费明细</h3>
+              <form class="vault-inline-form" id="expense-form">
+                <div class="vault-form-grid-2">
+                  <input id="exp-date" type="date" required aria-label="消费日期" />
+                  <select id="exp-category" aria-label="消费分类">
+                    <option value="food">餐饮</option>
+                    <option value="transport">交通</option>
+                    <option value="shopping">购物</option>
+                    <option value="fixed">固定支出</option>
+                    <option value="entertainment">娱乐</option>
+                    <option value="other">其他</option>
+                  </select>
+                </div>
+                <div class="vault-form-grid-2">
+                  <input id="exp-title" type="text" placeholder="项目名称（如：午餐/地铁/房租）" maxlength="40" required />
+                  <input id="exp-amount" type="number" step="0.01" min="0.01" placeholder="金额（元）" required />
+                </div>
+                <div class="vault-form-submit-row">
+                  <input id="exp-note" type="text" placeholder="备注（可选）" maxlength="80" />
+                  <button class="chip-btn accent-chip" type="submit">记入本月</button>
+                </div>
+              </form>
+
+              <ul class="vault-list" id="expense-list"></ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW B: READING LIST SYNC -->
+        <div class="vault-subview" id="vault-panel-books" hidden>
+          <div class="vault-kpi-grid books-kpi-grid">
+            <div class="vault-kpi"><span>全部书目</span><strong class="vault-kpi-val tabular" id="books-stat-total">0</strong></div>
+            <div class="vault-kpi"><span>正在阅读</span><strong class="vault-kpi-val tabular is-accent" id="books-stat-reading">0</strong></div>
+            <div class="vault-kpi"><span>已读完</span><strong class="vault-kpi-val tabular is-down" id="books-stat-done">0</strong></div>
+            <div class="vault-kpi"><span>想读清单</span><strong class="vault-kpi-val tabular" id="books-stat-want">0</strong></div>
+          </div>
+
+          <div class="vault-two-col">
+            <section class="panel vault-card">
+              <h3>添加书目</h3>
+              <form class="vault-inline-form" id="book-form">
+                <input id="book-title" type="text" placeholder="书名 *" maxlength="80" required />
+                <div class="vault-form-grid-2">
+                  <input id="book-author" type="text" placeholder="作者（可选）" maxlength="40" />
+                  <select id="book-status" aria-label="阅读状态">
+                    <option value="reading">在读</option>
+                    <option value="want" selected>想读</option>
+                    <option value="done">已读</option>
+                  </select>
+                </div>
+                <div class="vault-form-grid-2">
+                  <select id="book-rating" aria-label="个人评分">
+                    <option value="0">暂未评分</option>
+                    <option value="5">★★★★★ 5分力荐</option>
+                    <option value="4">★★★★☆ 4分很好</option>
+                    <option value="3">★★★☆☆ 3分不错</option>
+                    <option value="2">★★☆☆☆ 2分一般</option>
+                    <option value="1">★☆☆☆☆ 1分不推荐</option>
+                  </select>
+                  <button class="chip-btn accent-chip" type="submit">加入书单</button>
+                </div>
+                <input id="book-note" type="text" placeholder="一句话书评 / 摘录笔记（可选）" maxlength="160" />
+              </form>
+            </section>
+
+            <section class="panel vault-card">
+              <div class="books-toolbar">
+                <div class="filter-tabs">
+                  <button class="filter-btn book-filter-btn active" data-book-filter="all" type="button">全部</button>
+                  <button class="filter-btn book-filter-btn" data-book-filter="reading" type="button">在读</button>
+                  <button class="filter-btn book-filter-btn" data-book-filter="want" type="button">想读</button>
+                  <button class="filter-btn book-filter-btn" data-book-filter="done" type="button">已读</button>
+                </div>
+                <input id="book-search" class="vault-search-input" type="search" placeholder="搜索书名/作者..." />
+              </div>
+              <div class="books-grid" id="books-list"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW C: REAL ASSET SHEET -->
+        <div class="vault-subview" id="vault-panel-assets" hidden>
+          <section class="panel vault-card">
+            <div class="vault-kpi-grid">
+              <div class="vault-kpi highlight-kpi">
+                <span>净资产（折合人民币）</span>
+                <strong class="vault-kpi-val big tabular" id="asset-net-worth">--</strong>
+              </div>
+              <div class="vault-kpi">
+                <span>总资产</span>
+                <strong class="vault-kpi-val tabular" id="asset-total">--</strong>
+              </div>
+              <div class="vault-kpi">
+                <span>总负债</span>
+                <strong class="vault-kpi-val tabular" id="asset-liability">--</strong>
+              </div>
+            </div>
+
+            <div class="asset-alloc-section">
+              <div class="asset-alloc-bar" id="asset-alloc-bar"></div>
+              <div class="asset-alloc-legend" id="asset-alloc-legend"></div>
+            </div>
+
+            <div class="fx-bar">
+              <span>折算参考汇率：1 USD =</span>
+              <input id="fx-usd-input" type="number" step="0.01" min="0.1" aria-label="美元汇率" />
+              <span>CNY · 1 HKD =</span>
+              <input id="fx-hkd-input" type="number" step="0.01" min="0.1" aria-label="港元汇率" />
+              <span>CNY</span>
+              <button id="fx-save-btn" class="chip-btn" type="button">应用</button>
+            </div>
+          </section>
+
+          <div class="vault-two-col">
+            <section class="panel vault-card">
+              <h3>录入资产 / 负债账户</h3>
+              <form class="vault-inline-form" id="asset-form">
+                <input id="asset-name" type="text" placeholder="账户名称（如：招行活期 / 沪深300ETF / BTC钱包 / 信用卡）" maxlength="50" required />
+                <div class="vault-form-grid-2">
+                  <select id="asset-category" aria-label="资产类别">
+                    <option value="cash">活期现金</option>
+                    <option value="fixed_income">稳健理财/固收</option>
+                    <option value="equity">股票/基金</option>
+                    <option value="crypto">加密资产</option>
+                    <option value="other_asset">其他资产</option>
+                    <option value="liability">负债/信用卡</option>
+                  </select>
+                  <select id="asset-currency" aria-label="币种">
+                    <option value="CNY">CNY (¥)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="HKD">HKD (HK$)</option>
+                  </select>
+                </div>
+                <div class="vault-form-grid-2">
+                  <input id="asset-amount" type="number" step="0.01" min="0" placeholder="真实金额 *" required />
+                  <button class="chip-btn accent-chip" type="submit">保存账户</button>
+                </div>
+                <input id="asset-note" type="text" placeholder="备注（如：存放平台/到期日，可选）" maxlength="80" />
+              </form>
+            </section>
+
+            <section class="panel vault-card">
+              <h3>资产明细（点击「改」快速更新余额）</h3>
+              <ul class="vault-list" id="assets-list"></ul>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
     <footer class="site-footer">
       <p>日历日程仅保存在您的本地浏览器中；市场与加密行情直连公开数据源（东方财富、腾讯财经、Binance / OKX），仅供参考，不构成投资建议。</p>
       <p class="footer-meta">PWA 应用 · 托管于 GitHub Pages · <a href="https://github.com/wumulun/ai-web" target="_blank" rel="noopener noreferrer">wumulun/ai-web</a></p>
@@ -453,8 +708,9 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=7"></script>
-  <script src="./calendar.js?v=7"></script>
-  <script src="./markets.js?v=7"></script>
+  <script src="./pwa.js?v=8"></script>
+  <script src="./calendar.js?v=8"></script>
+  <script src="./markets.js?v=8"></script>
+  <script src="./vault.js?v=8"></script>
 </body>
 </html>
