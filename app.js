@@ -113,7 +113,8 @@
       name: '恒生红筹',
       code: 'HSCCI.HK',
       market: 'HK',
-      secid: '100.HSCCI',
+      secid: '124.HSCCI',
+      altSecid: '100.HSCCI',
       txCode: 'hkHSCCI',
       desc: '香港中资红筹龙头股综合走势基准',
     },
@@ -560,7 +561,8 @@
       try {
         const url =
           'https://push2his.eastmoney.com/api/qt/stock/trends2/get' +
-          '?fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13' +
+          '?ut=fa5fd1943c7b386f172d6893dbfba10b' +
+          '&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13' +
           '&fields2=f51,f52,f53,f54,f55,f56,f57,f58' +
           `&ndays=${ndays}&iscr=0&iscca=0&secid=${encodeURIComponent(secid)}`;
 
@@ -593,15 +595,60 @@
     throw new Error('No intraday trend data');
   }
 
+  async function fetchTencentKline(item, period = 'day', count = 68) {
+    const varName = `__txKline_${Date.now()}_${++jsonpSeq}`;
+    const url =
+      `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get` +
+      `?_var=${varName}&param=${encodeURIComponent(`${item.txCode},${period},,,${count},`)}&_=${Date.now()}`;
+
+    try {
+      await loadScript(url, 'utf-8', 6500);
+      const payload = window[varName];
+      const stockNode = payload && payload.data && payload.data[item.txCode];
+      const rows = stockNode && (stockNode[period] || stockNode[`qfq${period}`]);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const points = rows
+          .map((row, idx) => {
+            const open = parseNum(row[1]);
+            const close = parseNum(row[2]);
+            const high = parseNum(row[3]);
+            const low = parseNum(row[4]);
+            const volume = parseNum(row[5]);
+            const prevClose = idx > 0 ? parseNum(rows[idx - 1][2]) : open;
+            const pct = prevClose ? ((close - prevClose) / prevClose) * 100 : null;
+            return {
+              time: String(row[0] || ''),
+              open,
+              close,
+              high,
+              low,
+              volume,
+              turnover: null,
+              pct,
+            };
+          })
+          .filter((p) => p.close !== null && p.open !== null);
+
+        if (points.length > 0) {
+          return { mode: 'candle', preClose: null, points, fetchedAt: Date.now() };
+        }
+      }
+    } finally {
+      try { delete window[varName]; } catch (_) { window[varName] = undefined; }
+    }
+    throw new Error('No Tencent kline data');
+  }
+
   async function fetchKline(item, klt = 101, lmt = 70) {
     const secidsToTry = item.altSecid ? [item.secid, item.altSecid] : [item.secid];
     for (const secid of secidsToTry) {
       try {
         const url =
           'https://push2his.eastmoney.com/api/qt/stock/kline/get' +
-          '?fields1=f1,f2,f3,f4,f5,f6' +
-          '&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60' +
-          `&klt=${klt}&fqt=0&beg=0&end=20500101&lmt=${lmt}&secid=${encodeURIComponent(secid)}`;
+          '?ut=7eea3edcaed734bea9cbfc24409ed989' +
+          '&fields1=f1,f2,f3,f4,f5,f6' +
+          '&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61' +
+          `&klt=${klt}&fqt=0&end=20500101&lmt=${lmt}&secid=${encodeURIComponent(secid)}`;
 
         const res = await loadJsonp(url, 'cb', 6500);
         const d = res && res.data;
@@ -627,10 +674,13 @@
           }
         }
       } catch (_) {
-        // Try alternate secid
+        // Try alternate secid or fallback below
       }
     }
-    throw new Error('No kline data');
+
+    // Automatic fallback to Tencent K-line API
+    const txPeriod = klt === 101 ? 'day' : klt === 102 ? 'week' : 'month';
+    return fetchTencentKline(item, txPeriod, lmt);
   }
 
   async function loadDetailChart(force = false) {
