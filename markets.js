@@ -1,166 +1,92 @@
 /* ==========================================================================
-   A股 · 港股核心指数看板 — Real-time Data Engine & Interactive Canvas Charts
+   Global Core Indices & Crypto Real-Time Dashboard Engine
+   Covers: A-Shares (8) + Hong Kong (4) + Global National Indices (9) + Crypto (6)
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const INDICES = [
+  const ASSETS = [
     // A股核心指数 (8)
-    {
-      id: 'sh000001',
-      name: '上证指数',
-      code: '000001.SH',
-      market: 'CN',
-      secid: '1.000001',
-      txCode: 'sh000001',
-      desc: '上海证券交易所全部上市股票综合基准',
-    },
-    {
-      id: 'sz399001',
-      name: '深证成指',
-      code: '399001.SZ',
-      market: 'CN',
-      secid: '0.399001',
-      txCode: 'sz399001',
-      desc: '深圳证券交易所 500 家核心代表性企业',
-    },
-    {
-      id: 'sz399006',
-      name: '创业板指',
-      code: '399006.SZ',
-      market: 'CN',
-      secid: '0.399006',
-      txCode: 'sz399006',
-      desc: '创业板最具代表性的 100 只成长创新股',
-    },
-    {
-      id: 'sh000300',
-      name: '沪深300',
-      code: '000300.SH',
-      market: 'CN',
-      secid: '1.000300',
-      txCode: 'sh000300',
-      desc: '沪深两市规模最大、流动性最好的 300 只蓝筹股',
-    },
-    {
-      id: 'sh000688',
-      name: '科创50',
-      code: '000688.SH',
-      market: 'CN',
-      secid: '1.000688',
-      txCode: 'sh000688',
-      desc: '科创板硬科技与半导体等龙头 50 强',
-    },
-    {
-      id: 'sh000016',
-      name: '上证50',
-      code: '000016.SH',
-      market: 'CN',
-      secid: '1.000016',
-      txCode: 'sh000016',
-      desc: '上海证券市场超大盘蓝筹权重旗舰',
-    },
-    {
-      id: 'sh000905',
-      name: '中证500',
-      code: '000905.SH',
-      market: 'CN',
-      secid: '1.000905',
-      txCode: 'sh000905',
-      desc: 'A股中盘成长与细分行业龙头风向标',
-    },
-    {
-      id: 'bj899050',
-      name: '北证50',
-      code: '899050.BJ',
-      market: 'CN',
-      secid: '0.899050',
-      txCode: 'bj899050',
-      desc: '北京证券交易所专精特新核心代表指数',
-    },
+    { id: 'sh000001', name: '上证指数', code: '000001.SH', market: 'CN', region: 'A股', secid: '1.000001', txCode: 'sh000001', desc: '上海证券交易所全部上市股票综合基准' },
+    { id: 'sz399001', name: '深证成指', code: '399001.SZ', market: 'CN', region: 'A股', secid: '0.399001', txCode: 'sz399001', desc: '深圳证券交易所 500 家核心代表性企业' },
+    { id: 'sz399006', name: '创业板指', code: '399006.SZ', market: 'CN', region: 'A股', secid: '0.399006', txCode: 'sz399006', desc: '创业板最具代表性的 100 只成长创新股' },
+    { id: 'sh000300', name: '沪深300', code: '000300.SH', market: 'CN', region: 'A股', secid: '1.000300', txCode: 'sh000300', desc: '沪深两市规模最大、流动性最好的 300 只蓝筹股' },
+    { id: 'sh000688', name: '科创50', code: '000688.SH', market: 'CN', region: 'A股', secid: '1.000688', txCode: 'sh000688', desc: '科创板硬科技与半导体等龙头 50 强' },
+    { id: 'sh000016', name: '上证50', code: '000016.SH', market: 'CN', region: 'A股', secid: '1.000016', txCode: 'sh000016', desc: '上海证券市场超大盘蓝筹权重旗舰' },
+    { id: 'sh000905', name: '中证500', code: '000905.SH', market: 'CN', region: 'A股', secid: '1.000905', txCode: 'sh000905', desc: 'A股中盘成长与细分行业龙头风向标' },
+    { id: 'bj899050', name: '北证50', code: '899050.BJ', market: 'CN', region: 'A股', secid: '0.899050', txCode: 'bj899050', desc: '北京证券交易所专精特新核心代表指数' },
+
     // 港股核心指数 (4)
-    {
-      id: 'hkHSI',
-      name: '恒生指数',
-      code: 'HSI.HK',
-      market: 'HK',
-      secid: '100.HSI',
-      txCode: 'hkHSI',
-      desc: '香港股市历史最悠久、最具代表性的大盘基准',
-    },
-    {
-      id: 'hkHSTECH',
-      name: '恒生科技',
-      code: 'HSTECH.HK',
-      market: 'HK',
-      secid: '124.HSTECH',
-      altSecid: '100.HSTECH',
-      txCode: 'hkHSTECH',
-      desc: '香港上市的 30 家最大互联网与科技主题龙头',
-    },
-    {
-      id: 'hkHSCEI',
-      name: '恒生国企',
-      code: 'HSCEI.HK',
-      market: 'HK',
-      secid: '100.HSCEI',
-      txCode: 'hkHSCEI',
-      desc: '在港上市中国内地核心企业表现基准（H股）',
-    },
-    {
-      id: 'hkHSCCI',
-      name: '恒生红筹',
-      code: 'HSCCI.HK',
-      market: 'HK',
-      secid: '124.HSCCI',
-      altSecid: '100.HSCCI',
-      txCode: 'hkHSCCI',
-      desc: '香港中资红筹龙头股综合走势基准',
-    },
+    { id: 'hkHSI', name: '恒生指数', code: 'HSI.HK', market: 'HK', region: '港股', secid: '100.HSI', txCode: 'hkHSI', desc: '香港股市历史最悠久、最具代表性的大盘基准' },
+    { id: 'hkHSTECH', name: '恒生科技', code: 'HSTECH.HK', market: 'HK', region: '港股', secid: '124.HSTECH', altSecid: '100.HSTECH', txCode: 'hkHSTECH', desc: '香港上市的 30 家最大互联网与科技主题龙头' },
+    { id: 'hkHSCEI', name: '恒生国企', code: 'HSCEI.HK', market: 'HK', region: '港股', secid: '100.HSCEI', txCode: 'hkHSCEI', desc: '在港上市中国内地核心企业表现基准（H股）' },
+    { id: 'hkHSCCI', name: '恒生红筹', code: 'HSCCI.HK', market: 'HK', region: '港股', secid: '124.HSCCI', altSecid: '100.HSCCI', txCode: 'hkHSCCI', desc: '香港中资红筹龙头股综合走势基准' },
+
+    // 全球重要国家指数 (9)
+    { id: 'usSPX', name: '标普500', code: 'SPX.US', market: 'GLOBAL', region: '美国', secid: '100.SPX', txCode: 'usINX', desc: '美国 500 家核心大型上市公司综合指数（S&P 500）' },
+    { id: 'usNDX', name: '纳斯达克100', code: 'NDX.US', market: 'GLOBAL', region: '美国', secid: '100.NDX', txCode: 'usNDX', desc: '纳斯达克规模最大的 100 家非金融科技成长龙头' },
+    { id: 'usDJIA', name: '道琼斯', code: 'DJIA.US', market: 'GLOBAL', region: '美国', secid: '100.DJIA', txCode: 'usDJI', desc: '美国 30 家最具代表性的蓝筹工业与服务巨头' },
+    { id: 'deGDAXI', name: '德国DAX', code: 'DAX.DE', market: 'GLOBAL', region: '德国', secid: '100.GDAXI', desc: '法兰克福交易所核心蓝筹股基准，欧洲工业晴雨表' },
+    { id: 'ukFTSE', name: '英国富时100', code: 'FTSE.UK', market: 'GLOBAL', region: '英国', secid: '100.FTSE', desc: '伦敦证券交易所市值最高的 100 家跨国蓝筹企业' },
+    { id: 'frFCHI', name: '法国CAC40', code: 'CAC40.FR', market: 'GLOBAL', region: '法国', secid: '100.FCHI', desc: '巴黎泛欧交易所市值前 40 大核心龙头企业指数' },
+    { id: 'jpN225', name: '日经225', code: 'N225.JP', market: 'GLOBAL', region: '日本', secid: '100.N225', desc: '东京证券交易所 225 家核心代表性上市企业' },
+    { id: 'krKS11', name: '韩国KOSPI', code: 'KOSPI.KR', market: 'GLOBAL', region: '韩国', secid: '100.KS11', desc: '韩国交易所主板综合指数，半导体与制造核心风向' },
+    { id: 'inSENSEX', name: '印度SENSEX', code: 'SENSEX.IN', market: 'GLOBAL', region: '印度', secid: '100.SENSEX', desc: '孟买证券交易所 30 家最具代表性龙头企业基准' },
+
+    // 主流虚拟货币 (6)
+    { id: 'cryptoBTC', name: '比特币 BTC', code: 'BTC/USDT', market: 'CRYPTO', region: '加密', isCrypto: true, binanceSymbol: 'BTCUSDT', okxInstId: 'BTC-USDT', decimals: 2, desc: '全球市值第一的去中心化数字资产（24小时实时报价）' },
+    { id: 'cryptoETH', name: '以太坊 ETH', code: 'ETH/USDT', market: 'CRYPTO', region: '加密', isCrypto: true, binanceSymbol: 'ETHUSDT', okxInstId: 'ETH-USDT', decimals: 2, desc: '智能合约与去中心化应用生态核心公链资产' },
+    { id: 'cryptoSOL', name: 'Solana SOL', code: 'SOL/USDT', market: 'CRYPTO', region: '加密', isCrypto: true, binanceSymbol: 'SOLUSDT', okxInstId: 'SOL-USDT', decimals: 2, desc: '高性能吞吐公链生态核心代币' },
+    { id: 'cryptoBNB', name: '币安币 BNB', code: 'BNB/USDT', market: 'CRYPTO', region: '加密', isCrypto: true, binanceSymbol: 'BNBUSDT', okxInstId: 'BNB-USDT', decimals: 2, desc: 'BNB Chain 与全球主流加密交易生态核心代币' },
+    { id: 'cryptoXRP', name: '瑞波币 XRP', code: 'XRP/USDT', market: 'CRYPTO', region: '加密', isCrypto: true, binanceSymbol: 'XRPUSDT', okxInstId: 'XRP-USDT', decimals: 4, desc: '主打跨境支付与机构清算结算的数字资产' },
+    { id: 'cryptoDOGE', name: '狗狗币 DOGE', code: 'DOGE/USDT', market: 'CRYPTO', region: '加密', isCrypto: true, binanceSymbol: 'DOGEUSDT', okxInstId: 'DOGE-USDT', decimals: 4, desc: '全球最具社区影响力的主流 Meme 数字货币' },
   ];
 
-  const INDEX_MAP = Object.fromEntries(INDICES.map((item) => [item.id, item]));
+  const EQUITY_ASSETS = ASSETS.filter((a) => !a.isCrypto);
+  const CRYPTO_ASSETS = ASSETS.filter((a) => a.isCrypto);
+  const ASSET_MAP = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
+
   const SECID_TO_ID = {};
-  INDICES.forEach((item) => {
-    SECID_TO_ID[item.secid] = item.id;
-    if (item.altSecid) SECID_TO_ID[item.altSecid] = item.id;
+  EQUITY_ASSETS.forEach((a) => {
+    SECID_TO_ID[a.secid] = a.id;
+    if (a.altSecid) SECID_TO_ID[a.altSecid] = a.id;
   });
 
-  // Application State
   const state = {
-    quotes: {},          // id -> quote object
-    sparklines: {},      // id -> { preClose, points: [{time, price}] }
-    chartCache: {},      // `${id}:${tf}` -> { mode, preClose, points, fetchedAt }
+    initialized: false,
+    isActive: false,
+    quotes: {},
+    sparklines: {},
+    chartCache: {},
     selectedId: 'sh000001',
-    timeframe: '1d',     // '1d' | '5d' | 'daily' | 'weekly' | 'monthly'
-    marketFilter: 'all', // 'all' | 'CN' | 'HK'
+    timeframe: '1d',
+    marketFilter: 'all',
     sortBy: 'default',
     refreshSec: 30,
     countdown: 30,
-    sourceLabel: '连接中...',
     lastUpdated: null,
     isLoadingQuotes: false,
+    sparklinesLoaded: false,
     hoverIndex: -1,
     activeChartData: null,
+    timerId: null,
   };
 
-  // DOM References
   const $ = (id) => document.getElementById(id);
   const els = {
     cnSessionPill: $('cn-session-pill'),
     cnSessionText: $('cn-session-text'),
     hkSessionPill: $('hk-session-pill'),
     hkSessionText: $('hk-session-text'),
+    usSessionPill: $('us-session-pill'),
+    usSessionText: $('us-session-text'),
     sourcePill: $('source-pill'),
     sourceText: $('source-text'),
     refreshInterval: $('refresh-interval'),
     btnRefresh: $('btn-refresh'),
     btnColorMode: $('btn-color-mode'),
     colorModeLabel: $('color-mode-label'),
-    btnTheme: $('btn-theme'),
-    themeIconSun: $('theme-icon-sun'),
-    themeIconMoon: $('theme-icon-moon'),
     statATurnover: $('stat-a-turnover'),
     statATurnoverSub: $('stat-a-turnover-sub'),
     statUpCount: $('stat-up-count'),
@@ -182,32 +108,39 @@
     detailCode: $('detail-code'),
     detailDesc: $('detail-desc'),
     detailPrice: $('detail-price'),
-    detailChangeRow: $('detail-change-row'),
     detailChange: $('detail-change'),
     detailPct: $('detail-pct'),
+    tfBtn1d: $('tf-btn-1d'),
     chartLegend: $('chart-legend'),
     chartStage: $('chart-stage'),
     detailCanvas: $('detail-canvas'),
     chartStatus: $('chart-status'),
     chartTooltip: $('chart-tooltip'),
+    mlOpen: $('ml-open'),
+    mlPrev: $('ml-prev'),
+    mlHigh: $('ml-high'),
+    mlLow: $('ml-low'),
+    mlAmp: $('ml-amp'),
+    mlTurnover: $('ml-turnover'),
     mOpen: $('m-open'),
     mPrev: $('m-prev'),
     mHigh: $('m-high'),
     mLow: $('m-low'),
     mAmp: $('m-amp'),
     mTurnover: $('m-turnover'),
+    comparisonSub: $('comparison-sub'),
     comparisonList: $('comparison-list'),
     cardsGrid: $('cards-grid'),
     sortSelect: $('sort-select'),
   };
 
   // =========================================================================
-  // Utilities: Formatting & JSONP / Script Loader
+  // Utilities: Fetch, JSONP, Formatting
   // =========================================================================
 
   let jsonpSeq = 0;
 
-  function loadJsonp(url, cbParam = 'cb', timeoutMs = 6500) {
+  function loadJsonp(url, cbParam = 'cb', timeoutMs = 7000) {
     return new Promise((resolve, reject) => {
       const cbName = `__mktCb_${Date.now()}_${++jsonpSeq}`;
       const sep = url.includes('?') ? '&' : '?';
@@ -288,30 +221,48 @@
     });
   }
 
+  async function fetchJson(url, timeoutMs = 6500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function parseNum(v) {
     if (v === null || v === undefined || v === '' || v === '-') return null;
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
   }
 
-  function fmtPrice(v) {
+  function fmtAssetPrice(v, asset) {
     if (v === null || v === undefined || !Number.isFinite(v)) return '--';
-    return v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const dec = asset && asset.decimals ? asset.decimals : 2;
+    const formatted = v.toLocaleString('en-US', {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec,
+    });
+    return asset && asset.isCrypto ? `$${formatted}` : formatted;
   }
 
-  function fmtSigned(v, suffix = '') {
+  function fmtSigned(v, suffix = '', dec = 2) {
     if (v === null || v === undefined || !Number.isFinite(v)) return '--';
     const sign = v > 0 ? '+' : '';
-    return `${sign}${v.toFixed(2)}${suffix}`;
+    return `${sign}${v.toFixed(dec)}${suffix}`;
   }
 
-  function fmtTurnover(yuan) {
-    if (yuan === null || yuan === undefined || !Number.isFinite(yuan) || yuan <= 0) return '--';
-    const yi = yuan / 1e8;
-    if (yi >= 10000) return `${(yi / 10000).toFixed(2)} 万亿`;
-    if (yi >= 100) return `${yi.toFixed(1)} 亿`;
-    if (yi >= 1) return `${yi.toFixed(2)} 亿`;
-    return `${(yuan / 1e4).toFixed(0)} 万`;
+  function fmtTurnover(val, isUsd = false) {
+    if (val === null || val === undefined || !Number.isFinite(val) || val <= 0) return '--';
+    const prefix = isUsd ? '$' : '';
+    const yi = val / 1e8;
+    if (yi >= 10000) return `${prefix}${(yi / 10000).toFixed(2)} 万亿`;
+    if (yi >= 100) return `${prefix}${yi.toFixed(1)} 亿`;
+    if (yi >= 1) return `${prefix}${yi.toFixed(2)} 亿`;
+    return `${prefix}${(val / 1e4).toFixed(0)} 万`;
   }
 
   function dirClass(pct) {
@@ -324,90 +275,106 @@
     return pct > 0 ? 'up' : 'down';
   }
 
+  function badgeClass(market) {
+    if (market === 'CN') return 'cn';
+    if (market === 'HK') return 'hk';
+    if (market === 'CRYPTO') return 'crypto';
+    return 'global';
+  }
+
   function getCssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
 
+  function formatEpoch(ms, includeTime = true) {
+    const d = new Date(ms);
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: includeTime ? '2-digit' : undefined,
+      minute: includeTime ? '2-digit' : undefined,
+      hour12: false,
+    });
+    const parts = Object.fromEntries(fmt.formatToParts(d).map((p) => [p.type, p.value]));
+    if (!includeTime) return `${parts.year}-${parts.month}-${parts.day}`;
+    const h = String(Number(parts.hour) % 24).padStart(2, '0');
+    return `${parts.year}-${parts.month}-${parts.day} ${h}:${parts.minute}`;
+  }
+
   // =========================================================================
-  // Market Session Status (Asia/Shanghai & Asia/Hong_Kong, UTC+8)
+  // Market Session Status (CN, HK, US)
   // =========================================================================
 
-  function getBeijingParts() {
-    const now = new Date();
+  function getZoneParts(timeZone) {
     const fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Shanghai',
+      timeZone,
       weekday: 'short',
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
       hour12: false,
     });
-    const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]));
-    const h = Number(parts.hour) % 24;
-    const m = Number(parts.minute);
-    const s = Number(parts.second);
+    const p = Object.fromEntries(fmt.formatToParts(new Date()).map((x) => [x.type, x.value]));
+    const h = Number(p.hour) % 24;
+    const m = Number(p.minute);
+    const s = Number(p.second);
     return {
-      weekday: parts.weekday,
+      weekday: p.weekday,
       mins: h * 60 + m,
       timeStr: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
     };
   }
 
   function updateSessionPills() {
-    const { weekday, mins } = getBeijingParts();
-    const isWeekend = weekday === 'Sat' || weekday === 'Sun';
+    const bj = getZoneParts('Asia/Shanghai');
+    const isBjWknd = bj.weekday === 'Sat' || bj.weekday === 'Sun';
 
-    // A-share: 09:15-09:25 集合竞价, 09:30-11:30 & 13:00-15:00 交易中, 11:30-13:00 午间休市
     let cnText = '已休市';
     let cnCls = '';
-    if (isWeekend) {
-      cnText = '周末休市';
-    } else if (mins >= 555 && mins < 570) {
-      cnText = '集合竞价';
-      cnCls = 'is-break';
-    } else if ((mins >= 570 && mins < 690) || (mins >= 780 && mins < 900)) {
-      cnText = '交易中';
-      cnCls = 'is-live';
-    } else if (mins >= 690 && mins < 780) {
-      cnText = '午间休市';
-      cnCls = 'is-break';
-    }
+    if (isBjWknd) cnText = '周末休市';
+    else if (bj.mins >= 555 && bj.mins < 570) { cnText = '集合竞价'; cnCls = 'is-break'; }
+    else if ((bj.mins >= 570 && bj.mins < 690) || (bj.mins >= 780 && bj.mins < 900)) { cnText = '交易中'; cnCls = 'is-live'; }
+    else if (bj.mins >= 690 && bj.mins < 780) { cnText = '午间休市'; cnCls = 'is-break'; }
 
-    // HK: 09:00-09:30 竞价时段, 09:30-12:00 & 13:00-16:00 交易中, 12:00-13:00 午间休市
     let hkText = '已休市';
     let hkCls = '';
-    if (isWeekend) {
-      hkText = '周末休市';
-    } else if (mins >= 540 && mins < 570) {
-      hkText = '竞价时段';
-      hkCls = 'is-break';
-    } else if ((mins >= 570 && mins < 720) || (mins >= 780 && mins < 960)) {
-      hkText = '交易中';
-      hkCls = 'is-live';
-    } else if (mins >= 720 && mins < 780) {
-      hkText = '午间休市';
-      hkCls = 'is-break';
-    }
+    if (isBjWknd) hkText = '周末休市';
+    else if (bj.mins >= 540 && bj.mins < 570) { hkText = '竞价时段'; hkCls = 'is-break'; }
+    else if ((bj.mins >= 570 && bj.mins < 720) || (bj.mins >= 780 && bj.mins < 960)) { hkText = '交易中'; hkCls = 'is-live'; }
+    else if (bj.mins >= 720 && bj.mins < 780) { hkText = '午间休市'; hkCls = 'is-break'; }
+
+    const ny = getZoneParts('America/New_York');
+    const isNyWknd = ny.weekday === 'Sat' || ny.weekday === 'Sun';
+    let usText = '已休市';
+    let usCls = '';
+    if (isNyWknd) usText = '周末休市';
+    else if (ny.mins >= 240 && ny.mins < 570) { usText = '盘前交易'; usCls = 'is-break'; }
+    else if (ny.mins >= 570 && ny.mins < 960) { usText = '交易中'; usCls = 'is-live'; }
+    else if (ny.mins >= 960 && ny.mins < 1200) { usText = '盘后交易'; usCls = 'is-break'; }
 
     els.cnSessionPill.className = `session-pill ${cnCls}`;
     els.cnSessionText.textContent = cnText;
     els.hkSessionPill.className = `session-pill ${hkCls}`;
     els.hkSessionText.textContent = hkText;
+    els.usSessionPill.className = `session-pill ${usCls}`;
+    els.usSessionText.textContent = usText;
   }
 
   // =========================================================================
-  // Data Providers: Eastmoney (Primary) + Tencent Finance (Fallback/Backfill)
+  // Data Providers: Equity (Eastmoney + Tencent) & Crypto (Binance + OKX)
   // =========================================================================
 
   async function fetchEastmoneyQuotes() {
-    const secids = INDICES.map((i) => i.secid).join(',');
+    const secids = EQUITY_ASSETS.map((a) => a.secid).join(',');
     const url =
       'https://push2.eastmoney.com/api/qt/ulist.np/get' +
       '?fltt=2&invt=2&ut=bd1d9ddb04089700cf9c27f6f7426281' +
       '&fields=f2,f3,f4,f5,f6,f7,f12,f13,f14,f15,f16,f17,f18,f124' +
       `&secids=${encodeURIComponent(secids)}`;
 
-    const res = await loadJsonp(url, 'cb', 6000);
+    const res = await loadJsonp(url, 'cb', 7000);
     const diff = res && res.data && Array.isArray(res.data.diff) ? res.data.diff : [];
     const results = {};
 
@@ -440,13 +407,16 @@
     return results;
   }
 
-  async function fetchTencentQuotes(targetIndices = INDICES) {
-    const codes = targetIndices.map((i) => i.txCode).join(',');
+  async function fetchTencentQuotes(targetAssets) {
+    const withTx = targetAssets.filter((a) => a.txCode);
+    if (withTx.length === 0) return {};
+
+    const codes = withTx.map((a) => a.txCode).join(',');
     const url = `https://qt.gtimg.cn/q=${encodeURIComponent(codes)}&_=${Date.now()}`;
-    await loadScript(url, 'gbk', 6000);
+    await loadScript(url, 'gbk', 6500);
 
     const results = {};
-    targetIndices.forEach((item) => {
+    withTx.forEach((item) => {
       const raw = window[`v_${item.txCode}`];
       if (typeof raw !== 'string' || !raw.includes('~')) return;
       const f = raw.split('~');
@@ -462,12 +432,8 @@
       if (amp === null && high !== null && low !== null && prevClose) {
         amp = ((high - low) / prevClose) * 100;
       }
-      // Tencent f[37] is reported in 万元 for both A-share and HK indices
       const rawTurnover = parseNum(f[37]);
-      let turnover = null;
-      if (rawTurnover !== null && rawTurnover > 0) {
-        turnover = rawTurnover * 1e4;
-      }
+      const turnover = rawTurnover !== null && rawTurnover > 0 ? rawTurnover * 1e4 : null;
 
       results[item.id] = {
         id: item.id,
@@ -488,58 +454,144 @@
     return results;
   }
 
+  async function fetchBinanceCryptoQuotes() {
+    const symbolsParam = encodeURIComponent(JSON.stringify(CRYPTO_ASSETS.map((a) => a.binanceSymbol)));
+    const url = `https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${symbolsParam}`;
+    const rows = await fetchJson(url, 6500);
+    if (!Array.isArray(rows)) throw new Error('Invalid Binance response');
+
+    const bySymbol = Object.fromEntries(CRYPTO_ASSETS.map((a) => [a.binanceSymbol, a]));
+    const results = {};
+    rows.forEach((r) => {
+      const asset = bySymbol[r.symbol];
+      if (!asset) return;
+      const price = parseNum(r.lastPrice);
+      const open = parseNum(r.openPrice);
+      const high = parseNum(r.highPrice);
+      const low = parseNum(r.lowPrice);
+      if (price === null) return;
+      const amp = open && high !== null && low !== null ? ((high - low) / open) * 100 : null;
+      results[asset.id] = {
+        id: asset.id,
+        price,
+        prevClose: open,
+        open,
+        high,
+        low,
+        change: parseNum(r.priceChange) ?? (open ? price - open : 0),
+        pct: parseNum(r.priceChangePercent) ?? (open ? ((price - open) / open) * 100 : 0),
+        amplitude: amp,
+        volume: parseNum(r.volume),
+        turnover: parseNum(r.quoteVolume),
+        source: 'Binance',
+      };
+    });
+    return results;
+  }
+
+  async function fetchOkxCryptoQuotes() {
+    const settled = await Promise.all(
+      CRYPTO_ASSETS.map(async (asset) => {
+        try {
+          const res = await fetchJson(
+            `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(asset.okxInstId)}`,
+            6000
+          );
+          const r = res && Array.isArray(res.data) && res.data[0];
+          if (!r) return null;
+          const price = parseNum(r.last);
+          const open = parseNum(r.open24h);
+          const high = parseNum(r.high24h);
+          const low = parseNum(r.low24h);
+          if (price === null) return null;
+          const change = open ? price - open : 0;
+          const pct = open ? (change / open) * 100 : 0;
+          const amp = open && high !== null && low !== null ? ((high - low) / open) * 100 : null;
+          return {
+            id: asset.id,
+            price,
+            prevClose: open,
+            open,
+            high,
+            low,
+            change,
+            pct,
+            amplitude: amp,
+            volume: parseNum(r.vol24h),
+            turnover: parseNum(r.volCcy24h),
+            source: 'OKX',
+          };
+        } catch (_) {
+          return null;
+        }
+      })
+    );
+    const results = {};
+    settled.forEach((q) => { if (q) results[q.id] = q; });
+    return results;
+  }
+
   async function fetchAllQuotes() {
     if (state.isLoadingQuotes) return;
     state.isLoadingQuotes = true;
     els.btnRefresh.classList.add('loading');
 
-    let emData = {};
-    let txData = {};
-    let usedEm = false;
-    let usedTx = false;
-
-    try {
-      emData = await fetchEastmoneyQuotes();
-      usedEm = Object.keys(emData).length > 0;
-    } catch (_) {
-      // Fallback to Tencent below
-    }
-
-    // Backfill any missing indices (or all if Eastmoney failed) from Tencent
-    const missing = INDICES.filter((item) => !emData[item.id]);
-    if (missing.length > 0) {
+    // Run equity & crypto fetches concurrently
+    const equityPromise = (async () => {
+      let emData = {};
+      let txData = {};
       try {
-        txData = await fetchTencentQuotes(missing);
-        usedTx = Object.keys(txData).length > 0;
-      } catch (_) {
-        // Handled below
-      }
-    }
+        emData = await fetchEastmoneyQuotes();
+      } catch (_) { /* fallback below */ }
 
-    const merged = { ...txData, ...emData };
+      const missing = EQUITY_ASSETS.filter((a) => !emData[a.id]);
+      if (missing.length > 0) {
+        try {
+          txData = await fetchTencentQuotes(missing);
+        } catch (_) { /* ignore */ }
+      }
+      return {
+        data: { ...txData, ...emData },
+        usedEm: Object.keys(emData).length > 0,
+        usedTx: Object.keys(txData).length > 0,
+      };
+    })();
+
+    const cryptoPromise = (async () => {
+      try {
+        const bn = await fetchBinanceCryptoQuotes();
+        if (Object.keys(bn).length > 0) return { data: bn, source: 'Binance' };
+      } catch (_) { /* fallback to OKX */ }
+
+      try {
+        const okx = await fetchOkxCryptoQuotes();
+        if (Object.keys(okx).length > 0) return { data: okx, source: 'OKX' };
+      } catch (_) { /* ignore */ }
+
+      return { data: {}, source: null };
+    })();
+
+    const [eqRes, crRes] = await Promise.all([equityPromise, cryptoPromise]);
+    const merged = { ...eqRes.data, ...crRes.data };
     const loadedCount = Object.keys(merged).length;
 
     if (loadedCount > 0) {
       state.quotes = { ...state.quotes, ...merged };
-      state.lastUpdated = getBeijingParts().timeStr;
+      state.lastUpdated = getZoneParts('Asia/Shanghai').timeStr;
 
-      if (usedEm && !usedTx) {
-        state.sourceLabel = '东方财富 · 实时';
-      } else if (usedEm && usedTx) {
-        state.sourceLabel = '东财+腾讯 · 实时';
-      } else {
-        state.sourceLabel = '腾讯财经 · 实时';
-      }
+      const tags = [];
+      if (eqRes.usedEm) tags.push('东财');
+      if (eqRes.usedTx) tags.push('腾讯');
+      if (crRes.source) tags.push(crRes.source);
 
       els.sourcePill.className = 'source-pill is-ok';
-      els.sourceText.textContent = state.sourceLabel;
+      els.sourceText.textContent = `${tags.join('+')} · 实时`;
       els.noticeBanner.hidden = true;
     } else {
       els.sourcePill.className = 'source-pill is-warn';
       els.sourceText.textContent = '行情获取受限';
       els.noticeBanner.hidden = false;
-      els.noticeText.textContent =
-        '未能直连东方财富或腾讯财经行情接口（可能受当前网络/防火墙限制），请点击“刷新”重试。';
+      els.noticeText.textContent = '未能连接行情数据源，请检查网络或点击“刷新”重试。';
     }
 
     state.isLoadingQuotes = false;
@@ -552,10 +604,10 @@
   }
 
   // =========================================================================
-  // Chart Data Loaders (Intraday Trends + K-line)
+  // Chart Data Loaders (Equities + Global Indices + Crypto)
   // =========================================================================
 
-  async function fetchIntradayTrends(item, ndays = 1) {
+  async function fetchEastmoneyIntraday(item, ndays = 1) {
     const secidsToTry = item.altSecid ? [item.secid, item.altSecid] : [item.secid];
     for (const secid of secidsToTry) {
       try {
@@ -571,34 +623,30 @@
         if (d && Array.isArray(d.trends) && d.trends.length > 0) {
           const preClose = parseNum(d.preClose) ?? parseNum(d.prePrice);
           const points = d.trends.map((line) => {
-            const parts = line.split(',');
+            const p = line.split(',');
             return {
-              time: parts[0],
-              open: parseNum(parts[1]),
-              close: parseNum(parts[2]),
-              high: parseNum(parts[3]),
-              low: parseNum(parts[4]),
-              volume: parseNum(parts[5]),
-              turnover: parseNum(parts[6]),
-              avg: parseNum(parts[7]),
+              time: p[0],
+              open: parseNum(p[1]),
+              close: parseNum(p[2]),
+              high: parseNum(p[3]),
+              low: parseNum(p[4]),
+              volume: parseNum(p[5]),
+              turnover: parseNum(p[6]),
+              avg: parseNum(p[7]),
             };
-          }).filter((p) => p.close !== null);
-
-          if (points.length > 0) {
-            return { mode: 'line', preClose, points, fetchedAt: Date.now() };
-          }
+          }).filter((x) => x.close !== null);
+          if (points.length > 0) return { mode: 'line', preClose, points, fetchedAt: Date.now() };
         }
-      } catch (_) {
-        // Try alternate secid if available
-      }
+      } catch (_) { /* try next */ }
     }
     throw new Error('No intraday trend data');
   }
 
   async function fetchTencentKline(item, period = 'day', count = 68) {
+    if (!item.txCode) throw new Error('No Tencent code');
     const varName = `__txKline_${Date.now()}_${++jsonpSeq}`;
     const url =
-      `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get` +
+      'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get' +
       `?_var=${varName}&param=${encodeURIComponent(`${item.txCode},${period},,,${count},`)}&_=${Date.now()}`;
 
     try {
@@ -616,22 +664,10 @@
             const volume = parseNum(row[5]);
             const prevClose = idx > 0 ? parseNum(rows[idx - 1][2]) : open;
             const pct = prevClose ? ((close - prevClose) / prevClose) * 100 : null;
-            return {
-              time: String(row[0] || ''),
-              open,
-              close,
-              high,
-              low,
-              volume,
-              turnover: null,
-              pct,
-            };
+            return { time: String(row[0] || ''), open, close, high, low, volume, turnover: null, pct };
           })
           .filter((p) => p.close !== null && p.open !== null);
-
-        if (points.length > 0) {
-          return { mode: 'candle', preClose: null, points, fetchedAt: Date.now() };
-        }
+        if (points.length > 0) return { mode: 'candle', preClose: null, points, fetchedAt: Date.now() };
       }
     } finally {
       try { delete window[varName]; } catch (_) { window[varName] = undefined; }
@@ -639,7 +675,7 @@
     throw new Error('No Tencent kline data');
   }
 
-  async function fetchKline(item, klt = 101, lmt = 70) {
+  async function fetchEquityKline(item, klt = 101, lmt = 68) {
     const secidsToTry = item.altSecid ? [item.secid, item.altSecid] : [item.secid];
     for (const secid of secidsToTry) {
       try {
@@ -654,43 +690,116 @@
         const d = res && res.data;
         if (d && Array.isArray(d.klines) && d.klines.length > 0) {
           const points = d.klines.map((line) => {
-            const parts = line.split(',');
+            const p = line.split(',');
             return {
-              time: parts[0],
-              open: parseNum(parts[1]),
-              close: parseNum(parts[2]),
-              high: parseNum(parts[3]),
-              low: parseNum(parts[4]),
-              volume: parseNum(parts[5]),
-              turnover: parseNum(parts[6]),
-              amplitude: parseNum(parts[7]),
-              pct: parseNum(parts[8]),
-              change: parseNum(parts[9]),
+              time: p[0],
+              open: parseNum(p[1]),
+              close: parseNum(p[2]),
+              high: parseNum(p[3]),
+              low: parseNum(p[4]),
+              volume: parseNum(p[5]),
+              turnover: parseNum(p[6]),
+              amplitude: parseNum(p[7]),
+              pct: parseNum(p[8]),
+              change: parseNum(p[9]),
             };
-          }).filter((p) => p.close !== null && p.open !== null);
-
-          if (points.length > 0) {
-            return { mode: 'candle', preClose: null, points, fetchedAt: Date.now() };
-          }
+          }).filter((x) => x.close !== null && x.open !== null);
+          if (points.length > 0) return { mode: 'candle', preClose: null, points, fetchedAt: Date.now() };
         }
-      } catch (_) {
-        // Try alternate secid or fallback below
-      }
+      } catch (_) { /* try next */ }
     }
 
-    // Automatic fallback to Tencent K-line API
     const txPeriod = klt === 101 ? 'day' : klt === 102 ? 'week' : 'month';
     return fetchTencentKline(item, txPeriod, lmt);
   }
 
+  async function fetchCryptoChart(item, tf) {
+    const cfgMap = {
+      '1d': { bnInt: '15m', okxBar: '15m', limit: 96, mode: 'line', includeTime: true },
+      '5d': { bnInt: '1h', okxBar: '1H', limit: 120, mode: 'line', includeTime: true },
+      daily: { bnInt: '1d', okxBar: '1D', limit: 68, mode: 'candle', includeTime: false },
+      weekly: { bnInt: '1w', okxBar: '1W', limit: 56, mode: 'candle', includeTime: false },
+      monthly: { bnInt: '1M', okxBar: '1M', limit: 42, mode: 'candle', includeTime: false },
+    };
+    const cfg = cfgMap[tf] || cfgMap['1d'];
+
+    // Primary: Binance Vision public klines
+    try {
+      const url = `https://data-api.binance.vision/api/v3/klines?symbol=${item.binanceSymbol}&interval=${cfg.bnInt}&limit=${cfg.limit}`;
+      const rows = await fetchJson(url, 6500);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const points = rows.map((r, idx) => {
+          const open = parseNum(r[1]);
+          const high = parseNum(r[2]);
+          const low = parseNum(r[3]);
+          const close = parseNum(r[4]);
+          const volume = parseNum(r[5]);
+          const turnover = parseNum(r[7]);
+          const prev = idx > 0 ? parseNum(rows[idx - 1][4]) : open;
+          const pct = prev ? ((close - prev) / prev) * 100 : null;
+          return {
+            time: formatEpoch(Number(r[0]), cfg.includeTime),
+            open,
+            close,
+            high,
+            low,
+            volume,
+            turnover,
+            avg: null,
+            pct,
+          };
+        }).filter((p) => p.close !== null);
+
+        if (points.length > 0) {
+          const preClose = cfg.mode === 'line' ? points[0].open : null;
+          return { mode: cfg.mode, preClose, points, fetchedAt: Date.now() };
+        }
+      }
+    } catch (_) { /* fallback to OKX */ }
+
+    // Fallback: OKX public candles
+    const okxUrl = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(item.okxInstId)}&bar=${cfg.okxBar}&limit=${cfg.limit}`;
+    const res = await fetchJson(okxUrl, 6500);
+    const rawRows = res && Array.isArray(res.data) ? [...res.data].reverse() : [];
+    if (rawRows.length > 0) {
+      const points = rawRows.map((r, idx) => {
+        const open = parseNum(r[1]);
+        const high = parseNum(r[2]);
+        const low = parseNum(r[3]);
+        const close = parseNum(r[4]);
+        const volume = parseNum(r[5]);
+        const turnover = parseNum(r[7]) ?? parseNum(r[6]);
+        const prev = idx > 0 ? parseNum(rawRows[idx - 1][4]) : open;
+        const pct = prev ? ((close - prev) / prev) * 100 : null;
+        return {
+          time: formatEpoch(Number(r[0]), cfg.includeTime),
+          open,
+          close,
+          high,
+          low,
+          volume,
+          turnover,
+          avg: null,
+          pct,
+        };
+      }).filter((p) => p.close !== null);
+
+      if (points.length > 0) {
+        const preClose = cfg.mode === 'line' ? points[0].open : null;
+        return { mode: cfg.mode, preClose, points, fetchedAt: Date.now() };
+      }
+    }
+    throw new Error('No crypto chart data');
+  }
+
   async function loadDetailChart(force = false) {
-    const item = INDEX_MAP[state.selectedId];
+    const item = ASSET_MAP[state.selectedId];
     const tf = state.timeframe;
     const cacheKey = `${item.id}:${tf}`;
     const cached = state.chartCache[cacheKey];
     const ttl = tf === '1d' ? 25000 : 120000;
 
-    updateChartLegend(tf);
+    updateChartLegend(tf, item.isCrypto);
 
     if (!force && cached && Date.now() - cached.fetchedAt < ttl) {
       state.activeChartData = cached;
@@ -704,25 +813,26 @@
 
     try {
       let data;
-      if (tf === '1d') {
-        data = await fetchIntradayTrends(item, 1);
-        state.sparklines[item.id] = {
-          preClose: data.preClose,
-          points: data.points,
-        };
-        updateCardSparkline(item.id);
+      if (item.isCrypto) {
+        data = await fetchCryptoChart(item, tf);
+      } else if (tf === '1d') {
+        data = await fetchEastmoneyIntraday(item, 1);
       } else if (tf === '5d') {
-        data = await fetchIntradayTrends(item, 5);
+        data = await fetchEastmoneyIntraday(item, 5);
       } else if (tf === 'daily') {
-        data = await fetchKline(item, 101, 68);
+        data = await fetchEquityKline(item, 101, 68);
       } else if (tf === 'weekly') {
-        data = await fetchKline(item, 102, 56);
+        data = await fetchEquityKline(item, 102, 56);
       } else {
-        data = await fetchKline(item, 103, 42);
+        data = await fetchEquityKline(item, 103, 42);
+      }
+
+      if (tf === '1d') {
+        state.sparklines[item.id] = { preClose: data.preClose, points: data.points };
+        updateCardSparkline(item.id);
       }
 
       state.chartCache[cacheKey] = data;
-      // Only draw if user hasn't switched away while fetching
       if (state.selectedId === item.id && state.timeframe === tf) {
         state.activeChartData = data;
         els.chartStatus.classList.add('hidden');
@@ -741,23 +851,25 @@
   }
 
   async function loadAllSparklines() {
-    // Load in gentle batches of 3 to stay friendly to public APIs
-    const batchSize = 3;
-    for (let i = 0; i < INDICES.length; i += batchSize) {
-      const batch = INDICES.slice(i, i + batchSize);
+    if (state.sparklinesLoaded) return;
+    state.sparklinesLoaded = true;
+
+    // Fetch in small batches to avoid rate limits
+    const batchSize = 4;
+    for (let i = 0; i < ASSETS.length; i += batchSize) {
+      const batch = ASSETS.slice(i, i + batchSize);
       await Promise.all(
         batch.map(async (item) => {
           if (state.sparklines[item.id] && state.sparklines[item.id].points.length > 0) return;
           try {
-            const data = await fetchIntradayTrends(item, 1);
-            state.sparklines[item.id] = {
-              preClose: data.preClose,
-              points: data.points,
-            };
+            const data = item.isCrypto
+              ? await fetchCryptoChart(item, '1d')
+              : await fetchEastmoneyIntraday(item, 1);
+            state.sparklines[item.id] = { preClose: data.preClose, points: data.points };
             state.chartCache[`${item.id}:1d`] = data;
             updateCardSparkline(item.id);
           } catch (_) {
-            // Leave subtle placeholder if unavailable
+            // Leave quiet placeholder if market has no intraday feed
           }
         })
       );
@@ -765,33 +877,35 @@
   }
 
   // =========================================================================
-  // Rendering: Overview, Comparison, Cards, Detail Header
+  // Rendering: Overview, Ranking, Cards, Detail Header
   // =========================================================================
+
+  function getFilteredAssets() {
+    return ASSETS.filter((a) => state.marketFilter === 'all' || a.market === state.marketFilter);
+  }
 
   function renderOverview() {
     const sh = state.quotes.sh000001;
     const sz = state.quotes.sz399001;
-
     if (sh && sz && sh.turnover && sz.turnover) {
-      const total = sh.turnover + sz.turnover;
-      els.statATurnover.textContent = fmtTurnover(total);
+      els.statATurnover.textContent = fmtTurnover(sh.turnover + sz.turnover, false);
       els.statATurnoverSub.textContent = `沪市 ${fmtTurnover(sh.turnover)} · 深市 ${fmtTurnover(sz.turnover)}`;
     } else if (sh && sh.turnover) {
-      els.statATurnover.textContent = fmtTurnover(sh.turnover);
+      els.statATurnover.textContent = fmtTurnover(sh.turnover, false);
       els.statATurnoverSub.textContent = '沪市成交额';
     }
 
-    const loadedQuotes = INDICES.map((i) => ({ item: i, q: state.quotes[i.id] })).filter((x) => x.q);
-    if (loadedQuotes.length > 0) {
+    const loaded = ASSETS.map((item) => ({ item, q: state.quotes[item.id] })).filter((x) => x.q);
+    if (loaded.length > 0) {
       let up = 0;
       let flat = 0;
       let down = 0;
-      loadedQuotes.forEach(({ q }) => {
+      loaded.forEach(({ q }) => {
         if (q.pct > 0) up++;
         else if (q.pct < 0) down++;
         else flat++;
       });
-      const total = loadedQuotes.length;
+      const total = loaded.length;
       els.statUpCount.textContent = `涨 ${up}`;
       els.statFlatCount.textContent = `平 ${flat}`;
       els.statDownCount.textContent = `跌 ${down}`;
@@ -799,17 +913,17 @@
       els.breadthSegFlat.style.width = `${(flat / total) * 100}%`;
       els.breadthSegDown.style.width = `${(down / total) * 100}%`;
 
-      const sorted = [...loadedQuotes].sort((a, b) => (b.q.pct ?? 0) - (a.q.pct ?? 0));
+      const sorted = [...loaded].sort((a, b) => (b.q.pct ?? 0) - (a.q.pct ?? 0));
       const top = sorted[0];
       const bottom = sorted[sorted.length - 1];
 
       els.statTopGainer.textContent = top.item.name;
       els.statTopGainer.className = `stat-value tabular ${dirClass(top.q.pct)}`;
-      els.statTopGainerSub.textContent = `${fmtPrice(top.q.price)} (${fmtSigned(top.q.pct, '%')})`;
+      els.statTopGainerSub.textContent = `${fmtAssetPrice(top.q.price, top.item)} (${fmtSigned(top.q.pct, '%')})`;
 
       els.statTopLoser.textContent = bottom.item.name;
       els.statTopLoser.className = `stat-value tabular ${dirClass(bottom.q.pct)}`;
-      els.statTopLoserSub.textContent = `${fmtPrice(bottom.q.price)} (${fmtSigned(bottom.q.pct, '%')})`;
+      els.statTopLoserSub.textContent = `${fmtAssetPrice(bottom.q.price, bottom.item)} (${fmtSigned(bottom.q.pct, '%')})`;
     }
 
     if (state.lastUpdated) {
@@ -818,7 +932,17 @@
   }
 
   function renderComparison() {
-    const entries = INDICES.map((item) => ({ item, q: state.quotes[item.id] }));
+    const scope = getFilteredAssets();
+    const labelMap = {
+      all: '全部 27 个全球股指与加密货币强弱对比',
+      CN: 'A股 8 大核心指数强弱对比',
+      HK: '港股 4 大核心指数强弱对比',
+      GLOBAL: '全球 9 大国家核心股指强弱对比',
+      CRYPTO: '6 大主流虚拟货币 24H 涨跌对比',
+    };
+    els.comparisonSub.textContent = labelMap[state.marketFilter] || '';
+
+    const entries = scope.map((item) => ({ item, q: state.quotes[item.id] }));
     entries.sort((a, b) => {
       const pa = a.q && Number.isFinite(a.q.pct) ? a.q.pct : -999;
       const pb = b.q && Number.isFinite(b.q.pct) ? b.q.pct : -999;
@@ -857,7 +981,7 @@
     const sp = state.sparklines[id];
     const q = state.quotes[id];
     if (!sp || !sp.points || sp.points.length < 2) {
-      return '<span class="sparkline-placeholder">分时加载中</span>';
+      return '<span class="sparkline-placeholder">走势加载中</span>';
     }
 
     const pts = sp.points;
@@ -865,23 +989,18 @@
     const values = pts.map((p) => p.close);
     let min = Math.min(...values, pre);
     let max = Math.max(...values, pre);
-    if (max === min) {
-      max += 1;
-      min -= 1;
-    }
+    if (max === min) { max += 1; min -= 1; }
 
     const W = 220;
-    const H = 44;
+    const H = 42;
     const padY = 4;
     const usableH = H - padY * 2;
     const mapY = (v) => padY + (1 - (v - min) / (max - min)) * usableH;
 
-    // Sample down to ~80 points for lightweight SVG
     const step = Math.max(1, Math.floor(pts.length / 80));
     const coords = [];
     for (let i = 0; i < pts.length; i += step) {
-      const x = (i / (pts.length - 1)) * W;
-      coords.push([x, mapY(pts[i].close)]);
+      coords.push([(i / (pts.length - 1)) * W, mapY(pts[i].close)]);
     }
     if ((pts.length - 1) % step !== 0) {
       coords.push([W, mapY(pts[pts.length - 1].close)]);
@@ -913,13 +1032,11 @@
 
   function updateCardSparkline(id) {
     const el = els.cardsGrid.querySelector(`.index-card[data-id="${id}"] .card-sparkline`);
-    if (el) {
-      el.innerHTML = buildSparklineSvg(id);
-    }
+    if (el) el.innerHTML = buildSparklineSvg(id);
   }
 
   function renderCards() {
-    let list = INDICES.filter((item) => state.marketFilter === 'all' || item.market === state.marketFilter);
+    let list = getFilteredAssets();
 
     if (state.sortBy !== 'default') {
       list = [...list].sort((a, b) => {
@@ -938,13 +1055,17 @@
         const cls = dirClass(q?.pct);
         const tone = dirTone(q?.pct);
         const selected = item.id === state.selectedId ? 'selected' : '';
-        const badgeCls = item.market === 'CN' ? 'cn' : 'hk';
-        const badgeLabel = item.market === 'CN' ? 'A股' : '港股';
+        const bCls = badgeClass(item.market);
+        const diffDec = item.decimals || 2;
 
         let rangePos = 50;
         if (q && q.high !== null && q.low !== null && q.high > q.low && q.price !== null) {
           rangePos = Math.max(0, Math.min(100, ((q.price - q.low) / (q.high - q.low)) * 100));
         }
+
+        const turnoverText = item.isCrypto
+          ? `24H额 ${fmtTurnover(q?.turnover, true)}`
+          : `成交额 ${fmtTurnover(q?.turnover, false)}`;
 
         return `
           <article class="index-card ${tone} ${selected}" data-id="${item.id}" role="button" tabindex="0">
@@ -953,14 +1074,14 @@
                 <div class="card-name">${item.name}</div>
                 <div class="card-code">${item.code}</div>
               </div>
-              <span class="market-badge ${badgeCls}">${badgeLabel}</span>
+              <span class="market-badge ${bCls}">${item.region}</span>
             </div>
 
             <div class="card-price-row tabular">
-              <div class="card-price ${cls}">${fmtPrice(q?.price)}</div>
+              <div class="card-price ${cls}">${fmtAssetPrice(q?.price, item)}</div>
               <div class="card-change-stack">
                 <span class="card-pct ${cls}">${fmtSigned(q?.pct, '%')}</span>
-                <span class="card-diff ${cls}">${fmtSigned(q?.change)}</span>
+                <span class="card-diff ${cls}">${fmtSigned(q?.change, '', diffDec)}</span>
               </div>
             </div>
 
@@ -968,8 +1089,8 @@
 
             <div class="range-block tabular">
               <div class="range-labels">
-                <span>低 ${fmtPrice(q?.low)}</span>
-                <span>高 ${fmtPrice(q?.high)}</span>
+                <span>低 ${fmtAssetPrice(q?.low, item)}</span>
+                <span>高 ${fmtAssetPrice(q?.high, item)}</span>
               </div>
               <div class="range-track">
                 <div class="range-fill" style="width:${rangePos.toFixed(1)}%"></div>
@@ -978,7 +1099,7 @@
             </div>
 
             <div class="card-footer tabular">
-              <span>成交额 ${fmtTurnover(q?.turnover)}</span>
+              <span>${turnoverText}</span>
               <span>振幅 ${q && q.amplitude !== null ? q.amplitude.toFixed(2) + '%' : '--'}</span>
             </div>
           </article>
@@ -988,38 +1109,48 @@
   }
 
   function renderDetailHeader() {
-    const item = INDEX_MAP[state.selectedId];
+    const item = ASSET_MAP[state.selectedId];
     const q = state.quotes[item.id];
     const cls = dirClass(q?.pct);
+    const diffDec = item.decimals || 2;
 
-    els.detailMarketBadge.textContent = item.market === 'CN' ? 'A股' : '港股';
-    els.detailMarketBadge.className = `market-badge ${item.market === 'CN' ? 'cn' : 'hk'}`;
+    els.detailMarketBadge.textContent = item.region;
+    els.detailMarketBadge.className = `market-badge ${badgeClass(item.market)}`;
     els.detailName.textContent = item.name;
     els.detailCode.textContent = item.code;
     els.detailDesc.textContent = item.desc;
 
-    els.detailPrice.textContent = fmtPrice(q?.price);
+    els.detailPrice.textContent = fmtAssetPrice(q?.price, item);
     els.detailPrice.className = `detail-price tabular ${cls}`;
-    els.detailChange.textContent = fmtSigned(q?.change);
+    els.detailChange.textContent = fmtSigned(q?.change, '', diffDec);
     els.detailChange.className = cls;
     els.detailPct.textContent = fmtSigned(q?.pct, '%');
     els.detailPct.className = `change-pill ${cls}`;
 
-    els.mOpen.textContent = fmtPrice(q?.open);
-    els.mPrev.textContent = fmtPrice(q?.prevClose);
-    els.mHigh.textContent = fmtPrice(q?.high);
-    els.mLow.textContent = fmtPrice(q?.low);
+    els.tfBtn1d.textContent = item.isCrypto ? '24H' : '分时';
+    els.mlOpen.textContent = item.isCrypto ? '24H开盘' : '今开';
+    els.mlPrev.textContent = item.isCrypto ? '24H基准' : '昨收';
+    els.mlHigh.textContent = item.isCrypto ? '24H最高' : '最高';
+    els.mlLow.textContent = item.isCrypto ? '24H最低' : '最低';
+    els.mlAmp.textContent = item.isCrypto ? '24H振幅' : '振幅';
+    els.mlTurnover.textContent = item.isCrypto ? '24H成交额' : '成交额';
+
+    els.mOpen.textContent = fmtAssetPrice(q?.open, item);
+    els.mPrev.textContent = fmtAssetPrice(q?.prevClose, item);
+    els.mHigh.textContent = fmtAssetPrice(q?.high, item);
+    els.mLow.textContent = fmtAssetPrice(q?.low, item);
     els.mAmp.textContent = q && q.amplitude !== null ? `${q.amplitude.toFixed(2)}%` : '--';
-    els.mTurnover.textContent = fmtTurnover(q?.turnover);
+    els.mTurnover.textContent = fmtTurnover(q?.turnover, Boolean(item.isCrypto));
   }
 
-  function updateChartLegend(tf) {
+  function updateChartLegend(tf, isCrypto) {
     if (tf === '1d' || tf === '5d') {
-      els.chartLegend.innerHTML = `
-        <span class="legend-item"><i class="swatch line"></i>分时价</span>
-        <span class="legend-item"><i class="swatch avg"></i>均价</span>
-        <span class="legend-item"><i class="swatch ref"></i>昨收参考</span>
-      `;
+      els.chartLegend.innerHTML = isCrypto
+        ? `<span class="legend-item"><i class="swatch line"></i>实时价格</span>
+           <span class="legend-item"><i class="swatch ref"></i>起点基准</span>`
+        : `<span class="legend-item"><i class="swatch line"></i>分时价</span>
+           <span class="legend-item"><i class="swatch avg"></i>均价</span>
+           <span class="legend-item"><i class="swatch ref"></i>昨收参考</span>`;
     } else {
       els.chartLegend.innerHTML = `
         <span class="legend-item"><i class="swatch" style="background:var(--up);height:8px;width:8px;"></i>阳线</span>
@@ -1030,7 +1161,7 @@
   }
 
   // =========================================================================
-  // High-DPI Interactive Canvas Chart Renderer (Intraday + Candlestick)
+  // High-DPI Interactive Canvas Chart Renderer
   // =========================================================================
 
   let chartGeom = null;
@@ -1042,14 +1173,20 @@
   }
 
   function drawDetailChart() {
+    if (!state.isActive) return;
     const data = state.activeChartData;
     if (!data || !data.points || data.points.length === 0) return;
 
+    const item = ASSET_MAP[state.selectedId];
+    const dec = item && item.decimals ? item.decimals : 2;
+
     const canvas = els.detailCanvas;
     const rect = els.chartStage.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = Math.max(200, Math.floor(rect.width));
-    const H = Math.max(180, Math.floor(rect.height));
+    const W = Math.floor(rect.width);
+    const H = Math.floor(rect.height);
 
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -1057,7 +1194,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    const pad = { top: 18, right: 64, bottom: 26, left: 14 };
+    const pad = { top: 18, right: 72, bottom: 26, left: 14 };
     const volH = data.mode === 'candle' ? 44 : 30;
     const priceTop = pad.top;
     const priceH = H - pad.top - pad.bottom - volH - 8;
@@ -1075,7 +1212,6 @@
     const textMuted = getCssVar('--text-muted');
     const textMain = getCssVar('--text');
 
-    // Compute min/max for price scale
     let minP = Infinity;
     let maxP = -Infinity;
     if (data.mode === 'line') {
@@ -1098,23 +1234,20 @@
       });
     }
 
-    const span = maxP - minP || 1;
+    const span = maxP - minP || (maxP * 0.01) || 1;
     minP -= span * 0.06;
     maxP += span * 0.06;
 
     const mapY = (v) => priceTop + (1 - (v - minP) / (maxP - minP)) * priceH;
     const mapX = (i) => {
       if (n <= 1) return pad.left + plotW / 2;
-      if (data.mode === 'candle') {
-        const step = plotW / n;
-        return pad.left + step * (i + 0.5);
-      }
+      if (data.mode === 'candle') return pad.left + (plotW / n) * (i + 0.5);
       return pad.left + (i / (n - 1)) * plotW;
     };
 
     chartGeom = { pad, plotW, priceTop, priceH, volTop, volH, n, mapX, mapY };
 
-    // Horizontal grid lines & right Y-axis labels
+    // Y-axis grid & labels
     const rows = 4;
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'left';
@@ -1130,10 +1263,11 @@
       ctx.stroke();
 
       ctx.fillStyle = textMuted;
-      ctx.fillText(val.toFixed(val >= 1000 ? 0 : 2), W - pad.right + 7, y);
+      const labelDec = dec === 4 ? 4 : val >= 1000 ? 0 : 2;
+      ctx.fillText(val.toFixed(labelDec), W - pad.right + 7, y);
     }
 
-    // X-axis time labels (5 evenly spaced)
+    // X-axis labels
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const xTicks = Math.min(5, n);
@@ -1151,7 +1285,7 @@
     }
 
     // Volume bars
-    const maxVol = Math.max(1, ...pts.map((p) => p.volume || 0));
+    const maxVol = Math.max(1e-9, ...pts.map((p) => p.volume || 0));
     const barW = Math.max(1.5, Math.min(10, (plotW / n) * 0.65));
     pts.forEach((p, i) => {
       if (!p.volume) return;
@@ -1169,7 +1303,6 @@
     ctx.globalAlpha = 1;
 
     if (data.mode === 'line') {
-      // Previous close reference line
       if (data.preClose) {
         const refY = mapY(data.preClose);
         ctx.save();
@@ -1183,7 +1316,6 @@
         ctx.restore();
       }
 
-      // Area fill under price line
       const last = pts[n - 1].close;
       const isPositive = data.preClose ? last >= data.preClose : true;
       const lineCol = state.timeframe === '1d' ? (isPositive ? upColor : downColor) : accentColor;
@@ -1208,7 +1340,6 @@
       ctx.fill();
       ctx.restore();
 
-      // Main price line
       ctx.beginPath();
       pts.forEach((p, i) => {
         const x = mapX(i);
@@ -1221,21 +1352,15 @@
       ctx.lineJoin = 'round';
       ctx.stroke();
 
-      // Average price line (if available)
-      const hasAvg = pts.some((p) => p.avg && p.avg > 0);
-      if (hasAvg) {
+      if (pts.some((p) => p.avg && p.avg > 0)) {
         ctx.beginPath();
         let started = false;
         pts.forEach((p, i) => {
           if (!p.avg || p.avg <= 0) return;
           const x = mapX(i);
           const y = mapY(p.avg);
-          if (!started) {
-            ctx.moveTo(x, y);
-            started = true;
-          } else {
-            ctx.lineTo(x, y);
-          }
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
         });
         ctx.strokeStyle = avgColor;
         ctx.lineWidth = 1.3;
@@ -1244,21 +1369,18 @@
         ctx.globalAlpha = 1;
       }
     } else {
-      // Candlestick chart
       const candleW = Math.max(2.5, Math.min(11, (plotW / n) * 0.68));
       pts.forEach((p, i) => {
         const x = mapX(i);
         const openY = mapY(p.open);
         const closeY = mapY(p.close);
-        const highY = mapY(p.high);
-        const lowY = mapY(p.low);
         const col = p.close >= p.open ? upColor : downColor;
 
         ctx.strokeStyle = col;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(x, highY);
-        ctx.lineTo(x, lowY);
+        ctx.moveTo(x, mapY(p.high));
+        ctx.lineTo(x, mapY(p.low));
         ctx.stroke();
 
         const bodyTop = Math.min(openY, closeY);
@@ -1267,28 +1389,21 @@
         ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
       });
 
-      // MA5 line
       ctx.beginPath();
       let started = false;
       for (let i = 4; i < n; i++) {
         let sum = 0;
         for (let k = i - 4; k <= i; k++) sum += pts[k].close;
-        const ma = sum / 5;
         const x = mapX(i);
-        const y = mapY(ma);
-        if (!started) {
-          ctx.moveTo(x, y);
-          started = true;
-        } else {
-          ctx.lineTo(x, y);
-        }
+        const y = mapY(sum / 5);
+        if (!started) { ctx.moveTo(x, y); started = true; }
+        else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = avgColor;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
-    // Crosshair if hovering
     if (state.hoverIndex >= 0 && state.hoverIndex < n) {
       const p = pts[state.hoverIndex];
       const cx = mapX(state.hoverIndex);
@@ -1320,7 +1435,7 @@
   function handleChartPointer(clientX) {
     const data = state.activeChartData;
     if (!data || !chartGeom || !data.points.length) return;
-
+    const item = ASSET_MAP[state.selectedId];
     const rect = els.chartStage.getBoundingClientRect();
     const x = clientX - rect.left;
     const { pad, plotW, n } = chartGeom;
@@ -1347,31 +1462,30 @@
       els.chartTooltip.innerHTML = `
         <div class="tooltip-title">${p.time}</div>
         <div class="tooltip-grid">
-          <span>点位</span><span>${fmtPrice(p.close)}</span>
-          <span>较昨收</span><span class="${dirClass(pct)}">${fmtSigned(pct, '%')}</span>
-          ${p.avg ? `<span>均价</span><span>${fmtPrice(p.avg)}</span>` : ''}
-          ${p.turnover ? `<span>成交额</span><span>${fmtTurnover(p.turnover)}</span>` : ''}
+          <span>价格</span><span>${fmtAssetPrice(p.close, item)}</span>
+          <span>涨跌幅</span><span class="${dirClass(pct)}">${fmtSigned(pct, '%')}</span>
+          ${p.avg ? `<span>均价</span><span>${fmtAssetPrice(p.avg, item)}</span>` : ''}
+          ${p.turnover ? `<span>成交额</span><span>${fmtTurnover(p.turnover, Boolean(item.isCrypto))}</span>` : ''}
         </div>
       `;
     } else {
       els.chartTooltip.innerHTML = `
         <div class="tooltip-title">${p.time}</div>
         <div class="tooltip-grid">
-          <span>开盘</span><span>${fmtPrice(p.open)}</span>
-          <span>收盘</span><span>${fmtPrice(p.close)}</span>
-          <span>最高</span><span>${fmtPrice(p.high)}</span>
-          <span>最低</span><span>${fmtPrice(p.low)}</span>
+          <span>开盘</span><span>${fmtAssetPrice(p.open, item)}</span>
+          <span>收盘</span><span>${fmtAssetPrice(p.close, item)}</span>
+          <span>最高</span><span>${fmtAssetPrice(p.high, item)}</span>
+          <span>最低</span><span>${fmtAssetPrice(p.low, item)}</span>
           <span>涨跌幅</span><span class="${dirClass(pct)}">${fmtSigned(pct, '%')}</span>
-          <span>成交额</span><span>${fmtTurnover(p.turnover)}</span>
+          ${p.turnover ? `<span>成交额</span><span>${fmtTurnover(p.turnover, Boolean(item.isCrypto))}</span>` : ''}
         </div>
       `;
     }
 
     els.chartTooltip.hidden = false;
-    // Flip tooltip to right side if pointer is near left edge
     if (x < rect.width * 0.45) {
       els.chartTooltip.style.left = 'auto';
-      els.chartTooltip.style.right = '74px';
+      els.chartTooltip.style.right = '80px';
     } else {
       els.chartTooltip.style.right = 'auto';
       els.chartTooltip.style.left = '14px';
@@ -1387,24 +1501,16 @@
   }
 
   // =========================================================================
-  // Interactions & Preferences
+  // Interactions & Lifecycle
   // =========================================================================
 
-  function selectIndex(id) {
-    if (!INDEX_MAP[id]) return;
+  function selectAsset(id) {
+    if (!ASSET_MAP[id]) return;
     state.selectedId = id;
     renderDetailHeader();
     renderCards();
     renderComparison();
     loadDetailChart(false);
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    els.themeIconSun.style.display = theme === 'dark' ? 'block' : 'none';
-    els.themeIconMoon.style.display = theme === 'light' ? 'block' : 'none';
-    localStorage.setItem('mkt_theme', theme);
-    drawDetailChart();
   }
 
   function applyColorScheme(scheme) {
@@ -1414,27 +1520,17 @@
     drawDetailChart();
   }
 
-  function initPreferences() {
-    const savedTheme = localStorage.getItem('mkt_theme') || 'dark';
-    const savedScheme = localStorage.getItem('mkt_color_scheme') || 'cn';
-    applyTheme(savedTheme);
-    applyColorScheme(savedScheme);
-  }
-
   function bindEvents() {
-    // Cards click
     els.cardsGrid.addEventListener('click', (e) => {
       const card = e.target.closest('.index-card');
-      if (card) selectIndex(card.dataset.id);
+      if (card) selectAsset(card.dataset.id);
     });
 
-    // Comparison row click
     els.comparisonList.addEventListener('click', (e) => {
       const row = e.target.closest('.comp-row');
-      if (row) selectIndex(row.dataset.id);
+      if (row) selectAsset(row.dataset.id);
     });
 
-    // Market filter tabs
     document.querySelectorAll('.filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.filter-btn').forEach((b) => {
@@ -1445,16 +1541,15 @@
         btn.setAttribute('aria-selected', 'true');
         state.marketFilter = btn.dataset.market;
         renderCards();
+        renderComparison();
       });
     });
 
-    // Sort selector
     els.sortSelect.addEventListener('change', (e) => {
       state.sortBy = e.target.value;
       renderCards();
     });
 
-    // Timeframe tabs
     document.querySelectorAll('.tf-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.tf-btn').forEach((b) => {
@@ -1468,33 +1563,23 @@
       });
     });
 
-    // Manual refresh
     els.btnRefresh.addEventListener('click', () => {
       state.countdown = state.refreshSec;
       fetchAllQuotes();
       loadDetailChart(true);
     });
 
-    // Refresh interval selector
     els.refreshInterval.addEventListener('change', (e) => {
       state.refreshSec = Number(e.target.value);
       state.countdown = state.refreshSec;
       els.statCountdown.textContent = state.refreshSec > 0 ? `${state.countdown}s 后自动刷新` : '自动刷新已暂停';
     });
 
-    // Color scheme toggle
     els.btnColorMode.addEventListener('click', () => {
       const cur = document.documentElement.getAttribute('data-color-scheme');
       applyColorScheme(cur === 'cn' ? 'intl' : 'cn');
     });
 
-    // Theme toggle
-    els.btnTheme.addEventListener('click', () => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
-    });
-
-    // Chart hover / touch
     els.chartStage.addEventListener('mousemove', (e) => handleChartPointer(e.clientX));
     els.chartStage.addEventListener('mouseleave', hideChartHover);
     els.chartStage.addEventListener('touchmove', (e) => {
@@ -1502,7 +1587,6 @@
     }, { passive: true });
     els.chartStage.addEventListener('touchend', hideChartHover);
 
-    // Resize redraw
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
@@ -1510,13 +1594,11 @@
     });
   }
 
-  // =========================================================================
-  // Bootstrap & Auto-Refresh Loop
-  // =========================================================================
-
-  function startTimers() {
+  function startTimer() {
+    if (state.timerId) return;
     updateSessionPills();
-    setInterval(() => {
+    state.timerId = setInterval(() => {
+      if (!state.isActive) return;
       updateSessionPills();
       if (state.refreshSec <= 0) {
         els.statCountdown.textContent = '自动刷新已暂停';
@@ -1526,26 +1608,39 @@
       if (state.countdown <= 0) {
         state.countdown = state.refreshSec;
         fetchAllQuotes();
-        if (state.timeframe === '1d') {
-          loadDetailChart(true);
-        }
+        if (state.timeframe === '1d') loadDetailChart(true);
       }
       els.statCountdown.textContent = `${state.countdown}s 后自动刷新`;
     }, 1000);
   }
 
-  async function init() {
-    initPreferences();
-    bindEvents();
-    renderCards();
-    renderComparison();
-    renderDetailHeader();
-    startTimers();
+  async function activate() {
+    state.isActive = true;
+    if (!state.initialized) {
+      state.initialized = true;
+      applyColorScheme(localStorage.getItem('mkt_color_scheme') || 'cn');
+      bindEvents();
+      renderCards();
+      renderComparison();
+      renderDetailHeader();
+      startTimer();
 
-    await fetchAllQuotes();
-    await loadDetailChart(true);
-    loadAllSparklines();
+      await fetchAllQuotes();
+      await loadDetailChart(true);
+      loadAllSparklines();
+    } else {
+      updateSessionPills();
+      requestAnimationFrame(() => drawDetailChart());
+    }
   }
 
-  init();
+  function deactivate() {
+    state.isActive = false;
+  }
+
+  window.MarketApp = {
+    activate,
+    deactivate,
+    redraw: drawDetailChart,
+  };
 })();

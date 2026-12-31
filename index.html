@@ -3,46 +3,222 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>A股 · 港股核心指数看板 | CN & HK Market Pulse</title>
-  <meta name="description" content="实时追踪A股与港股核心市场指数：上证指数、深证成指、创业板指、沪深300、科创50、恒生指数、恒生科技等，支持分时走势与K线详图。" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M5 22 L11 16 L16 19 L22 10 L27 13' fill='none' stroke='%23ef4444' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='27' cy='13' r='2.5' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <title>通用日历 · 全球核心指数与加密看板</title>
+  <meta name="description" content="多功能通用日历（公历农历、节气节日、本地日程、日期计算）与全球核心股指（A股/港股/美股/欧亚）及主流虚拟货币实时行情走势看板。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Crect x='6' y='8' width='20' height='18' rx='3' fill='none' stroke='%2338bdf8' stroke-width='2.2'/%3E%3Cline x1='6' y1='14' x2='26' y2='14' stroke='%2338bdf8' stroke-width='2'/%3E%3Cline x1='11' y1='5' x2='11' y2='10' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round'/%3E%3Cline x1='21' y1='5' x2='21' y2='10' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='20' r='2.3' fill='%23f43f5e'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Navigation & Live Market Status -->
+    <!-- Global App Header & Primary Tab Navigation -->
     <header class="topbar">
       <div class="brand-group">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-            <polyline points="16 7 22 7 22 13" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="M8 16l2.5-2.5 2.5 2 3.5-3.5" />
           </svg>
         </div>
         <div>
-          <h1 class="brand-title">A股 · 港股核心指数看板</h1>
-          <p class="brand-subtitle">CN &amp; HK Core Market Pulse · 实时行情与走势总览</p>
+          <h1 class="brand-title">AI Web 工作台</h1>
+          <p class="brand-subtitle">通用日历 · 全球核心指数与虚拟货币行情</p>
         </div>
       </div>
 
-      <div class="status-pills" aria-label="市场交易状态">
-        <div class="session-pill" id="cn-session-pill">
-          <span class="dot"></span>
-          <span class="pill-label">A股</span>
-          <span class="pill-state" id="cn-session-text">检测中</span>
-        </div>
-        <div class="session-pill" id="hk-session-pill">
-          <span class="dot"></span>
-          <span class="pill-label">港股</span>
-          <span class="pill-state" id="hk-session-text">检测中</span>
-        </div>
-        <div class="source-pill" id="source-pill" title="当前行情数据源">
-          <span class="source-dot"></span>
-          <span id="source-text">连接中...</span>
-        </div>
-      </div>
+      <!-- Primary Page Tabs (Default: Calendar) -->
+      <nav class="primary-tabs" role="tablist" aria-label="主功能页签">
+        <button class="primary-tab active" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="true" aria-controls="view-calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2.5" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>通用日历</span>
+        </button>
+        <button class="primary-tab" id="tab-markets" data-tab="markets" role="tab" aria-selected="false" aria-controls="view-markets">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+            <polyline points="16 7 22 7 22 13" />
+          </svg>
+          <span>全球指数 &amp; 加密</span>
+        </button>
+      </nav>
 
       <div class="toolbar-actions">
+        <div class="live-clock tabular" id="global-clock" title="当前北京时间">--:--:--</div>
+        <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯" hidden>
+          <span class="color-indicator"></span>
+          <span id="color-mode-label">红涨绿跌</span>
+        </button>
+        <button id="btn-theme" class="icon-btn square" type="button" title="切换深色/浅色主题" aria-label="切换深色或浅色主题">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         VIEW 1: UNIVERSAL CALENDAR (DEFAULT ACTIVE)
+         =================================================================== -->
+    <main id="view-calendar" class="tab-view active" role="tabpanel" aria-labelledby="tab-calendar">
+      <div class="calendar-workspace">
+        <!-- Main Calendar Month Grid -->
+        <section class="panel calendar-main-panel">
+          <div class="cal-toolbar">
+            <div class="cal-nav-group">
+              <button id="cal-prev-year" class="icon-btn square" type="button" title="上一年" aria-label="上一年">«</button>
+              <button id="cal-prev-month" class="icon-btn square" type="button" title="上一月" aria-label="上一月">‹</button>
+              <div class="cal-select-group">
+                <select id="cal-year-select" aria-label="选择年份"></select>
+                <select id="cal-month-select" aria-label="选择月份"></select>
+              </div>
+              <button id="cal-next-month" class="icon-btn square" type="button" title="下一月" aria-label="下一月">›</button>
+              <button id="cal-next-year" class="icon-btn square" type="button" title="下一年" aria-label="下一年">»</button>
+            </div>
+
+            <div class="cal-toolbar-right">
+              <button id="cal-today-btn" class="chip-btn accent-chip" type="button">回到今天</button>
+              <button id="cal-weekstart-btn" class="chip-btn" type="button" title="切换每周起始日">周一起始</button>
+            </div>
+          </div>
+
+          <div class="cal-weekdays" id="cal-weekdays" aria-hidden="true"></div>
+          <div class="cal-grid" id="cal-grid" role="grid" aria-label="月历日期网格"></div>
+
+          <div class="cal-legend">
+            <span class="cal-legend-item"><i class="cal-dot today-dot"></i>今天</span>
+            <span class="cal-legend-item"><i class="cal-dot holiday-dot"></i>节日/节气</span>
+            <span class="cal-legend-item"><i class="cal-dot event-dot"></i>已添加日程</span>
+            <span class="cal-legend-hint">支持方向键快速切换日期，所有日程保存在本地浏览器</span>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Day Details, Personal Events & Date Calculator -->
+        <aside class="calendar-sidebar">
+          <!-- Selected Day Info Card -->
+          <section class="panel day-detail-card">
+            <div class="day-hero">
+              <div class="day-big-num tabular" id="cal-detail-day">--</div>
+              <div class="day-meta">
+                <div class="day-full-date" id="cal-detail-full">--</div>
+                <div class="day-lunar" id="cal-detail-lunar">农历加载中...</div>
+                <div class="day-badges" id="cal-detail-badges"></div>
+              </div>
+            </div>
+
+            <div class="day-stats-row tabular">
+              <div class="mini-stat">
+                <span>距离今天</span>
+                <strong id="cal-detail-offset">--</strong>
+              </div>
+              <div class="mini-stat">
+                <span>年度定位</span>
+                <strong id="cal-detail-yearday">--</strong>
+              </div>
+              <div class="mini-stat">
+                <span>星座</span>
+                <strong id="cal-detail-zodiac">--</strong>
+              </div>
+            </div>
+
+            <div class="year-progress-block">
+              <div class="year-progress-head tabular">
+                <span id="cal-year-progress-label">当年进度</span>
+                <strong id="cal-year-progress-pct">--%</strong>
+              </div>
+              <div class="year-progress-track">
+                <div class="year-progress-fill" id="cal-year-progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Schedule / Notes for Selected Date -->
+          <section class="panel events-card">
+            <div class="events-header">
+              <div>
+                <h3>当日日程与备忘</h3>
+                <p class="panel-sub" id="cal-events-subtitle">--</p>
+              </div>
+              <span class="count-tag tabular" id="cal-events-count">0</span>
+            </div>
+
+            <form class="event-form" id="cal-event-form">
+              <input id="cal-event-title" type="text" placeholder="添加日程或提醒事项..." maxlength="60" required />
+              <div class="event-form-row">
+                <input id="cal-event-time" type="time" aria-label="提醒时间（可选）" />
+                <select id="cal-event-tag" aria-label="分类标签">
+                  <option value="work">工作</option>
+                  <option value="market">投资</option>
+                  <option value="life">生活</option>
+                  <option value="important">重要</option>
+                </select>
+                <button class="chip-btn accent-chip" type="submit">添加</button>
+              </div>
+            </form>
+
+            <ul class="event-list" id="cal-event-list"></ul>
+
+            <div class="upcoming-section" id="cal-upcoming-section" hidden>
+              <div class="upcoming-title">近期日程</div>
+              <div class="upcoming-list" id="cal-upcoming-list"></div>
+            </div>
+          </section>
+
+          <!-- Date Difference Calculator -->
+          <section class="panel calc-card">
+            <h3>日期间隔计算</h3>
+            <div class="calc-row">
+              <label for="cal-diff-target">对比日期</label>
+              <input id="cal-diff-target" type="date" />
+            </div>
+            <div class="calc-result tabular" id="cal-diff-result">选择对比日期即可计算相隔天数与工作日</div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <!-- ===================================================================
+         VIEW 2: GLOBAL INDICES & CRYPTO MARKET DASHBOARD
+         =================================================================== -->
+    <main id="view-markets" class="tab-view" role="tabpanel" aria-labelledby="tab-markets" hidden>
+      <!-- Market Session Status & Refresh Bar -->
+      <section class="market-subbar">
+        <div class="status-pills" aria-label="全球市场交易状态">
+          <div class="session-pill" id="cn-session-pill">
+            <span class="dot"></span>
+            <span class="pill-label">A股</span>
+            <span class="pill-state" id="cn-session-text">检测中</span>
+          </div>
+          <div class="session-pill" id="hk-session-pill">
+            <span class="dot"></span>
+            <span class="pill-label">港股</span>
+            <span class="pill-state" id="hk-session-text">检测中</span>
+          </div>
+          <div class="session-pill" id="us-session-pill">
+            <span class="dot"></span>
+            <span class="pill-label">美股</span>
+            <span class="pill-state" id="us-session-text">检测中</span>
+          </div>
+          <div class="session-pill is-live">
+            <span class="dot"></span>
+            <span class="pill-label">加密</span>
+            <span class="pill-state">24/7</span>
+          </div>
+          <div class="source-pill" id="source-pill" title="当前行情数据源">
+            <span class="source-dot"></span>
+            <span id="source-text">待加载</span>
+          </div>
+        </div>
+
         <div class="refresh-control" title="自动刷新频率">
           <select id="refresh-interval" aria-label="自动刷新间隔">
             <option value="15">15秒刷新</option>
@@ -58,163 +234,146 @@
             <span>刷新</span>
           </button>
         </div>
+      </section>
 
-        <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯">
-          <span class="color-indicator"></span>
-          <span id="color-mode-label">红涨绿跌</span>
-        </button>
-
-        <button id="btn-theme" class="icon-btn square" type="button" title="切换深色/浅色主题" aria-label="切换深色或浅色主题">
-          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-          </svg>
-          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- Market Overview Summary Strip -->
-    <section class="overview-strip" aria-label="市场核心概览">
-      <div class="stat-tile">
-        <span class="stat-label">沪深两市成交额</span>
-        <strong class="stat-value tabular" id="stat-a-turnover">--</strong>
-        <span class="stat-sub" id="stat-a-turnover-sub">沪市 -- · 深市 --</span>
-      </div>
-      <div class="stat-tile">
-        <span class="stat-label">核心指数涨跌分布</span>
-        <div class="breadth-row">
-          <span class="breadth-up tabular" id="stat-up-count">涨 --</span>
-          <span class="breadth-flat tabular" id="stat-flat-count">平 --</span>
-          <span class="breadth-down tabular" id="stat-down-count">跌 --</span>
+      <!-- Market Overview Summary Strip -->
+      <section class="overview-strip" aria-label="市场核心概览">
+        <div class="stat-tile">
+          <span class="stat-label">沪深两市成交额</span>
+          <strong class="stat-value tabular" id="stat-a-turnover">--</strong>
+          <span class="stat-sub" id="stat-a-turnover-sub">沪市 -- · 深市 --</span>
         </div>
-        <div class="breadth-bar" aria-hidden="true">
-          <div class="breadth-seg up" id="breadth-seg-up" style="width: 33%"></div>
-          <div class="breadth-seg flat" id="breadth-seg-flat" style="width: 34%"></div>
-          <div class="breadth-seg down" id="breadth-seg-down" style="width: 33%"></div>
-        </div>
-      </div>
-      <div class="stat-tile">
-        <span class="stat-label">领涨核心指数</span>
-        <strong class="stat-value tabular" id="stat-top-gainer">--</strong>
-        <span class="stat-sub tabular" id="stat-top-gainer-sub">等待行情...</span>
-      </div>
-      <div class="stat-tile">
-        <span class="stat-label">领跌核心指数</span>
-        <strong class="stat-value tabular" id="stat-top-loser">--</strong>
-        <span class="stat-sub tabular" id="stat-top-loser-sub">等待行情...</span>
-      </div>
-      <div class="stat-tile">
-        <span class="stat-label">更新时间（北京时间）</span>
-        <strong class="stat-value tabular" id="stat-updated-at">--:--:--</strong>
-        <span class="stat-sub tabular" id="stat-countdown">自动刷新已就绪</span>
-      </div>
-    </section>
-
-    <!-- Error / Notice Banner -->
-    <div class="notice-banner" id="notice-banner" hidden>
-      <span id="notice-text"></span>
-    </div>
-
-    <!-- Main Layout: Interactive Detail Chart + Comparison Panel -->
-    <section class="workspace-hero" aria-label="指数详情与走势对比">
-      <!-- Selected Index Detail Chart -->
-      <article class="panel detail-panel">
-        <div class="detail-header">
-          <div class="detail-identity">
-            <div class="detail-title-row">
-              <span class="market-badge" id="detail-market-badge">A股</span>
-              <h2 id="detail-name">上证指数</h2>
-              <span class="detail-code tabular" id="detail-code">000001.SH</span>
-            </div>
-            <p class="detail-desc" id="detail-desc">上海证券交易所全部上市股票综合基准</p>
+        <div class="stat-tile">
+          <span class="stat-label">全市场涨跌分布</span>
+          <div class="breadth-row">
+            <span class="breadth-up tabular" id="stat-up-count">涨 --</span>
+            <span class="breadth-flat tabular" id="stat-flat-count">平 --</span>
+            <span class="breadth-down tabular" id="stat-down-count">跌 --</span>
           </div>
-          <div class="detail-price-box">
-            <div class="detail-price tabular" id="detail-price">--</div>
-            <div class="detail-change-row tabular" id="detail-change-row">
-              <span id="detail-change">--</span>
-              <span class="change-pill" id="detail-pct">--</span>
+          <div class="breadth-bar" aria-hidden="true">
+            <div class="breadth-seg up" id="breadth-seg-up" style="width: 33%"></div>
+            <div class="breadth-seg flat" id="breadth-seg-flat" style="width: 34%"></div>
+            <div class="breadth-seg down" id="breadth-seg-down" style="width: 33%"></div>
+          </div>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-label">当前领涨标的</span>
+          <strong class="stat-value tabular" id="stat-top-gainer">--</strong>
+          <span class="stat-sub tabular" id="stat-top-gainer-sub">等待行情...</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-label">当前领跌标的</span>
+          <strong class="stat-value tabular" id="stat-top-loser">--</strong>
+          <span class="stat-sub tabular" id="stat-top-loser-sub">等待行情...</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-label">更新时间（北京时间）</span>
+          <strong class="stat-value tabular" id="stat-updated-at">--:--:--</strong>
+          <span class="stat-sub tabular" id="stat-countdown">自动刷新已就绪</span>
+        </div>
+      </section>
+
+      <!-- Error / Notice Banner -->
+      <div class="notice-banner" id="notice-banner" hidden>
+        <span id="notice-text"></span>
+      </div>
+
+      <!-- Main Layout: Interactive Detail Chart + Comparison Panel -->
+      <section class="workspace-hero" aria-label="行情详情与涨跌对比">
+        <article class="panel detail-panel">
+          <div class="detail-header">
+            <div class="detail-identity">
+              <div class="detail-title-row">
+                <span class="market-badge cn" id="detail-market-badge">A股</span>
+                <h2 id="detail-name">上证指数</h2>
+                <span class="detail-code tabular" id="detail-code">000001.SH</span>
+              </div>
+              <p class="detail-desc" id="detail-desc">上海证券交易所全部上市股票综合基准</p>
+            </div>
+            <div class="detail-price-box">
+              <div class="detail-price tabular" id="detail-price">--</div>
+              <div class="detail-change-row tabular" id="detail-change-row">
+                <span id="detail-change">--</span>
+                <span class="change-pill" id="detail-pct">--</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="chart-controls">
-          <div class="timeframe-tabs" role="tablist" aria-label="走势周期">
-            <button class="tf-btn active" data-tf="1d" role="tab" aria-selected="true">分时</button>
-            <button class="tf-btn" data-tf="5d" role="tab" aria-selected="false">5日</button>
-            <button class="tf-btn" data-tf="daily" role="tab" aria-selected="false">日K</button>
-            <button class="tf-btn" data-tf="weekly" role="tab" aria-selected="false">周K</button>
-            <button class="tf-btn" data-tf="monthly" role="tab" aria-selected="false">月K</button>
+          <div class="chart-controls">
+            <div class="timeframe-tabs" role="tablist" aria-label="走势周期">
+              <button class="tf-btn active" data-tf="1d" id="tf-btn-1d" role="tab" aria-selected="true">分时</button>
+              <button class="tf-btn" data-tf="5d" role="tab" aria-selected="false">5日</button>
+              <button class="tf-btn" data-tf="daily" role="tab" aria-selected="false">日K</button>
+              <button class="tf-btn" data-tf="weekly" role="tab" aria-selected="false">周K</button>
+              <button class="tf-btn" data-tf="monthly" role="tab" aria-selected="false">月K</button>
+            </div>
+            <div class="chart-legend" id="chart-legend">
+              <span class="legend-item"><i class="swatch line"></i>现价</span>
+              <span class="legend-item"><i class="swatch avg"></i>均价</span>
+              <span class="legend-item"><i class="swatch ref"></i>昨收</span>
+            </div>
           </div>
-          <div class="chart-legend" id="chart-legend">
-            <span class="legend-item"><i class="swatch line"></i>现价</span>
-            <span class="legend-item"><i class="swatch avg"></i>均价</span>
-            <span class="legend-item"><i class="swatch ref"></i>昨收</span>
+
+          <div class="chart-stage" id="chart-stage">
+            <canvas id="detail-canvas" aria-label="走势图"></canvas>
+            <div class="chart-overlay-msg" id="chart-status">正在加载走势图...</div>
+            <div class="chart-tooltip tabular" id="chart-tooltip" hidden></div>
+          </div>
+
+          <div class="detail-metrics-grid tabular" id="detail-metrics">
+            <div class="metric-cell"><span id="ml-open">今开</span><strong id="m-open">--</strong></div>
+            <div class="metric-cell"><span id="ml-prev">昨收</span><strong id="m-prev">--</strong></div>
+            <div class="metric-cell"><span id="ml-high">最高</span><strong id="m-high">--</strong></div>
+            <div class="metric-cell"><span id="ml-low">最低</span><strong id="m-low">--</strong></div>
+            <div class="metric-cell"><span id="ml-amp">振幅</span><strong id="m-amp">--</strong></div>
+            <div class="metric-cell"><span id="ml-turnover">成交额</span><strong id="m-turnover">--</strong></div>
+          </div>
+        </article>
+
+        <!-- Cross-Market Daily Change Ranking -->
+        <aside class="panel comparison-panel">
+          <div class="panel-header">
+            <div>
+              <h3>涨跌幅排行对比</h3>
+              <p class="panel-sub" id="comparison-sub">当前筛选范围内资产强弱一览</p>
+            </div>
+          </div>
+          <div class="comparison-list" id="comparison-list"></div>
+        </aside>
+      </section>
+
+      <!-- Asset Cards Section -->
+      <section class="cards-section" aria-label="行情卡片列表">
+        <div class="section-bar">
+          <div class="filter-tabs" role="tablist" aria-label="市场分类筛选">
+            <button class="filter-btn active" data-market="all" role="tab" aria-selected="true">全部标的 <span class="count-tag">27</span></button>
+            <button class="filter-btn" data-market="CN" role="tab" aria-selected="false">A股核心 <span class="count-tag">8</span></button>
+            <button class="filter-btn" data-market="HK" role="tab" aria-selected="false">港股核心 <span class="count-tag">4</span></button>
+            <button class="filter-btn" data-market="GLOBAL" role="tab" aria-selected="false">全球国家指数 <span class="count-tag">9</span></button>
+            <button class="filter-btn" data-market="CRYPTO" role="tab" aria-selected="false">虚拟货币 <span class="count-tag">6</span></button>
+          </div>
+          <div class="sort-control">
+            <label for="sort-select">排序</label>
+            <select id="sort-select">
+              <option value="default">默认权重</option>
+              <option value="pct-desc">涨幅从高到低</option>
+              <option value="pct-asc">跌幅从高到低</option>
+              <option value="turnover-desc">成交额从高到低</option>
+            </select>
           </div>
         </div>
 
-        <div class="chart-stage" id="chart-stage">
-          <canvas id="detail-canvas" aria-label="指数走势图"></canvas>
-          <div class="chart-overlay-msg" id="chart-status">正在加载走势图...</div>
-          <div class="chart-tooltip tabular" id="chart-tooltip" hidden></div>
-        </div>
-
-        <div class="detail-metrics-grid tabular" id="detail-metrics">
-          <div class="metric-cell"><span>今开</span><strong id="m-open">--</strong></div>
-          <div class="metric-cell"><span>昨收</span><strong id="m-prev">--</strong></div>
-          <div class="metric-cell"><span>最高</span><strong id="m-high">--</strong></div>
-          <div class="metric-cell"><span>最低</span><strong id="m-low">--</strong></div>
-          <div class="metric-cell"><span>振幅</span><strong id="m-amp">--</strong></div>
-          <div class="metric-cell"><span>成交额</span><strong id="m-turnover">--</strong></div>
-        </div>
-      </article>
-
-      <!-- Cross-Index Daily Change Comparison -->
-      <aside class="panel comparison-panel">
-        <div class="panel-header">
-          <div>
-            <h3>当日涨跌幅排行</h3>
-            <p class="panel-sub">快速对比 A股 与 港股 风格强弱</p>
-          </div>
-        </div>
-        <div class="comparison-list" id="comparison-list">
-          <!-- Rendered dynamically -->
-        </div>
-      </aside>
-    </section>
-
-    <!-- Index Cards Section -->
-    <section class="cards-section" aria-label="核心指数行情卡片">
-      <div class="section-bar">
-        <div class="filter-tabs" role="tablist" aria-label="市场筛选">
-          <button class="filter-btn active" data-market="all" role="tab" aria-selected="true">全部核心指数 <span class="count-tag">12</span></button>
-          <button class="filter-btn" data-market="CN" role="tab" aria-selected="false">A股核心 <span class="count-tag">8</span></button>
-          <button class="filter-btn" data-market="HK" role="tab" aria-selected="false">港股核心 <span class="count-tag">4</span></button>
-        </div>
-        <div class="sort-control">
-          <label for="sort-select">排序</label>
-          <select id="sort-select">
-            <option value="default">默认权重</option>
-            <option value="pct-desc">涨幅从高到低</option>
-            <option value="pct-asc">跌幅从高到低</option>
-            <option value="turnover-desc">成交额从高到低</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="cards-grid" id="cards-grid">
-        <!-- Rendered dynamically -->
-      </div>
-    </section>
+        <div class="cards-grid" id="cards-grid"></div>
+      </section>
+    </main>
 
     <footer class="site-footer">
-      <p>行情数据由浏览器直连公开财经接口（东方财富为主源、腾讯财经为自动容灾源），仅供参考，不构成任何投资建议。</p>
+      <p>日历日程仅保存在您的本地浏览器中；市场与加密行情直连公开数据源（东方财富、腾讯财经、Binance / OKX），仅供参考，不构成投资建议。</p>
       <p class="footer-meta">托管于 GitHub Pages · <a href="https://github.com/wumulun/ai-web" target="_blank" rel="noopener noreferrer">wumulun/ai-web</a></p>
     </footer>
   </div>
 
-  <script src="./app.js?v=3"></script>
+  <script src="./calendar.js?v=4"></script>
+  <script src="./markets.js?v=4"></script>
 </body>
 </html>
