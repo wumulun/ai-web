@@ -707,6 +707,62 @@
   // Chart Data Loaders (Equities + Global Indices + Crypto)
   // =========================================================================
 
+  async function fetchTencentMinute(item) {
+    const code = item.txKlineCode || item.txCode;
+    if (!code) throw new Error('No Tencent minute code');
+    const varName = `__txMin_${Date.now()}_${++jsonpSeq}`;
+    const url =
+      'https://web.ifzq.gtimg.cn/appstock/app/minute/query' +
+      `?_var=${varName}&code=${encodeURIComponent(code)}&_=${Date.now()}`;
+
+    try {
+      await loadScript(url, 'utf-8', 6500);
+      const payload = window[varName];
+      const node = payload && payload.data && payload.data[code];
+      const minBlock = node && node.data;
+      const rows = minBlock && Array.isArray(minBlock.data) ? minBlock.data : [];
+      if (rows.length > 0) {
+        const rawDate = String(minBlock.date || '');
+        const datePrefix =
+          rawDate.length === 8
+            ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)} `
+            : '';
+        const qtRow = node.qt && Array.isArray(node.qt[code]) ? node.qt[code] : null;
+        const preClose = (qtRow && parseNum(qtRow[4])) ?? (state.quotes[item.id]?.prevClose ?? null);
+
+        let prevCumVol = 0;
+        const points = rows
+          .map((line) => {
+            const p = String(line).trim().split(/\s+/);
+            const hhmm = p[0] || '';
+            const timeLabel = hhmm.length === 4 ? `${datePrefix}${hhmm.slice(0, 2)}:${hhmm.slice(2, 4)}` : `${datePrefix}${hhmm}`;
+            const price = parseNum(p[1]);
+            const cumVol = parseNum(p[2]) ?? prevCumVol;
+            const barVol = Math.max(0, cumVol - prevCumVol);
+            prevCumVol = cumVol;
+            return {
+              time: timeLabel,
+              open: price,
+              close: price,
+              high: price,
+              low: price,
+              volume: barVol,
+              turnover: parseNum(p[3]),
+              avg: null,
+            };
+          })
+          .filter((x) => x.close !== null);
+
+        if (points.length > 0) {
+          return { mode: 'line', preClose, points, fetchedAt: Date.now() };
+        }
+      }
+    } finally {
+      try { delete window[varName]; } catch (_) { window[varName] = undefined; }
+    }
+    throw new Error('No Tencent minute data');
+  }
+
   async function fetchEastmoneyIntraday(item, ndays = 1) {
     const secidsToTry = item.altSecid ? [item.secid, item.altSecid] : [item.secid];
     for (const secid of secidsToTry) {
@@ -738,6 +794,10 @@
           if (points.length > 0) return { mode: 'line', preClose, points, fetchedAt: Date.now() };
         }
       } catch (_) { /* try next */ }
+    }
+
+    if (ndays === 1 && (item.txKlineCode || item.txCode)) {
+      return fetchTencentMinute(item);
     }
     throw new Error('No intraday trend data');
   }

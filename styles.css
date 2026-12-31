@@ -1303,8 +1303,14 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
     display: none;
   }
 
-  .brand-title { font-size: 15.5px; }
-  .brand-icon-img { width: 32px; height: 32px; border-radius: 8px; }
+  .brand-group { gap: 8px; min-width: 0; }
+  .brand-title { font-size: 14.5px; white-space: nowrap; }
+  .brand-icon-img { width: 28px; height: 28px; border-radius: 7px; }
+  .toolbar-actions { gap: 5px; flex-shrink: 0; }
+  .toolbar-actions .chip-btn { height: 28px; padding: 0 8px; font-size: 11px; gap: 4px; }
+  .toolbar-actions .icon-btn.square { width: 28px; height: 28px; }
+  .install-btn span { font-size: 11px; }
+  #btn-color-mode #color-mode-label { display: none; }
 
   .primary-tabs {
     width: 100%;
