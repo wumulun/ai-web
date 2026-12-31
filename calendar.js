@@ -499,6 +499,7 @@
         `)
         .join('');
     } else {
+      els.upcomingList.innerHTML = '';
       els.upcomingSection.hidden = true;
     }
   }

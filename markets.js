@@ -24,9 +24,9 @@
     { id: 'hkHSCCI', name: '恒生红筹', code: 'HSCCI.HK', market: 'HK', region: '港股', secid: '124.HSCCI', altSecid: '100.HSCCI', txCode: 'hkHSCCI', desc: '香港中资红筹龙头股综合走势基准' },
 
     // 全球重要国家指数 (9)
-    { id: 'usSPX', name: '标普500', code: 'SPX.US', market: 'GLOBAL', region: '美国', secid: '100.SPX', txCode: 'usINX', desc: '美国 500 家核心大型上市公司综合指数（S&P 500）' },
-    { id: 'usNDX', name: '纳斯达克100', code: 'NDX.US', market: 'GLOBAL', region: '美国', secid: '100.NDX', txCode: 'usNDX', desc: '纳斯达克规模最大的 100 家非金融科技成长龙头' },
-    { id: 'usDJIA', name: '道琼斯', code: 'DJIA.US', market: 'GLOBAL', region: '美国', secid: '100.DJIA', txCode: 'usDJI', desc: '美国 30 家最具代表性的蓝筹工业与服务巨头' },
+    { id: 'usSPX', name: '标普500', code: 'SPX.US', market: 'GLOBAL', region: '美国', secid: '100.SPX', txCode: 'usINX', txKlineCode: 'us.INX', desc: '美国 500 家核心大型上市公司综合指数（S&P 500）' },
+    { id: 'usNDX', name: '纳斯达克100', code: 'NDX.US', market: 'GLOBAL', region: '美国', secid: '100.NDX', txCode: 'usNDX', txKlineCode: 'us.NDX', desc: '纳斯达克规模最大的 100 家非金融科技成长龙头' },
+    { id: 'usDJIA', name: '道琼斯', code: 'DJIA.US', market: 'GLOBAL', region: '美国', secid: '100.DJIA', txCode: 'usDJI', txKlineCode: 'us.DJI', desc: '美国 30 家最具代表性的蓝筹工业与服务巨头' },
     { id: 'deGDAXI', name: '德国DAX', code: 'DAX.DE', market: 'GLOBAL', region: '德国', secid: '100.GDAXI', desc: '法兰克福交易所核心蓝筹股基准，欧洲工业晴雨表' },
     { id: 'ukFTSE', name: '英国富时100', code: 'FTSE.UK', market: 'GLOBAL', region: '英国', secid: '100.FTSE', desc: '伦敦证券交易所市值最高的 100 家跨国蓝筹企业' },
     { id: 'frFCHI', name: '法国CAC40', code: 'CAC40.FR', market: 'GLOBAL', region: '法国', secid: '100.FCHI', desc: '巴黎泛欧交易所市值前 40 大核心龙头企业指数' },
@@ -433,7 +433,11 @@
         amp = ((high - low) / prevClose) * 100;
       }
       const rawTurnover = parseNum(f[37]);
-      const turnover = rawTurnover !== null && rawTurnover > 0 ? rawTurnover * 1e4 : null;
+      // Tencent f[37] is in 万元 for CN & HK indices; US index f[37] is not daily turnover
+      const turnover =
+        (item.market === 'CN' || item.market === 'HK') && rawTurnover !== null && rawTurnover > 0
+          ? rawTurnover * 1e4
+          : null;
 
       results[item.id] = {
         id: item.id,
@@ -540,19 +544,88 @@
     const equityPromise = (async () => {
       let emData = {};
       let txData = {};
+      let hisData = {};
       try {
         emData = await fetchEastmoneyQuotes();
       } catch (_) { /* fallback below */ }
 
-      const missing = EQUITY_ASSETS.filter((a) => !emData[a.id]);
-      if (missing.length > 0) {
+      const missingAfterEm = EQUITY_ASSETS.filter((a) => !emData[a.id]);
+      if (missingAfterEm.length > 0) {
         try {
-          txData = await fetchTencentQuotes(missing);
+          txData = await fetchTencentQuotes(missingAfterEm);
         } catch (_) { /* ignore */ }
       }
+
+      // Backfill any remaining global indices (EU/APAC) directly from push2his trends/kline
+      const stillMissing = EQUITY_ASSETS.filter((a) => !emData[a.id] && !txData[a.id]);
+      if (stillMissing.length > 0) {
+        const derived = await Promise.all(
+          stillMissing.map(async (item) => {
+            try {
+              const tr = await fetchEastmoneyIntraday(item, 1);
+              if (tr && tr.points && tr.points.length > 0) {
+                state.sparklines[item.id] = { preClose: tr.preClose, points: tr.points };
+                state.chartCache[`${item.id}:1d`] = tr;
+                const first = tr.points[0];
+                const last = tr.points[tr.points.length - 1];
+                const pre = tr.preClose ?? first.open ?? first.close;
+                const high = Math.max(...tr.points.map((p) => p.high ?? p.close));
+                const low = Math.min(...tr.points.map((p) => p.low ?? p.close));
+                const change = pre ? last.close - pre : 0;
+                const pct = pre ? (change / pre) * 100 : 0;
+                const amp = pre ? ((high - low) / pre) * 100 : null;
+                return {
+                  id: item.id,
+                  price: last.close,
+                  prevClose: pre,
+                  open: first.open ?? first.close,
+                  high,
+                  low,
+                  change,
+                  pct,
+                  amplitude: amp,
+                  volume: null,
+                  turnover: null,
+                  source: '东方财富',
+                };
+              }
+            } catch (_) { /* try kline below */ }
+
+            try {
+              const kl = await fetchEquityKline(item, 101, 20);
+              if (kl && kl.points && kl.points.length > 0) {
+                const last = kl.points[kl.points.length - 1];
+                const prev = kl.points.length > 1 ? kl.points[kl.points.length - 2].close : last.open;
+                const change = last.change ?? (prev ? last.close - prev : 0);
+                const pct = last.pct ?? (prev ? (change / prev) * 100 : 0);
+                if (!state.sparklines[item.id]) {
+                  state.sparklines[item.id] = { preClose: prev, points: kl.points };
+                }
+                return {
+                  id: item.id,
+                  price: last.close,
+                  prevClose: prev,
+                  open: last.open,
+                  high: last.high,
+                  low: last.low,
+                  change,
+                  pct,
+                  amplitude: last.amplitude ?? (prev ? ((last.high - last.low) / prev) * 100 : null),
+                  volume: last.volume,
+                  turnover: last.turnover,
+                  source: '东方财富',
+                };
+              }
+            } catch (_) { /* ignore */ }
+            return null;
+          })
+        );
+        derived.forEach((q) => { if (q) hisData[q.id] = q; });
+      }
+
       return {
-        data: { ...txData, ...emData },
-        usedEm: Object.keys(emData).length > 0,
+        data: { ...hisData, ...txData, ...emData },
+        usedEm: Object.keys(emData).length > 0 || Object.keys(hisData).length > 0,
         usedTx: Object.keys(txData).length > 0,
       };
     })();
@@ -643,16 +716,17 @@
   }
 
   async function fetchTencentKline(item, period = 'day', count = 68) {
-    if (!item.txCode) throw new Error('No Tencent code');
+    const code = item.txKlineCode || item.txCode;
+    if (!code) throw new Error('No Tencent code');
     const varName = `__txKline_${Date.now()}_${++jsonpSeq}`;
     const url =
       'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get' +
-      `?_var=${varName}&param=${encodeURIComponent(`${item.txCode},${period},,,${count},`)}&_=${Date.now()}`;
+      `?_var=${varName}&param=${encodeURIComponent(`${code},${period},,,${count},`)}&_=${Date.now()}`;
 
     try {
       await loadScript(url, 'utf-8', 6500);
       const payload = window[varName];
-      const stockNode = payload && payload.data && payload.data[item.txCode];
+      const stockNode = payload && payload.data && payload.data[code];
       const rows = stockNode && (stockNode[period] || stockNode[`qfq${period}`]);
       if (Array.isArray(rows) && rows.length > 0) {
         const points = rows
@@ -681,10 +755,10 @@
       try {
         const url =
           'https://push2his.eastmoney.com/api/qt/stock/kline/get' +
-          '?ut=7eea3edcaed734bea9cbfc24409ed989' +
-          '&fields1=f1,f2,f3,f4,f5,f6' +
+          '?ut=fa5fd1943c7b386f172d6893dbfba10b' +
+          '&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13' +
           '&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61' +
-          `&klt=${klt}&fqt=0&end=20500101&lmt=${lmt}&secid=${encodeURIComponent(secid)}`;
+          `&klt=${klt}&fqt=1&beg=0&end=20500101&lmt=${lmt}&secid=${encodeURIComponent(secid)}`;
 
         const res = await loadJsonp(url, 'cb', 6500);
         const d = res && res.data;
