@@ -14,8 +14,8 @@
   const STORAGE_MASK_KEY = 'aiweb_vault_mask_v1';
   const STORAGE_FX_KEY = 'aiweb_vault_fx_v1';
 
-  // Will be pre-filled once the user's Cloudflare Worker is deployed
-  const DEFAULT_API_URL = '';
+  // Public Worker API endpoint (protected server-side by VAULT_PASSCODE + HMAC session token)
+  const DEFAULT_API_URL = 'https://ai-web-vault-api.429055295.workers.dev';
 
   const EXPENSE_CATEGORIES = {
     food: { label: '餐饮', color: '#f59e0b' },
