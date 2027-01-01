@@ -48,7 +48,7 @@
       return;
     }
     const theme = document.documentElement.getAttribute('data-theme');
-    meta.setAttribute('content', theme === 'light' ? '#f7faf2' : '#10150e');
+    meta.setAttribute('content', theme === 'light' ? '#f4f5f7' : '#0e1014');
   }
 
   function initInstallUI() {

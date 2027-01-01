@@ -1,20 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-palette="sage" data-color-scheme="cn">
+<html lang="zh-CN" data-theme="dark" data-palette="titanium" data-color-scheme="cn">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>通用日历 · 全球核心指数与加密看板</title>
-  <meta name="description" content="多功能通用日历（公历农历、节气节日、本地日程、日期计算）与全球核心股指（A股/港股/美股/欧亚）及主流虚拟货币实时行情走势看板。" />
+  <title>AI Assistant · 通用日历与全球行情</title>
+  <meta name="description" content="AI Assistant — 多功能通用日历（公历农历、节气节日、本地日程、日期计算）、全球核心股指及主流虚拟货币实时行情与个人云端记录空间。" />
 
-  <!-- Early Theme & Material You Palette Init (prevents FOUC) -->
+  <!-- Early Theme & Premium Palette Init (prevents FOUC) -->
   <script>
     (function () {
       try {
         var savedTheme = localStorage.getItem('mkt_theme');
         var sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
         document.documentElement.setAttribute('data-theme', savedTheme || (sysLight ? 'light' : 'dark'));
-        var savedPal = localStorage.getItem('aiweb_palette_v1');
-        if (savedPal && /^(sage|ocean|lavender|terracotta)$/.test(savedPal)) {
+        var savedPal = localStorage.getItem('aiweb_palette_v2');
+        if (savedPal && /^(titanium|champagne|dusk|celadon)$/.test(savedPal)) {
           document.documentElement.setAttribute('data-palette', savedPal);
         }
       } catch (_) {}
@@ -22,15 +22,15 @@
   </script>
 
   <!-- PWA & Mobile Fullscreen / Safe Area Configuration -->
-  <meta name="theme-color" content="#10150e" id="meta-theme-color" />
+  <meta name="theme-color" content="#0e1014" id="meta-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="AI行情日历" />
+  <meta name="apple-mobile-web-app-title" content="AI Assistant" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell">
@@ -40,8 +40,8 @@
         <div class="brand-group">
           <img class="brand-icon-img" src="./icons/icon-192.png" alt="" width="36" height="36" />
           <div>
-            <h1 class="brand-title">AI Web 工作台</h1>
-            <p class="brand-subtitle">通用日历 · 全球核心指数与虚拟货币行情</p>
+            <h1 class="brand-title">AI Assistant</h1>
+            <p class="brand-subtitle">通用日历 · 全球核心指数 · 个人私密空间</p>
           </div>
         </div>
 
@@ -60,21 +60,21 @@
             <span id="color-mode-label">红涨绿跌</span>
           </button>
           <div class="palette-picker" id="palette-picker">
-            <button id="btn-palette" class="icon-btn square palette-trigger" type="button" title="切换 Material You 莫奈主题色" aria-label="切换莫奈主题色" aria-expanded="false" aria-haspopup="true">
+            <button id="btn-palette" class="icon-btn square palette-trigger" type="button" title="切换高端主题色盘" aria-label="切换主题色盘" aria-expanded="false" aria-haspopup="true">
               <span class="palette-dot-current" aria-hidden="true"></span>
             </button>
-            <div class="palette-popover" id="palette-popover" role="menu" aria-label="选择莫奈主题色" hidden>
-              <button class="palette-opt active" data-palette="sage" role="menuitemradio" aria-checked="true" type="button">
-                <i class="pal-swatch sw-sage"></i><span>鼠尾草绿</span>
+            <div class="palette-popover" id="palette-popover" role="menu" aria-label="选择主题色盘" hidden>
+              <button class="palette-opt active" data-palette="titanium" role="menuitemradio" aria-checked="true" type="button">
+                <i class="pal-swatch sw-titanium"></i><span>钛空灰蓝</span>
               </button>
-              <button class="palette-opt" data-palette="ocean" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-ocean"></i><span>静谧蓝</span>
+              <button class="palette-opt" data-palette="champagne" role="menuitemradio" aria-checked="false" type="button">
+                <i class="pal-swatch sw-champagne"></i><span>香槟黑金</span>
               </button>
-              <button class="palette-opt" data-palette="lavender" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-lavender"></i><span>淡薰衣草</span>
+              <button class="palette-opt" data-palette="dusk" role="menuitemradio" aria-checked="false" type="button">
+                <i class="pal-swatch sw-dusk"></i><span>暗夜暮紫</span>
               </button>
-              <button class="palette-opt" data-palette="terracotta" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-terracotta"></i><span>暖陶土</span>
+              <button class="palette-opt" data-palette="celadon" role="menuitemradio" aria-checked="false" type="button">
+                <i class="pal-swatch sw-celadon"></i><span>松烟青瓷</span>
               </button>
             </div>
           </div>
@@ -477,7 +477,7 @@
           </form>
 
           <div class="vault-divider"><span>或先在本机体验</span></div>
-          <button id="vault-btn-local" class="chip-btn vault-local-btn" type="button">暂用本机浏览器存储进入（支持后续一键迁移至 D1）</button>
+          <button id="vault-btn-local" class="chip-btn vault-local-btn" type="button">暂用本机模式体验（支持后续迁移至云端）</button>
         </div>
       </section>
 
@@ -730,7 +730,7 @@
           <li><strong>使用 Safari 打开本页面</strong>（iOS 仅 Safari 支持直接添加到主屏幕全屏运行）。</li>
           <li>点击底部工具栏正中央的<strong>「分享」按钮 ⬆️</strong>（方框带向上箭头图标）。</li>
           <li>在弹出菜单中向上滑动，点击<strong>「添加到主屏幕」➕</strong>。</li>
-          <li>点击右上角<strong>「添加」</strong>即可在桌面看到 <strong>AI行情日历</strong> 图标，点击后全屏打开并自动适配刘海与灵动岛安全区。</li>
+          <li>点击右上角<strong>「添加」</strong>即可在桌面看到 <strong>AI Assistant</strong> 图标，点击后全屏打开并自动适配刘海与灵动岛安全区。</li>
         </ol>
 
         <ol class="pwa-guide-panel" data-os="android" hidden>
@@ -741,16 +741,16 @@
         </ol>
 
         <ol class="pwa-guide-panel" data-os="desktop" hidden>
-          <li><strong>Chrome / Edge</strong>：点击浏览器地址栏最右侧的<strong>「安装」图标（带向下箭头的屏幕）</strong>，或在右上角菜单中选择「安装 AI Web」。</li>
+          <li><strong>Chrome / Edge</strong>：点击浏览器地址栏最右侧的<strong>「安装」图标（带向下箭头的屏幕）</strong>，或在右上角菜单中选择「安装 AI Assistant」。</li>
           <li><strong>macOS Safari</strong>：点击顶部菜单栏的<strong>「文件」→「添加到程序坞…」</strong>，即可像原生桌面应用一样在 Dock 栏独立窗口运行。</li>
         </ol>
       </div>
     </div>
   </div>
 
-  <script src="./pwa.js?v=11"></script>
-  <script src="./calendar.js?v=11"></script>
-  <script src="./markets.js?v=11"></script>
-  <script src="./vault.js?v=11"></script>
+  <script src="./pwa.js?v=13"></script>
+  <script src="./calendar.js?v=13"></script>
+  <script src="./markets.js?v=13"></script>
+  <script src="./vault.js?v=13"></script>
 </body>
 </html>

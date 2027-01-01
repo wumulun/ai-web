@@ -288,7 +288,7 @@
     }
   }
 
-  const STORAGE_PALETTE_KEY = 'aiweb_palette_v1';
+  const STORAGE_PALETTE_KEY = 'aiweb_palette_v2';
 
   function applyTheme(theme, persist = true) {
     document.documentElement.setAttribute('data-theme', theme);
@@ -306,7 +306,7 @@
   }
 
   function applyPalette(palette, persist = true) {
-    const valid = /^(sage|ocean|lavender|terracotta)$/.test(palette) ? palette : 'sage';
+    const valid = /^(titanium|champagne|dusk|celadon)$/.test(palette) ? palette : 'titanium';
     document.documentElement.setAttribute('data-palette', valid);
     if (persist) {
       localStorage.setItem(STORAGE_PALETTE_KEY, valid);
@@ -753,7 +753,7 @@
     const savedTheme = localStorage.getItem('mkt_theme');
     const sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
     applyTheme(savedTheme || (sysLight ? 'light' : 'dark'), false);
-    applyPalette(localStorage.getItem(STORAGE_PALETTE_KEY) || 'sage', false);
+    applyPalette(localStorage.getItem(STORAGE_PALETTE_KEY) || 'titanium', false);
     populateSelects();
     renderWeekdays();
     renderMonthGrid();

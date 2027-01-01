@@ -19,27 +19,27 @@
   --font-sans: "Roboto", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
-  /* Default Palette: Android 14 Pixel Sage (Dark) */
-  --md-surface: #10150e;
-  --md-surface-container-lowest: #0b0f0a;
-  --md-surface-container-low: #171d15;
-  --md-surface-container: #1c221a;
-  --md-surface-container-high: #262d23;
-  --md-surface-container-highest: #31382e;
-  --md-primary: #9cd67d;
-  --md-on-primary: #103800;
-  --md-primary-container: #22510a;
-  --md-on-primary-container: #b7f397;
-  --md-secondary: #bccbb0;
-  --md-secondary-container: #3d4b36;
-  --md-on-secondary-container: #d9e7cb;
-  --md-tertiary: #a0cfd0;
-  --md-tertiary-container: #1e4e4f;
-  --md-on-tertiary-container: #bcebec;
-  --md-on-surface: #e1e4dc;
-  --md-on-surface-variant: #c2c8bc;
-  --md-outline: #8c9387;
-  --md-outline-variant: #42493f;
+  /* Default Palette: Flagship Titanium Slate (钛空灰蓝 — Dark) */
+  --md-surface: #0e1014;
+  --md-surface-container-lowest: #090a0d;
+  --md-surface-container-low: #14171d;
+  --md-surface-container: #191d25;
+  --md-surface-container-high: #222732;
+  --md-surface-container-highest: #2c3240;
+  --md-primary: #a8c7fa;
+  --md-on-primary: #062e6f;
+  --md-primary-container: #1d3557;
+  --md-on-primary-container: #dce8ff;
+  --md-secondary: #bcc6d6;
+  --md-secondary-container: #2b3545;
+  --md-on-secondary-container: #dde6f5;
+  --md-tertiary: #d4c4a8;
+  --md-tertiary-container: #3e3424;
+  --md-on-tertiary-container: #f0e3cc;
+  --md-on-surface: #eceef2;
+  --md-on-surface-variant: #a6aebc;
+  --md-outline: #747d8c;
+  --md-outline-variant: #2f3643;
   --md-error: #ffb4ab;
   --md-error-container: #7c1f19;
   --md-on-error-container: #ffdad6;
@@ -55,8 +55,8 @@
   --up-bg: rgba(255, 122, 136, 0.15);
   --down: #56d39c;
   --down-bg: rgba(86, 211, 156, 0.15);
-  --flat: #9ea79d;
-  --flat-bg: rgba(158, 167, 157, 0.16);
+  --flat: #9ea7b4;
+  --flat-bg: rgba(158, 167, 180, 0.16);
   --avg-line: #f5b95b;
 
   /* Compatibility Aliases for Canvas (markets.js) */
@@ -71,203 +71,203 @@
   --text-muted: var(--md-outline);
   --accent: var(--md-primary);
   --accent-soft: var(--md-primary-container);
-  --grid-line: rgba(194, 200, 188, 0.1);
+  --grid-line: rgba(166, 174, 188, 0.1);
 }
 
 /* ==========================================================================
-   Monet Palette 1: Sage (鼠尾草绿 — Light)
+   Palette 1: Titanium (钛空灰蓝 — Light Porcelain & Crisp White)
    ========================================================================== */
 html[data-theme="light"] {
-  --md-surface: #f7faf2;
+  --md-surface: #f4f5f7;
   --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f1f5ec;
-  --md-surface-container: #ebf0e6;
-  --md-surface-container-high: #e5eae0;
-  --md-surface-container-highest: #dfe4da;
-  --md-primary: #386a20;
+  --md-surface-container-low: #f6f7fa;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #eef0f4;
+  --md-surface-container-highest: #e6e9ef;
+  --md-primary: #1e3a5f;
   --md-on-primary: #ffffff;
-  --md-primary-container: #b7f397;
-  --md-on-primary-container: #072100;
-  --md-secondary: #55624c;
-  --md-secondary-container: #d9e7cb;
-  --md-on-secondary-container: #131f0d;
-  --md-tertiary: #386667;
-  --md-tertiary-container: #bcebec;
-  --md-on-tertiary-container: #002021;
-  --md-on-surface: #181d16;
-  --md-on-surface-variant: #43493e;
-  --md-outline: #73796d;
-  --md-outline-variant: #c3c8bc;
+  --md-primary-container: #dce7f7;
+  --md-on-primary-container: #0c213d;
+  --md-secondary: #4e5b6e;
+  --md-secondary-container: #e3e9f3;
+  --md-on-secondary-container: #162233;
+  --md-tertiary: #755b35;
+  --md-tertiary-container: #f3e7d3;
+  --md-on-tertiary-container: #2b1f0d;
+  --md-on-surface: #111318;
+  --md-on-surface-variant: #555e6d;
+  --md-outline: #7c8594;
+  --md-outline-variant: #dfe3ea;
   --md-error: #ba1a1a;
   --md-error-container: #ffdad6;
   --md-on-error-container: #410002;
-  --md-state-hover: rgba(24, 29, 22, 0.05);
-  --md-state-press: rgba(24, 29, 22, 0.1);
-  --md-scrim: rgba(16, 21, 14, 0.42);
-  --md-elev-1: 0 1px 2px rgba(24, 29, 22, 0.06), 0 1px 3px rgba(24, 29, 22, 0.04);
-  --md-elev-2: 0 6px 20px rgba(24, 29, 22, 0.09);
-  --md-elev-3: 0 16px 40px rgba(24, 29, 22, 0.16);
+  --md-state-hover: rgba(17, 19, 24, 0.045);
+  --md-state-press: rgba(17, 19, 24, 0.09);
+  --md-scrim: rgba(14, 16, 20, 0.42);
+  --md-elev-1: 0 1px 2px rgba(17, 19, 24, 0.05), 0 4px 14px rgba(17, 19, 24, 0.035);
+  --md-elev-2: 0 6px 20px rgba(17, 19, 24, 0.08);
+  --md-elev-3: 0 16px 40px rgba(17, 19, 24, 0.14);
   --up: #d13447;
   --up-bg: rgba(209, 52, 71, 0.11);
   --down: #128056;
   --down-bg: rgba(18, 128, 86, 0.11);
-  --flat: #6b7269;
-  --flat-bg: rgba(107, 114, 105, 0.12);
+  --flat: #6a7280;
+  --flat-bg: rgba(106, 114, 128, 0.12);
   --avg-line: #c97a08;
-  --grid-line: rgba(24, 29, 22, 0.07);
+  --grid-line: rgba(17, 19, 24, 0.07);
 }
 
 /* ==========================================================================
-   Monet Palette 2: Ocean (静谧蓝)
+   Palette 2: Champagne (香槟黑金)
    ========================================================================== */
-html[data-palette="ocean"][data-theme="dark"] {
-  --md-surface: #10141a;
-  --md-surface-container-lowest: #0a0e14;
-  --md-surface-container-low: #171c23;
-  --md-surface-container: #1c2128;
-  --md-surface-container-high: #262b33;
-  --md-surface-container-highest: #31363f;
-  --md-primary: #9ecaff;
-  --md-on-primary: #003258;
-  --md-primary-container: #00497d;
-  --md-on-primary-container: #d1e4ff;
-  --md-secondary: #bbc7db;
-  --md-secondary-container: #3b4858;
-  --md-on-secondary-container: #d7e3f7;
-  --md-tertiary: #d6bee4;
-  --md-tertiary-container: #523f5f;
-  --md-on-tertiary-container: #f2daff;
-  --md-on-surface: #e1e3e9;
-  --md-on-surface-variant: #c3c7cf;
-  --md-outline: #8d9199;
-  --md-outline-variant: #43474e;
-  --grid-line: rgba(195, 199, 207, 0.1);
+html[data-palette="champagne"][data-theme="dark"] {
+  --md-surface: #11100e;
+  --md-surface-container-lowest: #0b0a08;
+  --md-surface-container-low: #181613;
+  --md-surface-container: #1e1b17;
+  --md-surface-container-high: #28241e;
+  --md-surface-container-highest: #332e26;
+  --md-primary: #e0c38e;
+  --md-on-primary: #312307;
+  --md-primary-container: #4a3818;
+  --md-on-primary-container: #f7e4be;
+  --md-secondary: #d4c8b4;
+  --md-secondary-container: #383024;
+  --md-on-secondary-container: #efe2cc;
+  --md-tertiary: #c4cfba;
+  --md-tertiary-container: #374031;
+  --md-on-tertiary-container: #e3ecd9;
+  --md-on-surface: #f0ece4;
+  --md-on-surface-variant: #b8afa0;
+  --md-outline: #887f72;
+  --md-outline-variant: #3b352c;
+  --grid-line: rgba(184, 175, 160, 0.1);
 }
 
-html[data-palette="ocean"][data-theme="light"] {
-  --md-surface: #f7f9ff;
+html[data-palette="champagne"][data-theme="light"] {
+  --md-surface: #f8f6f2;
   --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f1f4fc;
-  --md-surface-container: #ebeff8;
-  --md-surface-container-high: #e5e9f2;
-  --md-surface-container-highest: #dfe3ec;
-  --md-primary: #0061a4;
+  --md-surface-container-low: #f4f1eb;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #eeeae2;
+  --md-surface-container-highest: #e7e1d6;
+  --md-primary: #7a5a26;
   --md-on-primary: #ffffff;
-  --md-primary-container: #d1e4ff;
-  --md-on-primary-container: #001d36;
-  --md-secondary: #535f70;
-  --md-secondary-container: #d7e3f7;
-  --md-on-secondary-container: #101c2b;
-  --md-tertiary: #6b5778;
-  --md-tertiary-container: #f2daff;
-  --md-on-tertiary-container: #251431;
-  --md-on-surface: #181c22;
-  --md-on-surface-variant: #43474e;
-  --md-outline: #73777f;
-  --md-outline-variant: #c3c7cf;
-  --grid-line: rgba(24, 28, 34, 0.07);
+  --md-primary-container: #f2e4c9;
+  --md-on-primary-container: #291c05;
+  --md-secondary: #685d4c;
+  --md-secondary-container: #ede5d8;
+  --md-on-secondary-container: #2c2315;
+  --md-tertiary: #4e6346;
+  --md-tertiary-container: #dde8d6;
+  --md-on-tertiary-container: #182712;
+  --md-on-surface: #181510;
+  --md-on-surface-variant: #5e564a;
+  --md-outline: #82796b;
+  --md-outline-variant: #e3dcd0;
+  --grid-line: rgba(24, 21, 16, 0.07);
 }
 
 /* ==========================================================================
-   Monet Palette 3: Lavender (淡薰衣草)
+   Palette 3: Dusk (暗夜暮紫)
    ========================================================================== */
-html[data-palette="lavender"][data-theme="dark"] {
-  --md-surface: #141218;
-  --md-surface-container-lowest: #0f0d13;
-  --md-surface-container-low: #1d1b21;
-  --md-surface-container: #211f26;
-  --md-surface-container-high: #2b2930;
-  --md-surface-container-highest: #36343b;
-  --md-primary: #d0bcff;
-  --md-on-primary: #381e72;
-  --md-primary-container: #4f378b;
-  --md-on-primary-container: #eaddff;
-  --md-secondary: #ccc2dc;
-  --md-secondary-container: #4a4458;
-  --md-on-secondary-container: #e8def8;
-  --md-tertiary: #efb8c8;
-  --md-tertiary-container: #633b48;
-  --md-on-tertiary-container: #ffd8e4;
-  --md-on-surface: #e6e0e9;
-  --md-on-surface-variant: #cac4d0;
-  --md-outline: #938f99;
-  --md-outline-variant: #49454f;
-  --grid-line: rgba(202, 196, 208, 0.1);
+html[data-palette="dusk"][data-theme="dark"] {
+  --md-surface: #111017;
+  --md-surface-container-lowest: #0b0a10;
+  --md-surface-container-low: #181721;
+  --md-surface-container: #1e1c28;
+  --md-surface-container-high: #282536;
+  --md-surface-container-highest: #322f42;
+  --md-primary: #beb5ff;
+  --md-on-primary: #241963;
+  --md-primary-container: #3a307a;
+  --md-on-primary-container: #e4e0ff;
+  --md-secondary: #c7c3d9;
+  --md-secondary-container: #332f4a;
+  --md-on-secondary-container: #e1dcf8;
+  --md-tertiary: #e3b9ca;
+  --md-tertiary-container: #4f313e;
+  --md-on-tertiary-container: #f8dbe7;
+  --md-on-surface: #eceaf5;
+  --md-on-surface-variant: #afaac2;
+  --md-outline: #7c7790;
+  --md-outline-variant: #37344a;
+  --grid-line: rgba(175, 170, 194, 0.1);
 }
 
-html[data-palette="lavender"][data-theme="light"] {
-  --md-surface: #fdf7ff;
+html[data-palette="dusk"][data-theme="light"] {
+  --md-surface: #f5f4f9;
   --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f7f2fa;
-  --md-surface-container: #f1ecf4;
-  --md-surface-container-high: #ebe6ee;
-  --md-surface-container-highest: #e6e0e9;
-  --md-primary: #6750a4;
+  --md-surface-container-low: #f1eff7;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #eae7f2;
+  --md-surface-container-highest: #e1ddeb;
+  --md-primary: #4c3f91;
   --md-on-primary: #ffffff;
-  --md-primary-container: #eaddff;
-  --md-on-primary-container: #21005d;
-  --md-secondary: #625b71;
-  --md-secondary-container: #e8def8;
-  --md-on-secondary-container: #1d192b;
-  --md-tertiary: #7d5260;
-  --md-tertiary-container: #ffd8e4;
-  --md-on-tertiary-container: #31111d;
-  --md-on-surface: #1d1b20;
-  --md-on-surface-variant: #49454f;
-  --md-outline: #79747e;
-  --md-outline-variant: #cac4d0;
-  --grid-line: rgba(29, 27, 32, 0.07);
+  --md-primary-container: #e5e0fa;
+  --md-on-primary-container: #1b114d;
+  --md-secondary: #5c5770;
+  --md-secondary-container: #e7e3f5;
+  --md-on-secondary-container: #211c3b;
+  --md-tertiary: #754e5f;
+  --md-tertiary-container: #f5dde7;
+  --md-on-tertiary-container: #2f1420;
+  --md-on-surface: #16141f;
+  --md-on-surface-variant: #57536b;
+  --md-outline: #7d7991;
+  --md-outline-variant: #dfdce8;
+  --grid-line: rgba(22, 20, 31, 0.07);
 }
 
 /* ==========================================================================
-   Monet Palette 4: Terracotta (暖陶土)
+   Palette 4: Celadon (松烟青瓷)
    ========================================================================== */
-html[data-palette="terracotta"][data-theme="dark"] {
-  --md-surface: #1a110f;
-  --md-surface-container-lowest: #140c0a;
-  --md-surface-container-low: #231917;
-  --md-surface-container: #271d1b;
-  --md-surface-container-high: #322825;
-  --md-surface-container-highest: #3d322f;
-  --md-primary: #ffb5a0;
-  --md-on-primary: #561f0f;
-  --md-primary-container: #723523;
-  --md-on-primary-container: #ffdbd1;
-  --md-secondary: #e7bdb2;
-  --md-secondary-container: #5d4037;
-  --md-on-secondary-container: #ffdbd1;
-  --md-tertiary: #d8c58d;
-  --md-tertiary-container: #534619;
-  --md-on-tertiary-container: #f5e1a7;
-  --md-on-surface: #f1dfda;
-  --md-on-surface-variant: #d8c2bc;
-  --md-outline: #a08c87;
-  --md-outline-variant: #53433f;
-  --grid-line: rgba(216, 194, 188, 0.1);
+html[data-palette="celadon"][data-theme="dark"] {
+  --md-surface: #0f1313;
+  --md-surface-container-lowest: #090c0c;
+  --md-surface-container-low: #151b1b;
+  --md-surface-container: #1b2222;
+  --md-surface-container-high: #242d2c;
+  --md-surface-container-highest: #2e3837;
+  --md-primary: #8fc7bc;
+  --md-on-primary: #07332c;
+  --md-primary-container: #1c4a42;
+  --md-on-primary-container: #ccebe4;
+  --md-secondary: #b7c9c6;
+  --md-secondary-container: #293b38;
+  --md-on-secondary-container: #d3e6e2;
+  --md-tertiary: #c9c3a8;
+  --md-tertiary-container: #423d2c;
+  --md-on-tertiary-container: #e8e2c9;
+  --md-on-surface: #e6eceb;
+  --md-on-surface-variant: #a6b4b2;
+  --md-outline: #748280;
+  --md-outline-variant: #313d3b;
+  --grid-line: rgba(166, 180, 178, 0.1);
 }
 
-html[data-palette="terracotta"][data-theme="light"] {
-  --md-surface: #fff8f6;
+html[data-palette="celadon"][data-theme="light"] {
+  --md-surface: #f3f6f5;
   --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #fcf1ed;
-  --md-surface-container: #f6ebe7;
-  --md-surface-container-high: #f0e5e1;
-  --md-surface-container-highest: #eadfda;
-  --md-primary: #8f4c38;
+  --md-surface-container-low: #eef2f1;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #e6ecea;
+  --md-surface-container-highest: #dde5e3;
+  --md-primary: #26544c;
   --md-on-primary: #ffffff;
-  --md-primary-container: #ffdbd1;
-  --md-on-primary-container: #3a0b01;
-  --md-secondary: #77574e;
-  --md-secondary-container: #ffdbd1;
-  --md-on-secondary-container: #2c150f;
-  --md-tertiary: #6c5d2f;
-  --md-tertiary-container: #f5e1a7;
-  --md-on-tertiary-container: #231b00;
-  --md-on-surface: #231917;
-  --md-on-surface-variant: #53433f;
-  --md-outline: #85736e;
-  --md-outline-variant: #d8c2bc;
-  --grid-line: rgba(35, 25, 23, 0.07);
+  --md-primary-container: #d4e8e3;
+  --md-on-primary-container: #0a2923;
+  --md-secondary: #4c5f5c;
+  --md-secondary-container: #deeae7;
+  --md-on-secondary-container: #152b27;
+  --md-tertiary: #665f43;
+  --md-tertiary-container: #eae3c9;
+  --md-on-tertiary-container: #241f0c;
+  --md-on-surface: #131a19;
+  --md-on-surface-variant: #4e5e5b;
+  --md-outline: #758481;
+  --md-outline-variant: #d9e2e0;
+  --grid-line: rgba(19, 26, 25, 0.07);
 }
 
 /* International Color Scheme Override (Green Up, Red Down) */
@@ -302,6 +302,8 @@ html[data-theme="light"][data-color-scheme="intl"] {
 
 html {
   background: var(--md-surface);
+  max-width: 100%;
+  overflow-x: clip;
   transition: background-color 0.25s var(--ease-m3);
 }
 
@@ -313,12 +315,30 @@ body {
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   min-height: 100dvh;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
   transition: background-color 0.25s var(--ease-m3), color 0.25s var(--ease-m3);
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+.app-shell,
+.tab-view,
+.panel,
+.vault-lock-wrap,
+.vault-lock-card,
+.vault-workspace,
+.vault-topbar,
+.vault-subview,
+.vault-two-col,
+.vault-card,
+.calendar-workspace,
+.calendar-sidebar,
+.workspace-hero {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .app-shell {
@@ -631,10 +651,10 @@ body {
   flex-shrink: 0;
 }
 
-.sw-sage { background: #6aa84f; }
-.sw-ocean { background: #3b82f6; }
-.sw-lavender { background: #9b7ce8; }
-.sw-terracotta { background: #d4795e; }
+.sw-titanium { background: #3b5e8c; }
+.sw-champagne { background: #b89252; }
+.sw-dusk { background: #6b5ec2; }
+.sw-celadon { background: #3b756b; }
 
 /* ==========================================================================
    PWA Install Banner & Material 3 Bottom Sheet Modal
@@ -1301,9 +1321,22 @@ body {
 
 .event-form-row {
   display: grid;
-  grid-template-columns: 1fr 92px auto;
+  grid-template-columns: minmax(0, 1fr) 86px auto;
   gap: 8px;
   align-items: center;
+}
+
+.vault-field input,
+.vault-inline-form input,
+.vault-inline-form select,
+.event-form input[type="text"],
+.event-form input[type="time"],
+.event-form select,
+.calc-row input[type="date"],
+.budget-limit-form input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .event-list {
@@ -2400,7 +2433,12 @@ body {
 
 .vault-local-btn {
   width: 100%;
-  height: 44px;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 16px;
+  white-space: normal;
+  line-height: 1.45;
+  text-align: center;
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
 }
@@ -2600,7 +2638,7 @@ body {
 .vault-progress-fill.is-over { background: var(--up); }
 
 .budget-cat-bars { display: flex; flex-direction: column; gap: 10px; }
-.cat-stat-row { display: grid; grid-template-columns: 82px 1fr 94px; align-items: center; gap: 10px; font-size: 12.5px; }
+.cat-stat-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 84px; align-items: center; gap: 10px; font-size: 12.5px; }
 .cat-dot-label { display: inline-flex; align-items: center; gap: 7px; }
 .cat-dot-label i { width: 9px; height: 9px; border-radius: 50%; }
 .cat-mini-track { height: 8px; background: var(--md-surface-container-highest); border-radius: var(--radius-pill); overflow: hidden; }
@@ -2609,8 +2647,8 @@ body {
 .vault-empty-inline { font-size: 12.5px; color: var(--md-on-surface-variant); }
 
 .vault-inline-form { display: flex; flex-direction: column; gap: 10px; }
-.vault-form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.vault-form-submit-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.vault-form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vault-form-submit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 
 .vault-list {
   list-style: none;
@@ -2702,22 +2740,32 @@ body {
   .comparison-panel { max-height: 380px; }
 }
 
+html[data-theme="light"] .panel,
+html[data-theme="light"] .topbar,
+html[data-theme="light"] .stat-tile,
+html[data-theme="light"] .market-group,
+html[data-theme="light"] .market-subbar,
+html[data-theme="light"] .vault-topbar {
+  box-shadow: var(--md-elev-1);
+}
+
 @media (max-width: 768px) {
   .app-shell {
     padding-top: max(10px, env(safe-area-inset-top));
-    padding-right: max(14px, env(safe-area-inset-right));
+    padding-right: max(12px, env(safe-area-inset-right));
     /* Room for fixed Android 14 Bottom Navigation Bar + Home Indicator */
     padding-bottom: calc(108px + env(safe-area-inset-bottom));
-    padding-left: max(14px, env(safe-area-inset-left));
-    gap: 14px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    gap: 12px;
   }
 
-  .tab-view { gap: 14px; }
-  .panel { padding: 16px; border-radius: 24px; }
+  .tab-view { gap: 12px; }
+  .panel { padding: 14px; border-radius: 22px; }
 
   /* Minimal M3 Top App Bar (blends into surface, zero clutter) */
   .topbar {
-    background: transparent;
+    background: transparent !important;
+    box-shadow: none !important;
     padding: 4px 2px 2px;
     border-radius: 0;
     gap: 0;
@@ -2802,17 +2850,33 @@ body {
     font-weight: 700;
   }
 
-  /* Vault Mobile */
-  .vault-lock-card { padding: 24px 18px; }
-  .vault-two-col { grid-template-columns: 1fr; }
-  .vault-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* Vault Mobile — Xiaomi 15 & Narrow Phone Optimization */
+  .vault-lock-wrap { padding: 10px 0 8px; }
+  .vault-lock-card { padding: 20px 16px; }
+  .vault-topbar { padding: 10px 12px; gap: 10px; }
+  .vault-actions { width: 100%; gap: 6px; }
+  .vault-actions .chip-btn { height: 32px; padding: 0 10px; font-size: 12px; }
+  .vault-two-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .vault-card-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .budget-month-nav { justify-content: space-between; width: 100%; }
+  .budget-limit-form { width: 100%; }
+  .budget-limit-form input { flex: 1; width: auto; min-width: 0; }
+  .vault-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .vault-kpi-grid:not(.books-kpi-grid) .vault-kpi:first-child { grid-column: 1 / -1; }
   .books-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vault-kpi { padding: 12px; border-radius: 16px; }
-  .vault-kpi-val { font-size: 16px; }
-  .vault-kpi-val.big { font-size: 19px; }
-  .vault-subtabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .vault-subtab { padding: 8px 6px; font-size: 12px; gap: 4px; }
-  .vault-search-input { width: 100%; }
+  .vault-kpi { padding: 12px; border-radius: 16px; min-width: 0; }
+  .vault-kpi-val { font-size: 16px; overflow-wrap: anywhere; }
+  .vault-kpi-val.big { font-size: 22px; }
+  .vault-subtabs { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vault-subtab { padding: 8px 4px; font-size: 12px; gap: 4px; }
+  .vault-form-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .vault-form-submit-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .vault-row { padding: 10px 12px; gap: 8px; }
+  .vault-row-amt { font-size: 13px; }
+  .cat-stat-row { grid-template-columns: 68px minmax(0, 1fr) 74px; gap: 6px; font-size: 11.5px; }
+  .book-card-head { flex-wrap: wrap; }
+  .fx-bar input { width: 64px; }
+  .vault-search-input { width: 100%; min-width: 0; }
   .vault-field input,
   .vault-inline-form input,
   .vault-inline-form select,
@@ -2916,6 +2980,7 @@ body {
   .cal-cell-sub { font-size: 10px; }
   .cal-legend-hint { display: none; }
   .day-big-num { width: 62px; height: 62px; font-size: 28px; border-radius: 20px; }
+  .event-form-row { grid-template-columns: minmax(0, 1fr) 82px auto; }
   .event-form input[type="text"],
   .event-form input[type="time"],
   .event-form select,

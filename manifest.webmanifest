@@ -1,6 +1,6 @@
 {
-  "name": "AI Web · 通用日历与全球行情",
-  "short_name": "AI行情日历",
+  "name": "AI Assistant · 通用日历与全球行情",
+  "short_name": "AI Assistant",
   "description": "通用公历农历日历（含节气、本地日程、日期计算）与A股、港股、全球核心指数及主流虚拟货币实时行情看板。",
   "id": "./",
   "start_url": "./",
@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#10150e",
-  "theme_color": "#10150e",
+  "background_color": "#0e1014",
+  "theme_color": "#0e1014",
   "lang": "zh-CN",
   "categories": ["finance", "productivity", "utilities"],
   "icons": [
