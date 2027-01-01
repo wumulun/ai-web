@@ -2,7 +2,7 @@
    AI Web Service Worker — App Shell Offline Support & Fresh Updates
    ========================================================================== */
 
-const CACHE_NAME = 'ai-web-shell-v13';
+const CACHE_NAME = 'ai-web-shell-v14';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -12,9 +12,10 @@ const SHELL_ASSETS = [
   './vault.js?v=13',
   './pwa.js?v=13',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
+  './icons/icon.svg?v=14',
+  './icons/icon-192.png?v=14',
+  './icons/icon-512.png?v=14',
+  './icons/apple-touch-icon.png?v=14',
 ];
 
 self.addEventListener('install', (event) => {
