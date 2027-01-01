@@ -40,8 +40,15 @@
   function syncThemeColorMeta() {
     const meta = $('meta-theme-color');
     if (!meta) return;
+    const computedBg = getComputedStyle(document.documentElement)
+      .getPropertyValue('--md-surface')
+      .trim();
+    if (computedBg) {
+      meta.setAttribute('content', computedBg);
+      return;
+    }
     const theme = document.documentElement.getAttribute('data-theme');
-    meta.setAttribute('content', theme === 'light' ? '#f1f5f9' : '#080d17');
+    meta.setAttribute('content', theme === 'light' ? '#f7faf2' : '#10150e');
   }
 
   function initInstallUI() {

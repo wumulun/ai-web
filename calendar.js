@@ -216,6 +216,8 @@
     viewVault: $('view-vault'),
     btnColorMode: $('btn-color-mode'),
     btnTheme: $('btn-theme'),
+    btnPalette: $('btn-palette'),
+    palettePopover: $('palette-popover'),
     themeIconSun: $('theme-icon-sun'),
     themeIconMoon: $('theme-icon-moon'),
     yearSelect: $('cal-year-select'),
@@ -286,11 +288,36 @@
     }
   }
 
-  function applyTheme(theme) {
+  const STORAGE_PALETTE_KEY = 'aiweb_palette_v1';
+
+  function applyTheme(theme, persist = true) {
     document.documentElement.setAttribute('data-theme', theme);
     els.themeIconSun.style.display = theme === 'dark' ? 'block' : 'none';
     els.themeIconMoon.style.display = theme === 'light' ? 'block' : 'none';
-    localStorage.setItem('mkt_theme', theme);
+    if (persist) {
+      localStorage.setItem('mkt_theme', theme);
+    }
+    if (window.PwaHelper) {
+      window.PwaHelper.syncThemeColorMeta();
+    }
+    if (window.MarketApp && calState.activeTab === 'markets') {
+      window.MarketApp.redraw();
+    }
+  }
+
+  function applyPalette(palette, persist = true) {
+    const valid = /^(sage|ocean|lavender|terracotta)$/.test(palette) ? palette : 'sage';
+    document.documentElement.setAttribute('data-palette', valid);
+    if (persist) {
+      localStorage.setItem(STORAGE_PALETTE_KEY, valid);
+    }
+    if (els.palettePopover) {
+      els.palettePopover.querySelectorAll('.palette-opt').forEach((btn) => {
+        const isAct = btn.dataset.palette === valid;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-checked', String(isAct));
+      });
+    }
     if (window.PwaHelper) {
       window.PwaHelper.syncThemeColorMeta();
     }
@@ -575,8 +602,43 @@
 
     els.btnTheme.addEventListener('click', () => {
       const cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
+      applyTheme(cur === 'dark' ? 'light' : 'dark', true);
     });
+
+    if (els.btnPalette && els.palettePopover) {
+      els.btnPalette.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = els.palettePopover.hidden;
+        els.palettePopover.hidden = !willOpen;
+        els.btnPalette.setAttribute('aria-expanded', String(willOpen));
+      });
+
+      els.palettePopover.addEventListener('click', (e) => {
+        const opt = e.target.closest('.palette-opt');
+        if (!opt) return;
+        applyPalette(opt.dataset.palette, true);
+        els.palettePopover.hidden = true;
+        els.btnPalette.setAttribute('aria-expanded', 'false');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!els.palettePopover.hidden && !e.target.closest('#palette-picker')) {
+          els.palettePopover.hidden = true;
+          els.btnPalette.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    // Follow OS light/dark changes automatically if user has not manually locked theme
+    if (window.matchMedia) {
+      const mql = window.matchMedia('(prefers-color-scheme: light)');
+      const onSysChange = (ev) => {
+        if (!localStorage.getItem('mkt_theme')) {
+          applyTheme(ev.matches ? 'light' : 'dark', false);
+        }
+      };
+      if (mql.addEventListener) mql.addEventListener('change', onSysChange);
+    }
 
     els.prevYear.addEventListener('click', () => shiftMonth(-12));
     els.prevMonth.addEventListener('click', () => shiftMonth(-1));
@@ -688,7 +750,10 @@
   }
 
   function init() {
-    applyTheme(localStorage.getItem('mkt_theme') || 'dark');
+    const savedTheme = localStorage.getItem('mkt_theme');
+    const sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    applyTheme(savedTheme || (sysLight ? 'light' : 'dark'), false);
+    applyPalette(localStorage.getItem(STORAGE_PALETTE_KEY) || 'sage', false);
     populateSelects();
     renderWeekdays();
     renderMonthGrid();
