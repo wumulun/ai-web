@@ -14,8 +14,26 @@
   const STORAGE_MASK_KEY = 'aiweb_vault_mask_v1';
   const STORAGE_FX_KEY = 'aiweb_vault_fx_v1';
 
-  // Public Worker API endpoint (protected server-side by VAULT_PASSCODE + HMAC session token)
-  const DEFAULT_API_URL = 'https://ai-web-vault-api.429055295.workers.dev';
+  const LEGACY_WORKERS_URLS = [
+    'https://ai-web-vault-api.429055295.workers.dev',
+  ];
+
+  // Public Hong Kong HTTPS reverse-proxy endpoint forwarding to Cloudflare Worker + D1
+  const DEFAULT_API_URL = 'https://43.134.213.133';
+
+  function resolveInitialApiUrl() {
+    let stored = '';
+    try {
+      stored = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
+    } catch (_) { /* ignore */ }
+    if (!stored || LEGACY_WORKERS_URLS.includes(stored)) {
+      try {
+        localStorage.setItem(STORAGE_API_URL, DEFAULT_API_URL);
+      } catch (_) { /* ignore */ }
+      return DEFAULT_API_URL;
+    }
+    return stored;
+  }
 
   const EXPENSE_CATEGORIES = {
     food: { label: '餐饮', color: '#f59e0b' },
@@ -85,7 +103,7 @@
   const state = {
     initialized: false,
     mode: 'locked', // 'locked' | 'cloud' | 'local'
-    apiUrl: (localStorage.getItem(STORAGE_API_URL) || DEFAULT_API_URL).replace(/\/+$/, ''),
+    apiUrl: resolveInitialApiUrl(),
     token: '',
     subTab: 'budget', // 'budget' | 'books' | 'assets'
     month: currentMonthStr(),
@@ -104,7 +122,7 @@
 
   function cacheEls() {
     const ids = [
-      'vault-lock-screen', 'vault-workspace', 'vault-login-form', 'vault-api-url',
+      'vault-lock-screen', 'vault-workspace', 'vault-login-form', 'vault-api-url', 'vault-btn-reset-api',
       'vault-passcode', 'vault-remember', 'vault-login-error', 'vault-btn-unlock',
       'vault-btn-local', 'vault-mode-badge', 'vault-btn-mask', 'vault-mask-label',
       'vault-btn-export', 'vault-btn-sync-up', 'vault-btn-lock',
@@ -186,8 +204,9 @@
   // Auth & Data Loading
   // =========================================================================
 
-  function setError(msg) {
+  function setError(msg, isNotice = false) {
     if (!els['vault-login-error']) return;
+    els['vault-login-error'].classList.toggle('is-notice', Boolean(isNotice));
     if (!msg) {
       els['vault-login-error'].hidden = true;
       els['vault-login-error'].textContent = '';
@@ -204,8 +223,9 @@
 
     if (unlocked) {
       const isCloud = state.mode === 'cloud';
-      els['vault-mode-badge'].textContent = isCloud ? 'Cloudflare D1 云端同步' : '本机隐私模式';
+      els['vault-mode-badge'].textContent = isCloud ? '云端 D1 同步' : '本机隐私模式';
       els['vault-mode-badge'].className = `vault-mode-pill ${isCloud ? 'is-cloud' : 'is-local'}`;
+      els['vault-btn-lock'].textContent = isCloud ? '退出登录' : '退出本机';
       // Show "上传本地数据到云端" button when in cloud mode & local data exists
       const local = loadLocalData();
       const hasLocal =
@@ -235,15 +255,16 @@
     renderAllSubViews();
   }
 
-  function lockVault(reasonMsg = '') {
+  function lockVault(reasonMsg = '', isNotice = false) {
     clearSavedTokens();
     state.mode = 'locked';
     state.expenses = [];
     state.books = [];
     state.assets = [];
     state.budgetLimit = 0;
+    if (els['vault-api-url']) els['vault-api-url'].value = state.apiUrl || DEFAULT_API_URL;
     if (els['vault-passcode']) els['vault-passcode'].value = '';
-    setError(reasonMsg);
+    setError(reasonMsg, isNotice);
     updateVaultChrome();
   }
 
@@ -727,7 +748,18 @@
     });
 
     els['vault-btn-local'].addEventListener('click', enterLocalMode);
-    els['vault-btn-lock'].addEventListener('click', () => lockVault(''));
+    els['vault-btn-lock'].addEventListener('click', () => {
+      const wasCloud = state.mode === 'cloud';
+      lockVault(wasCloud ? '已退出登录并清除本机凭证' : '已退出本机模式', true);
+    });
+    if (els['vault-btn-reset-api']) {
+      els['vault-btn-reset-api'].addEventListener('click', () => {
+        state.apiUrl = DEFAULT_API_URL;
+        try { localStorage.setItem(STORAGE_API_URL, DEFAULT_API_URL); } catch (_) { /* ignore */ }
+        els['vault-api-url'].value = DEFAULT_API_URL;
+        setError('已恢复默认云端地址（香港反代）', true);
+      });
+    }
     els['vault-btn-export'].addEventListener('click', exportJsonBackup);
     els['vault-btn-sync-up'].addEventListener('click', syncLocalToCloud);
 
@@ -895,8 +927,10 @@
         updateVaultChrome();
         try {
           await loadSnapshot();
-        } catch (_) {
-          // Handled by apiRequest -> lockVault
+        } catch (err) {
+          if (state.mode !== 'locked') {
+            lockVault(`云端连接失败（${(err && err.message) || '网络不可达'}），已退回解锁页`);
+          }
         }
       } else {
         updateVaultChrome();

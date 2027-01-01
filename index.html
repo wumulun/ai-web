@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -421,8 +421,11 @@
 
           <form class="vault-login-form" id="vault-login-form">
             <label class="vault-field">
-              <span>Cloudflare Worker API 地址</span>
-              <input id="vault-api-url" type="url" placeholder="https://ai-web-vault-api.你的子域.workers.dev" autocomplete="url" />
+              <div class="vault-field-head">
+                <span>云端同步 API 地址</span>
+                <button id="vault-btn-reset-api" class="vault-link-btn" type="button">恢复默认</button>
+              </div>
+              <input id="vault-api-url" type="url" placeholder="https://43.134.213.133" autocomplete="url" />
             </label>
             <label class="vault-field">
               <span>个人解锁口令</span>
@@ -458,7 +461,7 @@
               <span id="vault-mask-label">金额打码</span>
             </button>
             <button id="vault-btn-export" class="chip-btn" type="button" title="导出 JSON 备份">导出</button>
-            <button id="vault-btn-lock" class="chip-btn danger-chip" type="button" title="立即清除会话并锁定">锁定</button>
+            <button id="vault-btn-lock" class="chip-btn danger-chip" type="button" title="退出登录并清除本机凭证">退出登录</button>
           </div>
         </div>
 
@@ -711,6 +714,6 @@
   <script src="./pwa.js?v=8"></script>
   <script src="./calendar.js?v=8"></script>
   <script src="./markets.js?v=8"></script>
-  <script src="./vault.js?v=10"></script>
+  <script src="./vault.js?v=11"></script>
 </body>
 </html>

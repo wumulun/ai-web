@@ -1292,7 +1292,27 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
   gap: 5px;
   font-size: 12px;
   color: var(--text-secondary);
+  min-width: 0;
 }
+
+.vault-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vault-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.vault-link-btn:hover { text-decoration: underline; }
 
 .vault-field input,
 .vault-inline-form input,
@@ -1300,6 +1320,9 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
 .budget-limit-form input,
 .vault-search-input,
 .fx-bar input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
   color: var(--text);
@@ -1335,6 +1358,13 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
   border: 1px solid rgba(244, 63, 94, 0.35);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
+  word-break: break-word;
+}
+
+.vault-error.is-notice {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
 .vault-divider {
@@ -1355,7 +1385,12 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
 
 .vault-local-btn {
   width: 100%;
-  height: 38px;
+  min-height: 38px;
+  height: auto;
+  padding: 8px 12px;
+  white-space: normal;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .vault-lock-wrap[hidden],
@@ -1367,6 +1402,8 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .vault-topbar {
@@ -1424,9 +1461,14 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
 
 .vault-mode-pill.is-cloud { background: rgba(16, 185, 129, 0.14); color: #10b981; border-color: rgba(16, 185, 129, 0.35); }
 .vault-mode-pill.is-local { background: rgba(245, 158, 11, 0.14); color: #f59e0b; border-color: rgba(245, 158, 11, 0.35); }
-.danger-chip { color: var(--up); border-color: rgba(244, 63, 94, 0.35); }
+.danger-chip {
+  color: var(--up);
+  background: var(--up-bg);
+  border-color: rgba(244, 63, 94, 0.4);
+  font-weight: 600;
+}
 
-.vault-subview { display: flex; flex-direction: column; gap: 14px; }
+.vault-subview { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; }
 .vault-subview[hidden] { display: none !important; }
 
 .vault-two-col {
@@ -1434,12 +1476,16 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 14px;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .vault-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .vault-card h3 { font-size: 15.5px; font-weight: 700; }
@@ -1504,17 +1550,17 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
 .vault-progress-fill.is-over { background: #f43f5e; }
 
 .budget-cat-bars { display: flex; flex-direction: column; gap: 8px; }
-.cat-stat-row { display: grid; grid-template-columns: 78px 1fr 90px; align-items: center; gap: 8px; font-size: 12px; }
-.cat-dot-label { display: inline-flex; align-items: center; gap: 6px; }
-.cat-dot-label i { width: 8px; height: 8px; border-radius: 50%; }
+.cat-stat-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; }
+.cat-dot-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cat-dot-label i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .cat-mini-track { height: 7px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden; }
 .cat-mini-track div { height: 100%; border-radius: 99px; }
-.cat-amount { text-align: right; font-weight: 600; }
+.cat-amount { text-align: right; font-weight: 600; white-space: nowrap; }
 .vault-empty-inline { font-size: 12px; color: var(--text-muted); }
 
-.vault-inline-form { display: flex; flex-direction: column; gap: 8px; }
-.vault-form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.vault-form-submit-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.vault-inline-form { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
+.vault-form-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; min-width: 0; }
+.vault-form-submit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-width: 0; }
 
 .vault-list {
   list-style: none;
@@ -1657,19 +1703,42 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
 
   .primary-tab svg { width: 13px; height: 13px; }
 
-  .vault-two-col { grid-template-columns: 1fr; }
-  .vault-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .vault-topbar { padding: 10px; gap: 8px; }
+  .vault-subtabs { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vault-subtab { padding: 7px 4px; font-size: 12px; text-align: center; }
+  .vault-actions { width: 100%; gap: 6px; }
+  .vault-actions .chip-btn { height: 30px; padding: 0 9px; font-size: 11.5px; }
+  .vault-mode-pill { font-size: 11px; padding: 4px 8px; }
+  #vault-btn-lock { margin-left: auto; }
+  .vault-two-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .vault-card { padding: 12px; gap: 12px; }
+  .vault-card-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .budget-month-nav { width: 100%; justify-content: space-between; }
+  .budget-limit-form { width: 100%; }
+  .budget-limit-form input { width: auto; flex: 1; min-width: 0; height: 36px; }
+  .budget-limit-form button { flex-shrink: 0; height: 36px; }
+  .vault-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #vault-panel-assets .vault-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #vault-panel-assets .vault-kpi.highlight-kpi { grid-column: 1 / -1; }
   .books-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vault-kpi { padding: 10px; }
-  .vault-kpi-val { font-size: 15px; }
-  .vault-kpi-val.big { font-size: 17px; }
-  .vault-subtabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .vault-subtab { padding: 7px 6px; font-size: 12px; }
-  .vault-search-input { width: 100%; }
+  .vault-kpi { padding: 9px 8px; min-width: 0; }
+  .vault-kpi span { font-size: 11px; }
+  .vault-kpi-val { font-size: clamp(12.5px, 3.7vw, 15px); overflow-wrap: anywhere; word-break: break-word; }
+  .vault-kpi-val.big { font-size: 19px; }
+  .vault-search-input { width: 100%; height: 36px; }
+  .books-toolbar { flex-direction: column; align-items: stretch; }
+  .books-toolbar .filter-tabs { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .books-toolbar .filter-btn { padding: 6px 4px; font-size: 11.5px; text-align: center; }
   .vault-field input,
   .vault-inline-form input,
   .vault-inline-form select,
-  .budget-limit-form input { font-size: 16px; }
+  .budget-limit-form input,
+  .vault-search-input { font-size: 16px; }
+  .cat-stat-row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; font-size: 11.5px; }
+  .fx-bar { gap: 5px; font-size: 11px; }
+  .fx-bar input { width: 64px; height: 30px; font-size: 14px; }
+  .vault-lock-wrap { padding: 6px 0; }
+  .vault-lock-card { padding: 16px 14px; }
 
   /* PWA Banner compact on mobile */
   .pwa-install-banner {
@@ -1775,6 +1844,27 @@ html[data-theme="light"] .chart-tooltip { background: rgba(255, 255, 255, 0.96);
   .calc-row input[type="date"] {
     font-size: 16px;
   }
+}
+
+@media (max-width: 520px) {
+  .vault-form-grid-2,
+  .vault-form-submit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vault-inline-form button[type="submit"] {
+    width: 100%;
+    height: 38px;
+    justify-content: center;
+  }
+  .vault-row {
+    padding: 8px 9px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .vault-row-main { flex: 1 1 150px; }
+  .vault-row-right { margin-left: auto; }
+  .book-card-head { flex-wrap: wrap; }
+  .book-head-actions { width: 100%; justify-content: flex-end; }
 }
 
 @media (max-width: 360px) {
