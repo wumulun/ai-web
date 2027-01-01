@@ -306,7 +306,7 @@
   }
 
   function applyPalette(palette, persist = true) {
-    const valid = /^(titanium|champagne|dusk|celadon)$/.test(palette) ? palette : 'titanium';
+    const valid = /^(titanium|champagne|dusk|celadon|mono)$/.test(palette) ? palette : 'titanium';
     document.documentElement.setAttribute('data-palette', valid);
     if (persist) {
       localStorage.setItem(STORAGE_PALETTE_KEY, valid);

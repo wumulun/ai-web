@@ -14,7 +14,7 @@
         var sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
         document.documentElement.setAttribute('data-theme', savedTheme || (sysLight ? 'light' : 'dark'));
         var savedPal = localStorage.getItem('aiweb_palette_v2');
-        if (savedPal && /^(titanium|champagne|dusk|celadon)$/.test(savedPal)) {
+        if (savedPal && /^(titanium|champagne|dusk|celadon|mono)$/.test(savedPal)) {
           document.documentElement.setAttribute('data-palette', savedPal);
         }
       } catch (_) {}
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div class="app-shell">
@@ -76,6 +76,9 @@
               </button>
               <button class="palette-opt" data-palette="celadon" role="menuitemradio" aria-checked="false" type="button">
                 <i class="pal-swatch sw-celadon"></i><span>松烟青瓷</span>
+              </button>
+              <button class="palette-opt" data-palette="mono" role="menuitemradio" aria-checked="false" type="button">
+                <i class="pal-swatch sw-mono"></i><span>极简黑白</span>
               </button>
             </div>
           </div>
@@ -750,7 +753,7 @@
   </div>
 
   <script src="./pwa.js?v=13"></script>
-  <script src="./calendar.js?v=13"></script>
+  <script src="./calendar.js?v=14"></script>
   <script src="./markets.js?v=13"></script>
   <script src="./vault.js?v=13"></script>
 </body>

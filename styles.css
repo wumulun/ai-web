@@ -270,6 +270,57 @@ html[data-palette="celadon"][data-theme="light"] {
   --grid-line: rgba(19, 26, 25, 0.07);
 }
 
+/* ==========================================================================
+   Palette 5: Mono (极简黑白)
+   ========================================================================== */
+html[data-palette="mono"][data-theme="dark"] {
+  --md-surface: #0a0a0a;
+  --md-surface-container-lowest: #050505;
+  --md-surface-container-low: #121212;
+  --md-surface-container: #181818;
+  --md-surface-container-high: #222222;
+  --md-surface-container-highest: #2c2c2c;
+  --md-primary: #f5f5f5;
+  --md-on-primary: #0a0a0a;
+  --md-primary-container: #2b2b2b;
+  --md-on-primary-container: #ffffff;
+  --md-secondary: #cccccc;
+  --md-secondary-container: #262626;
+  --md-on-secondary-container: #f0f0f0;
+  --md-tertiary: #b8b8b8;
+  --md-tertiary-container: #303030;
+  --md-on-tertiary-container: #ededed;
+  --md-on-surface: #f2f2f2;
+  --md-on-surface-variant: #a3a3a3;
+  --md-outline: #737373;
+  --md-outline-variant: #2e2e2e;
+  --grid-line: rgba(242, 242, 242, 0.09);
+}
+
+html[data-palette="mono"][data-theme="light"] {
+  --md-surface: #f5f5f5;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f0f0f0;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #ebebeb;
+  --md-surface-container-highest: #e2e2e2;
+  --md-primary: #111111;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #e6e6e6;
+  --md-on-primary-container: #0d0d0d;
+  --md-secondary: #4a4a4a;
+  --md-secondary-container: #e8e8e8;
+  --md-on-secondary-container: #141414;
+  --md-tertiary: #5c5c5c;
+  --md-tertiary-container: #e4e4e4;
+  --md-on-tertiary-container: #171717;
+  --md-on-surface: #111111;
+  --md-on-surface-variant: #595959;
+  --md-outline: #808080;
+  --md-outline-variant: #dcdcdc;
+  --grid-line: rgba(17, 17, 17, 0.07);
+}
+
 /* International Color Scheme Override (Green Up, Red Down) */
 html[data-color-scheme="intl"] {
   --up: #56d39c;
@@ -655,6 +706,7 @@ body {
 .sw-champagne { background: #b89252; }
 .sw-dusk { background: #6b5ec2; }
 .sw-celadon { background: #3b756b; }
+.sw-mono { background: linear-gradient(135deg, #111111 50%, #f5f5f5 50%); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.45); }
 
 /* ==========================================================================
    PWA Install Banner & Material 3 Bottom Sheet Modal
