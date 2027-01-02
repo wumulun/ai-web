@@ -290,10 +290,14 @@
       const res = await apiJson('/api/ai/test', { method: 'POST', body: JSON.stringify({ model }) });
       if (res.ok) {
         els.aiTestResult.className = 'ai-test-result tabular is-ok';
-        els.aiTestResult.textContent = `✓ ${res.model} · ${res.reply} · ${res.latencyMs}ms · colo=${res.colo}`;
+        const edge = res.edgeColo || res.colo || '--';
+        const egress = res.egressColo || '--';
+        els.aiTestResult.textContent = `✓ ${res.model} · ${res.reply} · ${res.latencyMs}ms · 入口=${edge} → 出口=${egress}`;
       } else {
         els.aiTestResult.className = 'ai-test-result tabular is-err';
-        els.aiTestResult.textContent = `✗ ${res.model} (${res.colo || '--'})：${res.error || '失败'}`;
+        const edge = res.edgeColo || res.colo || '--';
+        const egress = res.egressColo || '--';
+        els.aiTestResult.textContent = `✗ ${res.model} (入口=${edge} → 出口=${egress})：${res.error || '失败'}`;
       }
     } catch (err) {
       els.aiTestResult.className = 'ai-test-result tabular is-err';
@@ -395,8 +399,13 @@
     els.aicMessages.innerHTML = state.messages
       .map((m) => {
         const isUser = m.role === 'user';
+        const rawReason = String(m.fallbackReason || '').trim();
+        const shortReason = rawReason.length > 72 ? `${rawReason.slice(0, 72)}…` : rawReason;
+        const fallbackNote = m.fallbackFrom
+          ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退${shortReason ? `（原因：${escapeHtml(shortReason)}）` : ''}`
+          : '';
         const badge = !isUser && m.model
-          ? `<div class="aic-msg-meta">${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${m.fallbackFrom ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退` : ''}</div>`
+          ? `<div class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}</div>`
           : '';
         return `
           <div class="aic-msg ${isUser ? 'is-user' : 'is-asst'}">
@@ -423,7 +432,7 @@
     const attachData = Boolean(els.aicAttachData?.checked);
 
     state.messages.push({ role: 'user', content: clean });
-    const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '' };
+    const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '' };
     state.messages.push(asstMsg);
     renderMessages();
     if (els.aicInput) els.aicInput.value = '';
@@ -473,6 +482,7 @@
               asstMsg.provider = payload.provider || '';
               asstMsg.model = payload.model || '';
               asstMsg.fallbackFrom = payload.fallbackFrom || '';
+              asstMsg.fallbackReason = payload.fallbackReason || '';
               if (payload.dailyUsage) {
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
@@ -487,6 +497,7 @@
               asstMsg.provider = payload.provider || asstMsg.provider;
               asstMsg.model = payload.model || asstMsg.model;
               asstMsg.fallbackFrom = payload.fallbackFrom || asstMsg.fallbackFrom;
+              asstMsg.fallbackReason = payload.fallbackReason || asstMsg.fallbackReason || '';
               if (payload.dailyUsage) {
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
@@ -643,7 +654,7 @@
             status: 'open',
             context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
             viewport: `${window.innerWidth}×${window.innerHeight}`,
-            app_version: window.AiCore?.APP_VERSION || 'v23',
+            app_version: window.AiCore?.APP_VERSION || 'v24',
           },
         }, { label: '快记反馈' });
       } else {
