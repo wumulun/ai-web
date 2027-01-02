@@ -2,20 +2,22 @@
    AI Web Service Worker — App Shell Offline Support & Fresh Updates
    ========================================================================== */
 
-const CACHE_NAME = 'ai-web-shell-v27';
+const CACHE_NAME = 'ai-web-shell-v28';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=27',
-  './pwa.js?v=27',
-  './core.js?v=27',
-  './calendar.js?v=27',
-  './markets.js?v=27',
-  './signals.js?v=27',
-  './feeds.js?v=27',
-  './vault.js?v=27',
-  './ai-chat.js?v=27',
-  './manifest.webmanifest?v=27',
+  './styles.css?v=28',
+  './local-life.css?v=28',
+  './pwa.js?v=28',
+  './core.js?v=28',
+  './calendar.js?v=28',
+  './markets.js?v=28',
+  './signals.js?v=28',
+  './feeds.js?v=28',
+  './local-life.js?v=28',
+  './vault.js?v=28',
+  './ai-chat.js?v=28',
+  './manifest.webmanifest?v=28',
   './icons/orbit.svg?v=27',
   './icons/orbit-180.png?v=27',
   './icons/orbit-192.png?v=27',
@@ -44,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || /\/api\/feeds\/local-life$/.test(url.pathname)) return;
 
   event.respondWith(
     fetch(req)

@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v27';
+  const APP_VERSION = 'v28';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -288,7 +288,7 @@
     }
     if (tab === 'feeds') {
       const mode = window.FeedsApp?.getViewMode?.() || 'digests';
-      return `信息 > ${mode === 'stream' ? '实时资讯流' : 'AI 精选简报'}`;
+      return `信息 > ${mode === 'local-life' ? '本地生活' : mode === 'stream' ? '实时资讯流' : 'AI 精选简报'}`;
     }
     if (tab === 'vault') {
       const sub = window.VaultApp?.getSubTab?.() || 'budget';

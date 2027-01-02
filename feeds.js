@@ -20,6 +20,8 @@
   const STORAGE_LOW_STIM = 'aiweb_feeds_low_stim_v1';
   const DEFAULT_API_URL = 'https://43.134.213.133';
 
+  const VIEW_MODES = ['digests', 'stream', 'local-life'];
+
   const CAT_META = {
     zhihu: { label: '知乎', cls: 'fcat-zhihu' },
     invest: { label: '投资财经', cls: 'fcat-invest' },
@@ -36,7 +38,7 @@
     isRefreshing: false,
     isGeneratingDigest: false,
     isLoadingDigests: false,
-    viewMode: 'digests', // 'digests' (default) | 'stream'
+    viewMode: 'digests', // 'digests' (default) | 'stream' | 'local-life'
     lowStim: localStorage.getItem(STORAGE_LOW_STIM) !== '0',
     expandAllOnce: false,
     apiUrl: DEFAULT_API_URL,
@@ -68,8 +70,8 @@
 
   function cacheEls() {
     const ids = [
-      'feeds-mode-stream', 'feeds-mode-digests',
-      'feeds-stream-view', 'feeds-digests-view',
+      'feeds-mode-stream', 'feeds-mode-digests', 'feeds-mode-local-life',
+      'feeds-stream-view', 'feeds-digests-view', 'feeds-local-life-view',
       'feeds-digests-list',
       'feeds-match-count', 'feeds-search', 'feeds-low-stim-toggle', 'feeds-pin-toggle', 'feeds-refresh-btn',
       'feeds-calm-footer', 'feeds-calm-sub', 'feeds-expand-all-btn',
@@ -388,17 +390,51 @@
   }
 
   function renderModeView() {
-    const isDigests = state.viewMode === 'digests';
-    if (els['feeds-stream-view']) els['feeds-stream-view'].hidden = isDigests;
-    if (els['feeds-digests-view']) els['feeds-digests-view'].hidden = !isDigests;
-    if (els['feeds-mode-stream']) {
-      els['feeds-mode-stream'].classList.toggle('active', !isDigests);
-      els['feeds-mode-stream'].setAttribute('aria-selected', String(!isDigests));
+    for (const mode of VIEW_MODES) {
+      const selected = state.viewMode === mode;
+      const tab = els[`feeds-mode-${mode}`];
+      const panel = els[`feeds-${mode}-view`];
+      if (tab) {
+        tab.classList.toggle('active', selected);
+        tab.setAttribute('aria-selected', String(selected));
+      }
+      if (panel) panel.hidden = !selected;
     }
-    if (els['feeds-mode-digests']) {
-      els['feeds-mode-digests'].classList.toggle('active', isDigests);
-      els['feeds-mode-digests'].setAttribute('aria-selected', String(isDigests));
+    if (els['feeds-auth-pill']) els['feeds-auth-pill'].hidden = state.viewMode === 'local-life';
+  }
+
+  function setModeTabStop(tab = els[`feeds-mode-${state.viewMode}`]) {
+    for (const mode of VIEW_MODES) {
+      const button = els[`feeds-mode-${mode}`];
+      if (button) button.tabIndex = button === tab ? 0 : -1;
     }
+  }
+
+  function bindModeTabs() {
+    const tabs = VIEW_MODES.map((mode) => els[`feeds-mode-${mode}`]).filter(Boolean);
+    if (!tabs.length) return;
+    const tablist = tabs[0].parentElement;
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => setViewMode(tab.dataset.fmode));
+    }
+    tablist.addEventListener('keydown', (event) => {
+      const index = tabs.indexOf(event.target);
+      if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+      let next;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else return;
+      event.preventDefault();
+      // Manual activation: focus alone never fetches a different feed.
+      setModeTabStop(tabs[next]);
+      tabs[next].focus();
+    });
+    tablist.addEventListener('focusout', (event) => {
+      if (!tablist.contains(event.relatedTarget)) setModeTabStop();
+    });
+    setModeTabStop();
   }
 
   const BRIEF_META = {
@@ -970,16 +1006,7 @@
       }
     });
 
-    if (els['feeds-mode-stream']) {
-      els['feeds-mode-stream'].addEventListener('click', () => {
-        setViewMode('stream');
-      });
-    }
-    if (els['feeds-mode-digests']) {
-      els['feeds-mode-digests'].addEventListener('click', () => {
-        setViewMode('digests');
-      });
-    }
+    bindModeTabs();
     if (els['feeds-low-stim-toggle']) {
       els['feeds-low-stim-toggle'].addEventListener('click', () => {
         state.lowStim = !state.lowStim;
@@ -1337,6 +1364,7 @@
     });
     window.addEventListener('aiweb:api-route-changed', () => {
       state.apiUrl = resolveApiUrl();
+      if (state.viewMode === 'local-life') activateLocalLife();
     });
   }
 
@@ -1355,10 +1383,19 @@
     }
   }
 
+  function activateLocalLife() {
+    const panel = els['feeds-local-life-view'];
+    if (!panel || $('view-feeds')?.hidden) return;
+    window.LocalLifeApp?.activate(panel, resolveApiUrl);
+  }
+
   function setViewMode(mode) {
-    state.viewMode = mode === 'stream' ? 'stream' : 'digests';
+    state.viewMode = VIEW_MODES.includes(mode) ? mode : 'digests';
+    setModeTabStop();
     renderModeView();
-    if (state.viewMode === 'stream') {
+    if (state.viewMode === 'local-life') {
+      activateLocalLife();
+    } else if (state.viewMode === 'stream') {
       if (!state.loadedPublic) loadPublicFeeds(true);
       if (isCloudUnlocked() && !state.loadedPersonal) loadPersonalFeeds();
     } else if (!state.loadedDigests) {
@@ -1376,6 +1413,11 @@
     state.apiUrl = resolveApiUrl();
     state.token = readToken();
     updateAuthChrome();
+    if (state.viewMode === 'local-life') {
+      renderModeView();
+      activateLocalLife();
+      return;
+    }
     if (!state.loadedDigests) {
       loadDigests(true);
     }

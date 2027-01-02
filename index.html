@@ -34,11 +34,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=27" />
+  <link rel="manifest" href="./manifest.webmanifest?v=28" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/orbit-180.png?v=27" />
   <link rel="icon" type="image/svg+xml" href="./icons/orbit.svg?v=27" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/orbit-192.png?v=27" />
-  <link rel="stylesheet" href="./styles.css?v=27" />
+  <link rel="stylesheet" href="./styles.css?v=28" />
+  <link rel="stylesheet" href="./local-life.css?v=28" />
 </head>
 <body>
   <div class="app-shell">
@@ -760,8 +761,9 @@
       <!-- Mode Switcher: AI Digests (default) | Stream -->
       <div class="feeds-mode-bar">
         <div class="vault-subtabs feeds-mode-tabs" role="tablist" aria-label="信息视图切换">
-          <button class="vault-subtab active" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-selected="true" type="button">AI 精选简报</button>
-          <button class="vault-subtab" id="feeds-mode-stream" data-fmode="stream" role="tab" aria-selected="false" type="button">实时资讯流</button>
+          <button class="vault-subtab active" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-controls="feeds-digests-view" aria-selected="true" type="button">AI 精选简报</button>
+          <button class="vault-subtab" id="feeds-mode-stream" data-fmode="stream" role="tab" aria-controls="feeds-stream-view" aria-selected="false" tabindex="-1" type="button">实时资讯流</button>
+          <button class="vault-subtab" id="feeds-mode-local-life" data-fmode="local-life" role="tab" aria-selected="false" aria-controls="feeds-local-life-view" tabindex="-1" type="button">本地生活</button>
         </div>
         <button id="feeds-auth-pill" class="chip-btn feeds-auth-pill" type="button">去解锁云同步</button>
       </div>
@@ -769,12 +771,12 @@
       <div id="feeds-toast" class="feeds-toast" hidden></div>
 
       <!-- SUB-VIEW A (DEFAULT): PUBLIC AI 精选简报 (v26: inline actions inside content cards) -->
-      <div id="feeds-digests-view" class="feeds-subview">
+      <div id="feeds-digests-view" class="feeds-subview" role="tabpanel" aria-labelledby="feeds-mode-digests">
         <section class="digests-list" id="feeds-digests-list" aria-label="AI 精选简报列表"></section>
       </div>
 
       <!-- SUB-VIEW B: REALTIME STREAM (Lazy-loaded when opened) -->
-      <div id="feeds-stream-view" class="feeds-subview" hidden>
+      <div id="feeds-stream-view" class="feeds-subview" role="tabpanel" aria-labelledby="feeds-mode-stream" hidden>
         <section class="panel feeds-topbar">
           <div class="filter-tabs" id="feeds-filter-tabs" role="tablist" aria-label="情报分类筛选">
             <button class="filter-btn active" data-fcat="all" role="tab" aria-selected="true" type="button">全部</button>
@@ -860,6 +862,7 @@
           <button id="feeds-expand-all-btn" class="chip-btn" type="button">展开查看全部资讯</button>
         </section>
       </div>
+      <section class="feeds-subview" id="feeds-local-life-view" role="tabpanel" aria-labelledby="feeds-mode-local-life" hidden></section>
     </main>
 
     <!-- ===================================================================
@@ -1338,7 +1341,7 @@
       <div class="pwa-modal-head">
         <div>
           <h2 id="settings-modal-title">设置</h2>
-          <p id="settings-version-label">AI Assistant · v27</p>
+          <p id="settings-version-label">AI Assistant · v28</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
@@ -1774,7 +1777,13 @@
               <button type="button" class="aic-scope-btn" data-ctx-scope="all">全部</button>
             </div>
           </div>
+          <ul class="aic-image-list" id="aic-image-list" aria-label="待发送照片" hidden></ul>
+          <p class="aic-image-note" id="aic-image-note" role="status" hidden></p>
           <form class="aic-input-shell" id="aic-form">
+            <input id="aic-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden />
+            <button type="button" id="aic-image-add" class="aic-image-add" title="添加图片（最多 2 张）" aria-label="添加图片（最多 2 张）">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.4"/><path d="m4 17 5-4 3 2 4-5 4 4"/></svg>
+            </button>
             <textarea id="aic-input" rows="1" maxlength="4000" placeholder="问点什么…（Enter 发送）"></textarea>
             <button type="submit" class="aic-send-circle" id="aic-send-btn" aria-label="发送消息">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -1803,13 +1812,14 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=27"></script>
-  <script src="./core.js?v=27"></script>
-  <script src="./calendar.js?v=27"></script>
-  <script src="./markets.js?v=27"></script>
-  <script src="./signals.js?v=27"></script>
-  <script src="./feeds.js?v=27"></script>
-  <script src="./vault.js?v=27"></script>
-  <script src="./ai-chat.js?v=27"></script>
+  <script src="./pwa.js?v=28"></script>
+  <script src="./core.js?v=28"></script>
+  <script src="./calendar.js?v=28"></script>
+  <script src="./markets.js?v=28"></script>
+  <script src="./signals.js?v=28"></script>
+  <script src="./local-life.js?v=28"></script>
+  <script src="./feeds.js?v=28"></script>
+  <script src="./vault.js?v=28"></script>
+  <script src="./ai-chat.js?v=28"></script>
 </body>
 </html>

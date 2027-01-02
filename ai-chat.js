@@ -16,6 +16,9 @@
     activeSessionId: '',
     messages: [],
     streaming: false,
+    images: [],
+    preparingImages: false,
+    imageEpoch: 0,
     abortCtrl: null,
     historyPushed: false,
     capturePreview: null,
@@ -35,6 +38,7 @@
       'aic-chat-panel', 'aic-sessions-drawer', 'aic-new-session', 'aic-sess-list',
       'aic-messages', 'aic-attach-data', 'aic-ctx-pill', 'aic-web-pill', 'aic-web-search', 'aic-ctx-scopes',
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
+      'aic-image-input', 'aic-image-add', 'aic-image-list', 'aic-image-note',
       'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
       // Settings AI Dual Switches
       'ai-key-status', 'ai-daily-usage-pill',
@@ -378,6 +382,8 @@
   }
 
   async function loadSessionMessages(sessionId) {
+    if (state.streaming) return;
+    clearChatImages();
     state.activeSessionId = sessionId;
     renderSessions();
     try {
@@ -398,6 +404,8 @@
   }
 
   function startNewChatSession() {
+    if (state.streaming) return;
+    clearChatImages();
     state.activeSessionId = '';
     state.messages = [];
     renderMessages();
@@ -436,7 +444,7 @@
         if (isUser) {
           return `
             <div class="aic-msg is-user">
-              <div class="aic-msg-bubble">${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
+              <div class="aic-msg-bubble">${m.imageCount ? `<span class="aic-image-count">${m.imageCount} 张图片 · 仅本轮</span>` : ''}${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
             </div>`;
         }
         const rawReason = String(m.fallbackReason || '').trim();
@@ -445,7 +453,7 @@
           ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退${shortReason ? `（原因：${escapeHtml(shortReason)}）` : ''}`
           : '';
         const webNote = m.webSearchNote ? ` · ${escapeHtml(m.webSearchNote)}` : '';
-        const modelText = m.model ? `${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}${webNote}` : '';
+        const modelText = m.model ? `${escapeHtml(m.model === '@cf/google/gemma-3-12b-it' ? 'Workers AI · 识图' : m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}${webNote}` : '';
         const bodyHtml = m.content
           ? renderMarkdown(m.content)
           : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
@@ -478,16 +486,140 @@
     if (els.aicSendBtn) els.aicSendBtn.hidden = flag;
     if (els.aicStopBtn) els.aicStopBtn.hidden = !flag;
     if (els.aicInput) els.aicInput.setAttribute('aria-busy', String(flag));
+    syncImageControls();
+  }
+
+  const MAX_IMAGES = 2;
+  const MAX_JPEG_BYTES = 1_250_000;
+
+  function syncImageControls() {
+    const hasImages = state.images.length > 0;
+    const unavailable = state.streaming || state.preparingImages;
+    els.aicImageAdd.disabled = unavailable || state.images.length >= MAX_IMAGES;
+    els.aicSendBtn.disabled = state.preparingImages;
+    els.aicImageList.querySelectorAll('button').forEach((button) => { button.disabled = unavailable; });
+    els.aicImageNote.hidden = !hasImages && !state.preparingImages;
+    els.aicImageNote.textContent = state.preparingImages ? '正在压缩图片…' : '本轮使用 Workers AI 识图，不保留原图；联网搜索与个人数据不会发送。';
+    if (els.aicWebSearch) els.aicWebSearch.disabled = hasImages;
+    if (els.aicAttachData) els.aicAttachData.disabled = hasImages;
+  }
+
+  function renderChatImages() {
+    els.aicImageList.replaceChildren();
+    state.images.forEach((attachment, index) => {
+      const tile = document.createElement('li');
+      const img = document.createElement('img');
+      img.alt = `待发送图片 ${index + 1}`;
+      img.src = attachment.url;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.dataset.removeImage = String(index);
+      remove.setAttribute('aria-label', `移除图片 ${index + 1}`);
+      remove.textContent = '×';
+      tile.append(img, remove);
+      els.aicImageList.append(tile);
+    });
+    els.aicImageList.hidden = !state.images.length;
+    syncImageControls();
+  }
+
+  function clearChatImages() {
+    state.imageEpoch++;
+    state.preparingImages = false;
+    for (const image of state.images) URL.revokeObjectURL(image.url);
+    state.images = [];
+    els.aicImageInput.value = '';
+    renderChatImages();
+  }
+
+  function readImageData(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function compressChatImage(file) {
+    if (!/^(image\/(jpeg|png|webp|gif|avif|bmp|heic|heif))$/i.test(file.type) &&
+      !(file.type === '' && /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(file.name))) {
+      throw new Error('请选择照片或截图（不支持 SVG 等矢量格式）');
+    }
+    if (file.size > 15_000_000) throw new Error('原图超过 15 MB，请先缩小图片');
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    const canvas = document.createElement('canvas');
+    try {
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('手机无法读取该图片，请试试 JPG 或 PNG'));
+        image.src = url;
+      });
+      if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 64_000_000) {
+        throw new Error('原图尺寸过大，请先缩小图片');
+      }
+      const ctx = canvas.getContext('2d', { alpha: false });
+      for (const [limit, quality] of [[1600, 0.84], [1400, 0.72], [1080, 0.64], [800, 0.55]]) {
+        const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob?.type === 'image/jpeg' && blob.size <= MAX_JPEG_BYTES) {
+          const data = await readImageData(blob);
+          if (data) return { data, url: URL.createObjectURL(blob) };
+        }
+      }
+      throw new Error('图片压缩失败，请选择较小的图片');
+    } finally {
+      URL.revokeObjectURL(url);
+      canvas.width = canvas.height = 1;
+    }
+  }
+
+  async function addChatImages(files) {
+    if (!isUnlocked() || state.streaming || state.preparingImages || !files.length) return;
+    const available = MAX_IMAGES - state.images.length;
+    if (files.length > available) window.AiCore?.showGlobalToast?.('每次最多发送 2 张图片', true);
+    const epoch = state.imageEpoch;
+    state.preparingImages = true;
+    syncImageControls();
+    try {
+      for (const file of files.slice(0, available)) {
+        try {
+          const attachment = await compressChatImage(file);
+          if (epoch !== state.imageEpoch || !isUnlocked()) {
+            URL.revokeObjectURL(attachment.url);
+            return;
+          }
+          state.images.push(attachment);
+          renderChatImages();
+        } catch (err) {
+          if (epoch !== state.imageEpoch) return;
+          window.AiCore?.showGlobalToast?.(err.message || '无法添加图片', true);
+        }
+      }
+    } finally {
+      if (epoch === state.imageEpoch) {
+        state.preparingImages = false;
+        syncImageControls();
+      }
+    }
   }
 
   async function sendChatMessage(text) {
-    const clean = String(text || '').trim();
-    if (!clean || state.streaming || !isUnlocked()) return;
+    const images = state.images.map((attachment) => attachment.data);
+    const clean = String(text || '').trim() || (images.length ? '请描述这张图片；如果有多张，请分开说明。' : '');
+    if (!clean || state.streaming || state.preparingImages || !isUnlocked()) return;
     const model = els.aicModelSel?.value || state.config?.ai_chat_model || 'gemini-3.5-flash-lite';
-    const attachData = Boolean(els.aicAttachData?.checked);
-    const webSearch = Boolean(els.aicWebSearch?.checked);
+    const attachData = !images.length && Boolean(els.aicAttachData?.checked);
+    const webSearch = !images.length && Boolean(els.aicWebSearch?.checked);
 
-    state.messages.push({ role: 'user', content: clean });
+    const draftText = els.aicInput?.value || '';
+    state.messages.push({ role: 'user', content: clean, imageCount: images.length });
     const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '', webSearchNote: '', sources: [] };
     state.messages.push(asstMsg);
     renderMessages();
@@ -499,6 +631,7 @@
     setStreaming(true);
     state.abortCtrl = new AbortController();
 
+    let completed = false;
     try {
       const res = await fetch(`${apiBase()}/api/ai/chat`, {
         method: 'POST',
@@ -506,6 +639,7 @@
         body: JSON.stringify({
           session_id: state.activeSessionId || undefined,
           message: clean,
+          images: images.length ? images : undefined,
           model,
           attachData,
           contextScope: attachData ? state.contextScope : undefined,
@@ -557,12 +691,14 @@
               asstMsg.content += payload.text || '';
               renderMessages();
             } else if (curEvent === 'done') {
+              completed = true;
               asstMsg.provider = payload.provider || asstMsg.provider;
               asstMsg.model = payload.model || asstMsg.model;
               asstMsg.fallbackFrom = payload.fallbackFrom || asstMsg.fallbackFrom;
               asstMsg.fallbackReason = payload.fallbackReason || asstMsg.fallbackReason || '';
               asstMsg.webSearchNote = payload.webSearchNote || asstMsg.webSearchNote || '';
               if (Array.isArray(payload.sources)) asstMsg.sources = payload.sources;
+              if (images.length) clearChatImages();
               if (payload.dailyUsage) {
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
@@ -584,6 +720,10 @@
       }
       renderMessages();
     } finally {
+      if (images.length && !completed && isUnlocked() && els.aicInput && !els.aicInput.value) {
+        els.aicInput.value = draftText;
+        autoSizeInput();
+      }
       state.abortCtrl = null;
       setStreaming(false);
     }
@@ -719,7 +859,7 @@
             status: 'open',
             context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
             viewport: `${window.innerWidth}×${window.innerHeight}`,
-            app_version: window.AiCore?.APP_VERSION || 'v27',
+            app_version: window.AiCore?.APP_VERSION || 'v28',
           },
         }, { label: '快记反馈' });
       } else {
@@ -792,6 +932,19 @@
         }
       });
     }
+    els.aicImageAdd.addEventListener('click', () => els.aicImageInput.click());
+    els.aicImageInput.addEventListener('change', () => {
+      const files = [...els.aicImageInput.files];
+      els.aicImageInput.value = '';
+      addChatImages(files);
+    });
+    els.aicImageList.addEventListener('click', (e) => {
+      const remove = e.target.closest('button[data-remove-image]');
+      if (!remove || state.streaming || state.preparingImages) return;
+      const [image] = state.images.splice(Number(remove.dataset.removeImage), 1);
+      if (image) URL.revokeObjectURL(image.url);
+      renderChatImages();
+    });
     if (els.aicForm) {
       els.aicForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -848,6 +1001,10 @@
       els.aicMessages.addEventListener('click', (e) => {
         const starter = e.target.closest('[data-qprompt]');
         if (starter) {
+          if (state.images.length || state.preparingImages) {
+            window.AiCore?.showGlobalToast?.('请先发送或移除图片，再使用快捷提问');
+            return;
+          }
           if (els.aicAttachData) els.aicAttachData.checked = true;
           if (els.aicCtxPill) els.aicCtxPill.classList.add('is-on');
           if (starter.dataset.qscope) {
@@ -916,6 +1073,8 @@
       syncSettingsVisibility();
       if (state.open) renderModalAuth();
       if (!isUnlocked()) {
+        state.abortCtrl?.abort();
+        clearChatImages();
         state.config = null;
         state.sessions = [];
         state.messages = [];
