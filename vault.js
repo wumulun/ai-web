@@ -261,6 +261,7 @@
     if (els['vault-passcode']) els['vault-passcode'].value = '';
     setError(reasonMsg);
     updateVaultChrome();
+    window.dispatchEvent(new CustomEvent('aiweb:vault-auth-changed', { detail: { unlocked: false } }));
   }
 
   async function unlockCloud(apiUrl, passcode, remember) {
@@ -292,6 +293,7 @@
 
       state.mode = 'cloud';
       updateVaultChrome();
+      window.dispatchEvent(new CustomEvent('aiweb:vault-auth-changed', { detail: { unlocked: true } }));
       await loadSnapshot();
     } catch (err) {
       setError(err.message || '连接失败，请检查 Worker 地址与口令');

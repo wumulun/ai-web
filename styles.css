@@ -482,14 +482,14 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   border: none;
   background: transparent;
   color: var(--md-on-surface-variant);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 8px 18px;
+  padding: 8px 14px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   white-space: nowrap;
@@ -2792,6 +2792,473 @@ body {
   .comparison-panel { max-height: 380px; }
 }
 
+/* ==========================================================================
+   Tools Sub-bar (工具页签 — 通用日历及未来工具拓展入口)
+   ========================================================================== */
+
+.tools-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--md-surface-container);
+  border-radius: var(--radius-lg);
+  padding: 8px 12px;
+}
+
+.tools-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-subtab {
+  border: none;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.tool-coming-pill {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--md-surface-container-low);
+}
+
+/* ==========================================================================
+   VIEW 3: INTELLIGENCE FEED (情报页签 — Phase 1)
+   ========================================================================== */
+
+.feeds-topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feeds-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.feeds-search-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 38px;
+  background: var(--md-surface-container-highest);
+  border: 2px solid transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 13.5px;
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  outline: none;
+  transition: border-color 0.18s var(--ease-m3), background-color 0.18s var(--ease-m3);
+}
+
+.feeds-search-input:focus {
+  border-color: var(--md-primary);
+  background: var(--md-surface-container-low);
+}
+
+.feeds-controls-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#feeds-pin-toggle.active,
+#feeds-toggle-kw.active,
+#feeds-toggle-rss.active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.feeds-auth-pill.is-cloud {
+  background: var(--down-bg);
+  color: var(--down);
+}
+
+.feeds-config-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.feeds-config-toggles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feeds-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+
+.feeds-toast {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: 14px;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.feeds-toast.is-error {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.feeds-drawer {
+  background: var(--md-surface-container-low);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feeds-drawer-hint {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  line-height: 1.5;
+}
+
+.kw-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.kw-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--md-surface-container-high);
+  border-radius: var(--radius-pill);
+  padding: 2px 6px 2px 10px;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.kw-chip.kw-ai {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.kw-chip.kw-invest {
+  background: rgba(245, 185, 91, 0.22);
+  color: var(--avg-line);
+}
+
+.kw-chip.is-active {
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+
+.kw-chip-label,
+.kw-chip-del {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kw-chip-del {
+  padding: 0 3px;
+  font-size: 14px;
+  opacity: 0.72;
+}
+
+.kw-chip-del:hover { opacity: 1; }
+
+.feeds-inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.feeds-inline-form input,
+.feeds-inline-form select,
+.feeds-rss-form input,
+.feeds-rss-form select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--md-surface-container-highest);
+  border: 2px solid transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  outline: none;
+}
+
+.feeds-inline-form input:focus,
+.feeds-rss-form input:focus {
+  border-color: var(--md-primary);
+  background: var(--md-surface-container);
+}
+
+.feeds-rss-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feeds-rss-submit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.rss-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rss-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--md-surface-container);
+  border-radius: 14px;
+}
+
+.rss-source-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rss-source-info strong { font-size: 13px; }
+.rss-source-info span {
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feeds-empty-inline {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  line-height: 1.5;
+}
+
+.feeds-empty-inline code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--md-surface-container);
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+
+.feeds-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 960px) {
+  .feeds-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.feeds-empty {
+  grid-column: 1 / -1;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  border-radius: var(--radius-lg);
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 13.5px;
+}
+
+.feeds-empty.is-error {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.feed-card {
+  background: var(--md-surface-container);
+  border-radius: 20px;
+  padding: 15px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  transition: background-color 0.16s var(--ease-m3), transform 0.14s var(--ease-m3);
+}
+
+.feed-card:hover {
+  background: var(--md-surface-container-high);
+}
+
+.feed-card.is-matched {
+  box-shadow: inset 3px 0 0 var(--md-primary);
+}
+
+.feed-card.is-read {
+  opacity: 0.62;
+}
+
+.feed-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.feed-src-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.fcat-zhihu { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.fcat-invest { background: rgba(245, 185, 91, 0.22); color: var(--avg-line); }
+.fcat-ai { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+.fcat-tech { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.fcat-custom { background: var(--down-bg); color: var(--down); }
+
+.feed-time {
+  font-size: 11.5px;
+  color: var(--md-on-surface-variant);
+}
+
+.feed-heat {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--up);
+  background: var(--up-bg);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.feed-title {
+  color: var(--md-on-surface);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.feed-title:hover {
+  color: var(--md-primary);
+  text-decoration: underline;
+}
+
+.feed-summary {
+  font-size: 12.5px;
+  color: var(--md-on-surface-variant);
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.feed-card-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feed-hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.feed-hit-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.feed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.feed-act-btn {
+  border: none;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s var(--ease-m3), color 0.15s var(--ease-m3);
+}
+
+.feed-act-btn:hover {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}
+
+.feed-act-btn.is-active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.feed-act-btn.is-read-btn {
+  opacity: 0.75;
+}
+
+html[data-theme="light"] .tools-subbar,
+html[data-theme="light"] .feed-card {
+  box-shadow: var(--md-elev-1);
+}
+
 html[data-theme="light"] .panel,
 html[data-theme="light"] .topbar,
 html[data-theme="light"] .stat-tile,
@@ -2848,7 +3315,7 @@ html[data-theme="light"] .vault-topbar {
   .install-btn span { display: none; }
   #btn-color-mode #color-mode-label { display: none; }
 
-  /* ANDROID 14 MATERIAL 3 BOTTOM NAVIGATION BAR WITH PILL INDICATOR */
+  /* ANDROID 14 MATERIAL 3 BOTTOM NAVIGATION BAR — 4 Balanced Tabs */
   .primary-tabs {
     position: fixed;
     left: 0;
@@ -2857,26 +3324,26 @@ html[data-theme="light"] .vault-topbar {
     z-index: 60;
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     background: var(--md-surface-container);
     border-radius: 0;
-    padding: 8px 12px max(10px, env(safe-area-inset-bottom));
-    gap: 4px;
+    padding: 8px 6px max(10px, env(safe-area-inset-bottom));
+    gap: 2px;
     box-shadow: 0 -1px 0 var(--md-outline-variant);
   }
 
   .primary-tab {
     flex-direction: column;
     gap: 4px;
-    padding: 4px 6px;
+    padding: 4px 2px;
     border-radius: 16px;
     background: transparent !important;
     color: var(--md-on-surface-variant);
   }
 
   .nav-pill-icon {
-    width: 64px;
-    height: 32px;
+    width: 54px;
+    height: 30px;
     border-radius: var(--radius-pill);
     transition: background-color 0.22s var(--ease-m3), color 0.22s var(--ease-m3), width 0.22s var(--ease-m3);
   }
@@ -2901,6 +3368,22 @@ html[data-theme="light"] .vault-topbar {
     color: var(--md-on-surface);
     font-weight: 700;
   }
+
+  /* Tools & Feeds Mobile Tuning */
+  .tools-subbar { padding: 8px 10px; border-radius: 18px; }
+  .tool-coming-pill { font-size: 11px; padding: 4px 9px; }
+  .feeds-search-input { font-size: 16px; flex: 1 1 100%; }
+  .feeds-controls-actions { width: 100%; gap: 6px; }
+  .feeds-controls-actions .chip-btn,
+  .feeds-controls-actions .icon-btn { height: 34px; padding: 0 11px; font-size: 12px; }
+  .feeds-inline-form { grid-template-columns: minmax(0, 1fr) 78px auto; gap: 6px; }
+  .feeds-inline-form input,
+  .feeds-inline-form select,
+  .feeds-rss-form input,
+  .feeds-rss-form select { font-size: 16px; padding: 8px 10px; }
+  .feed-card { padding: 13px 14px; border-radius: 18px; }
+  .feed-title { font-size: 14.5px; }
+  .feeds-meta-bar { font-size: 11px; }
 
   /* Vault Mobile — Xiaomi 15 & Narrow Phone Optimization */
   .vault-lock-wrap { padding: 10px 0 8px; }

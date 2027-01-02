@@ -210,9 +210,11 @@
     globalClock: $('global-clock'),
     tabCalendar: $('tab-calendar'),
     tabMarkets: $('tab-markets'),
+    tabFeeds: $('tab-feeds'),
     tabVault: $('tab-vault'),
     viewCalendar: $('view-calendar'),
     viewMarkets: $('view-markets'),
+    viewFeeds: $('view-feeds'),
     viewVault: $('view-vault'),
     btnColorMode: $('btn-color-mode'),
     btnTheme: $('btn-theme'),
@@ -258,13 +260,18 @@
   // =========================================================================
 
   function switchTab(tab, updateHash = true) {
-    const target = tab === 'markets' || tab === 'vault' ? tab : 'calendar';
+    const normalized = tab === 'tools' ? 'calendar' : tab;
+    const target = normalized === 'markets' || normalized === 'feeds' || normalized === 'vault' ? normalized : 'calendar';
     calState.activeTab = target;
 
     els.tabCalendar.classList.toggle('active', target === 'calendar');
     els.tabCalendar.setAttribute('aria-selected', String(target === 'calendar'));
     els.tabMarkets.classList.toggle('active', target === 'markets');
     els.tabMarkets.setAttribute('aria-selected', String(target === 'markets'));
+    if (els.tabFeeds) {
+      els.tabFeeds.classList.toggle('active', target === 'feeds');
+      els.tabFeeds.setAttribute('aria-selected', String(target === 'feeds'));
+    }
     if (els.tabVault) {
       els.tabVault.classList.toggle('active', target === 'vault');
       els.tabVault.setAttribute('aria-selected', String(target === 'vault'));
@@ -272,6 +279,7 @@
 
     els.viewCalendar.hidden = target !== 'calendar';
     els.viewMarkets.hidden = target !== 'markets';
+    if (els.viewFeeds) els.viewFeeds.hidden = target !== 'feeds';
     if (els.viewVault) els.viewVault.hidden = target !== 'vault';
     els.btnColorMode.hidden = target !== 'markets';
 
@@ -282,6 +290,9 @@
     if (window.MarketApp) {
       if (target === 'markets') window.MarketApp.activate();
       else window.MarketApp.deactivate();
+    }
+    if (window.FeedsApp && target === 'feeds') {
+      window.FeedsApp.activate();
     }
     if (window.VaultApp && target === 'vault') {
       window.VaultApp.activate();
@@ -596,6 +607,9 @@
   function bindEvents() {
     els.tabCalendar.addEventListener('click', () => switchTab('calendar'));
     els.tabMarkets.addEventListener('click', () => switchTab('markets'));
+    if (els.tabFeeds) {
+      els.tabFeeds.addEventListener('click', () => switchTab('feeds'));
+    }
     if (els.tabVault) {
       els.tabVault.addEventListener('click', () => switchTab('vault'));
     }
@@ -743,7 +757,7 @@
     // Hash routing
     window.addEventListener('hashchange', () => {
       const h = window.location.hash.replace('#', '');
-      if (h === 'markets' || h === 'calendar' || h === 'vault') {
+      if (h === 'markets' || h === 'feeds' || h === 'calendar' || h === 'tools' || h === 'vault') {
         switchTab(h, false);
       }
     });
@@ -768,9 +782,9 @@
     updateGlobalClock();
     setInterval(updateGlobalClock, 1000);
 
-    // Default tab is Calendar unless explicitly navigated to #markets or #vault
+    // Default tab is Tools/Calendar unless explicitly navigated via hash
     const initialHash = window.location.hash.replace('#', '');
-    switchTab(initialHash === 'markets' || initialHash === 'vault' ? initialHash : 'calendar', false);
+    switchTab(['markets', 'feeds', 'vault', 'tools'].includes(initialHash) ? initialHash : 'calendar', false);
   }
 
   window.addEventListener('DOMContentLoaded', init);
