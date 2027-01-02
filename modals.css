@@ -1233,22 +1233,49 @@
   cursor: pointer;
 }
 .aic-image-add:hover { background: var(--md-surface-container-high); }
-.aic-image-add.is-disabled,
-.aic-cap-image-add.is-disabled { opacity: .48; pointer-events: none; cursor: default; }
+/* A real, painted native input keeps OS picker activation on the user tap. */
+.aic-image-add:disabled,
+.aic-cap-image-add:disabled { opacity: .48; cursor: default; }
+.aic-picker {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 34%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 14px;
+  padding: 8px;
+  background: var(--md-surface-container-low);
+}
+.aic-picker-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.aic-picker-options label { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
 .aic-native-file-input {
-  position: absolute;
-  inset: 0;
+  box-sizing: border-box;
   width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 0;
+  min-width: 0;
+  min-height: 42px;
   margin: 0;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 8px;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-size: 12px;
+  cursor: pointer;
 }
-.aic-native-file-input:disabled {
-  pointer-events: none;
-  cursor: default;
+.aic-native-file-input::file-selector-button {
+  height: 40px;
+  margin-inline-end: 5px;
+  border: 0;
+  padding-inline: 6px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font: inherit;
+  cursor: pointer;
 }
+.aic-picker-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.aic-picker-report { width: 100%; min-width: 0; font-size: 16px; }
 .aic-image-list { list-style: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
 .aic-image-list li { position: relative; width: 68px; height: 52px; }
 .aic-image-list img { width: 100%; height: 100%; border: 1px solid var(--md-outline-variant); object-fit: cover; border-radius: 10px; }
@@ -1294,24 +1321,8 @@
 
 
 
-/* --- v34 Plan B Chat Layout + Overlay Keyboard Auto-Lift Fallback --- */
-.aic-composer {
-  border-top: 1px solid var(--md-outline-variant);
-  border-bottom: 0;
-  padding: 8px 0 2px;
-}
-
-.aic-chat-panel.is-kb-top-fallback .aic-composer {
-  order: -1;
-  border-top: 0;
-  border-bottom: 1px solid var(--md-outline-variant);
-  padding: 2px 0 10px;
-}
-
-.ai-chat-modal.is-kb-top-fallback .aic-subbar,
-.ai-chat-modal.is-kb-top-fallback .aic-welcome-icon {
-  display: none;
-}
+/* The composer stays below the scrollable conversation. */
+.aic-composer { padding: 8px 0 2px; }
 
 .aic-turn {
   display: flex;
@@ -1360,8 +1371,7 @@
    - Display modals remain bottom sheets with swipe grabber.
    - Input modals (.is-input-modal) are TOP-ANCHORED so inputs stay in the
      upper half of the viewport above the software keyboard.
-   - AI Chat (#ai-chat-modal) uses a fixed TOP composer above a scrolling
-     reverse-chronological message stream (newest turn right under input).
+   - AI chat stays docked to the bottom of the visible viewport.
    ========================================================================== */
 @media (max-width: 768px) {
   .pwa-modal {
@@ -1414,14 +1424,29 @@
   }
 
   .aic-sheet {
-    height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
+    height: min(88dvh, calc(var(--aic-visible-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px));
+    max-height: calc(var(--aic-visible-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px);
     overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px max(12px, env(safe-area-inset-bottom));
   }
+
+  .ai-chat-modal {
+    top: var(--aic-visible-top, 0px);
+    bottom: var(--aic-covered-bottom, 0px);
+  }
+
+  .ai-chat-modal.is-keyboard-compact .aic-sheet {
+    height: calc(var(--aic-visible-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px);
+    padding-bottom: 8px;
+  }
+
+  .ai-chat-modal.is-keyboard-compact .aic-subbar,
+  .ai-chat-modal.is-keyboard-compact .aic-welcome-icon { display: none; }
+  .ai-chat-modal.is-keyboard-compact .aic-input-shell textarea { max-height: 64px; }
+  .ai-chat-modal.is-keyboard-compact .aic-image-list li { height: 36px; width: 50px; }
 
   .aic-chat-panel {
     flex: 1 1 auto;
@@ -1505,8 +1530,8 @@
 
 @media (max-width: 768px) and (max-height: 520px) {
   .aic-sheet {
-    height: calc(100dvh - env(safe-area-inset-top, 0px) - 4px);
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 4px);
+    height: calc(var(--aic-visible-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px);
+    max-height: calc(var(--aic-visible-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px);
     gap: 6px;
     padding: 6px 12px 8px;
   }

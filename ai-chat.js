@@ -22,6 +22,7 @@
     abortCtrl: null,
     historyPushed: false,
     capturePreview: null,
+    parsingCapture: false,
     captureMeta: '',
     captureImages: [],
     preparingCaptureImages: false,
@@ -41,9 +42,11 @@
       'aic-chat-panel', 'aic-sessions-drawer', 'aic-new-session', 'aic-sess-list',
       'aic-messages', 'aic-attach-data', 'aic-ctx-pill', 'aic-web-pill', 'aic-web-search', 'aic-ctx-scopes',
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
-      'aic-image-input', 'aic-image-add', 'aic-image-list', 'aic-image-note',
+      'aic-image-add', 'aic-image-list', 'aic-image-note',
+      'aic-picker', 'aic-photo-input', 'aic-camera-input', 'aic-picker-hint',
+      'aic-picker-diagnostic', 'aic-picker-close', 'aic-picker-report',
       'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
-      'aic-cap-image-input', 'aic-cap-image-add', 'aic-cap-image-list', 'aic-cap-image-note',
+      'aic-cap-image-add', 'aic-cap-image-list', 'aic-cap-image-note',
       // Settings AI Dual Switches
       'ai-key-status', 'ai-daily-usage-pill',
       'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
@@ -328,9 +331,9 @@
     renderModalAuth();
     state.open = true;
     window.AiCore.modalStack.open('ai-chat', els.aiChatModal, (fromPop) => closeModal(fromPop));
+    scheduleChatViewport();
     if (isUnlocked()) {
       if (els.aicMessages && !els.aicMessages.children.length) renderMessages({ scrollToBottom: true });
-      refreshRestingHeight();
       if (!state.config || state.models.length === 0) await loadConfigAndModels(false);
       await loadSessions();
     }
@@ -339,75 +342,156 @@
   function closeModal(fromPopState = false) {
     if (!els.aiChatModal || els.aiChatModal.hidden) return;
     state.open = false;
-    setComposerTopFallback(false);
+    closePicker();
     window.AiCore.modalStack.close('ai-chat', { fromPopState });
   }
 
-  // Overlay keyboard auto-lift fallback (Plan B):
-  // Prefer native interactive-widget=resizes-content bottom docking; only lift composer
-  // to top (order: -1) when mobile browser overlays keyboard without shrinking viewport.
-  let kbRestingHeight = 0;
-  let kbCheckTimer = 0;
-  let kbBlurTimer = 0;
+  // Layout viewport resize needs no offset. Only subtract the part of the
+  // layout viewport that is still covered after the browser's own resize/pan.
+  let viewportRaf = 0;
 
-  function currentViewportHeight() {
-    const vvH = window.visualViewport?.height;
-    return Math.min(window.innerHeight, vvH || window.innerHeight);
+  function syncChatViewport() {
+    viewportRaf = 0;
+    const modal = els.aiChatModal;
+    if (!modal || modal.hidden) return;
+    const vv = window.visualViewport;
+    const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+    const useVisual = vv && Math.abs((vv.scale || 1) - 1) < 0.02 && vv.height > 0;
+    const top = useVisual ? Math.min(Math.max(0, vv.offsetTop), layoutHeight) : 0;
+    const visualBottom = useVisual ? Math.min(layoutHeight, top + vv.height) : layoutHeight;
+    const keyboard = navigator.virtualKeyboard?.boundingRect;
+    // Only reserve bottom space for a docked keyboard, not a floating one.
+    const keyboardTop = keyboard?.height > 0 && keyboard.top > top && keyboard.bottom >= layoutHeight - 2
+      ? keyboard.top : layoutHeight;
+    const bottom = Math.max(top, Math.min(layoutHeight, visualBottom, keyboardTop));
+    const height = bottom - top;
+    const overlap = Math.max(0, layoutHeight - bottom);
+    modal.style.setProperty('--aic-visible-top', `${top}px`);
+    modal.style.setProperty('--aic-covered-bottom', `${overlap}px`);
+    modal.style.setProperty('--aic-visible-height', `${height}px`);
+    modal.classList.toggle('is-keyboard-compact', height <= 520);
   }
 
-  function refreshRestingHeight() {
-    if (document.activeElement === els.aicInput) return;
-    kbRestingHeight = Math.max(window.innerHeight, window.visualViewport?.height || 0);
+  function scheduleChatViewport() {
+    if (!viewportRaf && state.open) viewportRaf = requestAnimationFrame(syncChatViewport);
   }
 
-  function setComposerTopFallback(active) {
-    const on = Boolean(active);
-    if (els.aicChatPanel) els.aicChatPanel.classList.toggle('is-kb-top-fallback', on);
-    if (els.aiChatModal) els.aiChatModal.classList.toggle('is-kb-top-fallback', on);
+  function bindChatViewport() {
+    window.addEventListener('resize', scheduleChatViewport);
+    window.visualViewport?.addEventListener('resize', scheduleChatViewport);
+    window.visualViewport?.addEventListener('scroll', scheduleChatViewport);
+    navigator.virtualKeyboard?.addEventListener('geometrychange', scheduleChatViewport);
+    els.aiChatModal?.addEventListener('focusin', scheduleChatViewport);
+    els.aiChatModal?.addEventListener('focusout', scheduleChatViewport);
   }
 
-  function bindOverlayKeyboardFallback() {
-    refreshRestingHeight();
-    const onResize = () => {
-      if (document.activeElement === els.aicInput) {
-        if (kbRestingHeight - currentViewportHeight() > 80) {
-          clearTimeout(kbCheckTimer);
-          setComposerTopFallback(false);
-        }
-      } else {
-        refreshRestingHeight();
-      }
-    };
-    window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', () => setTimeout(refreshRestingHeight, 200));
-    window.visualViewport?.addEventListener('resize', onResize);
-    if (els.aicInput) {
-      els.aicInput.addEventListener('focusin', () => {
-        if (window.innerWidth > 768) return;
-        clearTimeout(kbBlurTimer);
-        clearTimeout(kbCheckTimer);
-        const baseline = kbRestingHeight || Math.max(window.innerHeight, window.visualViewport?.height || 0);
-        kbCheckTimer = setTimeout(() => {
-          if (document.activeElement !== els.aicInput || window.innerWidth > 768) return;
-          const curWinH = window.innerHeight;
-          const curVvH = window.visualViewport?.height || curWinH;
-          if (baseline - curWinH <= 80 && baseline - curVvH <= 80) {
-            setComposerTopFallback(true);
-          } else {
-            setComposerTopFallback(false);
-          }
-        }, 300);
-      });
-      els.aicInput.addEventListener('focusout', () => {
-        clearTimeout(kbCheckTimer);
-        clearTimeout(kbBlurTimer);
-        kbBlurTimer = setTimeout(() => {
-          if (document.activeElement !== els.aicInput) {
-            setComposerTopFallback(false);
-            refreshRestingHeight();
-          }
-        }, 140);
-      });
+  const pickerEvents = [];
+  let pickerMode = '';
+  let pickerOpenedAt = 0;
+  let activePick = null;
+  let pickerSequence = 0;
+  const pickerIntro = '每次选 1 张，可重复添加，最多 2 张。';
+
+  // Memory-only, fixed event codes and counts. Never include file names,
+  // image bytes, raw exceptions, URLs, user text or authentication data.
+  function recordPicker(mode, stage, details = {}) {
+    pickerEvents.push({ mode, stage, ...details });
+    if (pickerEvents.length > 12) pickerEvents.shift();
+  }
+
+  function closePicker() {
+    pickerMode = '';
+    activePick = null;
+    els.aicPicker.hidden = true;
+    els.aicPickerReport.hidden = true;
+    els.aicPickerReport.value = '';
+    els.aicImageAdd.setAttribute('aria-expanded', 'false');
+    els.aicCapImageAdd.setAttribute('aria-expanded', 'false');
+  }
+
+  function pickerShouldDisable(mode, input = false) {
+    return mode === 'chat'
+      ? state.streaming || state.preparingImages || (input && state.images.length >= MAX_IMAGES)
+      : state.preparingCaptureImages || (input && state.captureImages.length >= MAX_IMAGES);
+  }
+
+  function syncPickerInputs() {
+    if (!pickerMode) return;
+    const disabled = pickerShouldDisable(pickerMode, true);
+    els.aicPhotoInput.disabled = disabled;
+    els.aicCameraInput.disabled = disabled;
+  }
+
+  function openPicker(mode) {
+    if (!isUnlocked()) return;
+    const opener = mode === 'chat' ? els.aicImageAdd : els.aicCapImageAdd;
+    if (pickerMode === mode) { closePicker(); return; }
+    if (document.activeElement === els.aicInput || document.activeElement === els.aicCaptureInput) {
+      document.activeElement.blur();
+    }
+    closePicker();
+    pickerMode = mode;
+    pickerOpenedAt = Date.now();
+    recordPicker(mode, 'panel_open');
+    els.aicPicker.hidden = false;
+    const count = mode === 'chat' ? state.images.length : state.captureImages.length;
+    els.aicPickerHint.textContent = count >= MAX_IMAGES ? '已添加 2 张，请移除一张后再选。' : pickerIntro;
+    opener.setAttribute('aria-expanded', 'true');
+    syncPickerInputs();
+  }
+
+  function bindNativePicker(input, source) {
+    input.addEventListener('click', () => {
+      if (!pickerMode || input.disabled) return;
+      const attempt = ++pickerSequence;
+      const mode = pickerMode;
+      activePick = { attempt, mode, source };
+      recordPicker(mode, 'native_click', { source, attempt });
+      els.aicPickerHint.textContent = '如果系统没有打开相册或相机，可以复制诊断。';
+    });
+    input.addEventListener('cancel', () => {
+      if (!pickerMode) return;
+      const attempt = activePick?.source === source ? activePick.attempt : undefined;
+      recordPicker(pickerMode, 'native_cancel', { source, attempt });
+      activePick = null;
+      els.aicPickerHint.textContent = '未选择图片，可以重试。';
+    });
+    input.addEventListener('change', async () => {
+      const mode = pickerMode;
+      const files = Array.from(input.files || []);
+      input.value = '';
+      if (!mode || !isUnlocked()) return;
+      const attempt = activePick?.source === source ? activePick.attempt : undefined;
+      activePick = null;
+      recordPicker(mode, 'native_change', { source, attempt, count: files.length });
+      if (!files.length) return;
+      const openedAt = pickerOpenedAt;
+      const added = await (mode === 'chat' ? addChatImages(files) : addCaptureImages(files));
+      if (pickerMode !== mode || pickerOpenedAt !== openedAt) return;
+      if (added) closePicker();
+      else els.aicPickerHint.textContent = '这张图片未能添加。可换一张 JPG/PNG，或复制诊断。';
+    });
+  }
+
+  async function copyPickerDiagnostics() {
+    if (!pickerMode) return;
+    const standalone = Boolean(window.PwaHelper?.isStandalone?.());
+    const ua = navigator.userAgent || '';
+    const browser = /MiuiBrowser/i.test(ua) ? 'xiaomi' : /Chrome|CriOS/i.test(ua) ? 'chrome' : /Safari/i.test(ua) ? 'safari' : 'other';
+    const platform = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : 'other';
+    const header = `AI 图片诊断 ${window.AiCore.APP_VERSION} ${standalone ? 'PWA' : '网页'} ${platform}/${browser}`;
+    const lines = pickerEvents.map(({ mode, stage, source, attempt, count, status, code }) =>
+      [mode, stage, source, attempt && `#${attempt}`, Number.isInteger(count) && `n=${count}`, status && `HTTP=${status}`, code].filter(Boolean).join(' '));
+    while (lines.length && [header, ...lines].join('\n').length > 580) lines.shift();
+    const report = [header, ...lines].join('\n');
+    els.aicPickerReport.value = report;
+    els.aicPickerReport.hidden = false;
+    els.aicPickerReport.scrollIntoView({ block: 'nearest' });
+    try {
+      await navigator.clipboard.writeText(report);
+      window.AiCore.showGlobalToast('已复制图片诊断，可粘贴到反馈里');
+    } catch (_) {
+      window.AiCore.showGlobalToast('请长按下方诊断文本复制');
     }
   }
 
@@ -638,12 +722,8 @@
   function syncImageControls() {
     const hasImages = state.images.length > 0;
     const unavailable = state.streaming || state.preparingImages;
-    const disablePick = unavailable || state.images.length >= MAX_IMAGES;
-    if (els.aicImageInput) els.aicImageInput.disabled = disablePick;
-    if (els.aicImageAdd) {
-      els.aicImageAdd.classList.toggle('is-disabled', disablePick);
-      els.aicImageAdd.setAttribute('aria-disabled', String(disablePick));
-    }
+    els.aicImageAdd.disabled = unavailable;
+    syncPickerInputs();
     els.aicSendBtn.disabled = state.preparingImages;
     els.aicImageList.querySelectorAll('button').forEach((button) => { button.disabled = unavailable; });
     els.aicImageNote.hidden = !hasImages && !state.preparingImages;
@@ -682,7 +762,6 @@
       }
     }
     state.images = [];
-    els.aicImageInput.value = '';
     renderChatImages();
   }
 
@@ -690,28 +769,32 @@
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = reject;
+      reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob);
     });
+  }
+
+  function imagePreparationError(pickerCode, message) {
+    return Object.assign(new Error(message), { pickerCode });
   }
 
   async function compressChatImage(file) {
     if (!/^(image\/(jpeg|png|webp|gif|avif|bmp|heic|heif))$/i.test(file.type) &&
       !(file.type === '' && /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(file.name))) {
-      throw new Error('请选择照片或截图（不支持 SVG 等矢量格式）');
+      throw imagePreparationError('format', '请选择照片或截图（不支持 SVG 等矢量格式）');
     }
-    if (file.size > 15_000_000) throw new Error('原图超过 15 MB，请先缩小图片');
+    if (file.size > 15_000_000) throw imagePreparationError('size', '原图超过 15 MB，请先缩小图片');
     const url = URL.createObjectURL(file);
     const image = new Image();
     const canvas = document.createElement('canvas');
     try {
       await new Promise((resolve, reject) => {
         image.onload = resolve;
-        image.onerror = () => reject(new Error('手机无法读取该图片，请试试 JPG 或 PNG'));
+        image.onerror = () => reject(imagePreparationError('decode', '手机无法读取该图片，请试试 JPG 或 PNG'));
         image.src = url;
       });
       if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 64_000_000) {
-        throw new Error('原图尺寸过大，请先缩小图片');
+        throw imagePreparationError('dimensions', '原图尺寸过大，请先缩小图片');
       }
       const ctx = canvas.getContext('2d', { alpha: false });
       for (const [limit, quality] of [[1600, 0.84], [1400, 0.72], [1080, 0.64], [800, 0.55]]) {
@@ -739,6 +822,7 @@
     const available = MAX_IMAGES - state.images.length;
     if (files.length > available) window.AiCore?.showGlobalToast?.('每次最多发送 2 张图片', true);
     const epoch = state.imageEpoch;
+    let added = 0;
     state.preparingImages = true;
     syncImageControls();
     try {
@@ -750,9 +834,12 @@
             return;
           }
           state.images.push(attachment);
+          added++;
+          recordPicker('chat', 'image_ready');
           renderChatImages();
         } catch (err) {
           if (epoch !== state.imageEpoch) return;
+          recordPicker('chat', 'prepare_failed', { code: err.pickerCode || 'encode' });
           window.AiCore?.showGlobalToast?.(err.message || '无法添加图片', true);
         }
       }
@@ -762,6 +849,7 @@
         syncImageControls();
       }
     }
+    return added;
   }
 
   async function sendChatMessage(text) {
@@ -783,8 +871,7 @@
     state.messages.push(sentMsg);
     const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '', webSearchNote: '', sources: [] };
     state.messages.push(asstMsg);
-    clearTimeout(kbCheckTimer);
-    setComposerTopFallback(false);
+    closePicker();
     setStreaming(true);
     renderMessages({ scrollToBottom: true });
     if (els.aicInput) {
@@ -796,6 +883,7 @@
 
     let completed = false;
     try {
+      if (images.length) recordPicker('chat', 'request', { count: images.length });
       const res = await fetch(`${apiBase()}/api/ai/chat`, {
         method: 'POST',
         headers: authHeaders(true),
@@ -812,6 +900,7 @@
         }),
         signal: state.abortCtrl.signal,
       });
+      if (images.length) recordPicker('chat', 'response', { status: res.status });
       if (!res.ok || !res.body) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || `HTTP ${res.status}`);
@@ -823,6 +912,7 @@
       const decoder = new TextDecoder();
       let buf = '';
       let curEvent = 'message';
+      let streamFailed = false;
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -855,6 +945,7 @@
               scheduleStreamPaint(asstMsg);
             } else if (curEvent === 'done') {
               completed = true;
+              if (images.length) recordPicker('chat', 'done');
               cancelStreamPaint();
               state.streaming = false;
               asstMsg.provider = payload.provider || asstMsg.provider;
@@ -872,6 +963,8 @@
             } else if (curEvent === 'error') {
               cancelStreamPaint();
               state.streaming = false;
+              streamFailed = true;
+              if (images.length) recordPicker('chat', 'ai_error');
               const errMsg = payload.error || '生成失败';
               asstMsg.content += `\n\n[错误] ${errMsg}`;
               window.AiCore?.showGlobalToast?.(errMsg, true);
@@ -880,8 +973,10 @@
           }
         }
       }
+      if (!completed && !streamFailed) throw new Error('回复连接提前结束，请重试');
       loadSessions();
     } catch (err) {
+      if (images.length) recordPicker('chat', err?.name === 'AbortError' ? 'aborted' : 'request_failed');
       cancelStreamPaint();
       state.streaming = false;
       if (err?.name === 'AbortError') {
@@ -983,11 +1078,9 @@
   function syncCaptureImageControls() {
     if (!els.aicCapImageAdd || !els.aicCapImageList || !els.aicCapImageNote) return;
     const hasImages = state.captureImages.length > 0;
-    const disableCapPick = state.preparingCaptureImages || state.captureImages.length >= MAX_IMAGES;
-    if (els.aicCapImageInput) els.aicCapImageInput.disabled = disableCapPick;
-    els.aicCapImageAdd.classList.toggle('is-disabled', disableCapPick);
-    els.aicCapImageAdd.setAttribute('aria-disabled', String(disableCapPick));
-    if (els.aicCaptureParseBtn) els.aicCaptureParseBtn.disabled = state.preparingCaptureImages;
+    els.aicCapImageAdd.disabled = state.preparingCaptureImages;
+    syncPickerInputs();
+    if (els.aicCaptureParseBtn) els.aicCaptureParseBtn.disabled = state.preparingCaptureImages || state.parsingCapture;
     els.aicCapImageList.querySelectorAll('button').forEach((btn) => { btn.disabled = state.preparingCaptureImages; });
     els.aicCapImageNote.hidden = !hasImages && !state.preparingCaptureImages;
     els.aicCapImageNote.textContent = state.preparingCaptureImages ? '正在压缩截图…' : '解析时仅用于当次识别，原图不会存入云端历史。';
@@ -1018,7 +1111,6 @@
     state.preparingCaptureImages = false;
     for (const img of state.captureImages) URL.revokeObjectURL(img.url);
     state.captureImages = [];
-    if (els.aicCapImageInput) els.aicCapImageInput.value = '';
     renderCaptureImages();
   }
 
@@ -1027,6 +1119,7 @@
     const available = MAX_IMAGES - state.captureImages.length;
     if (files.length > available) window.AiCore?.showGlobalToast?.('每次最多上传 2 张截图', true);
     const epoch = state.captureImageEpoch;
+    let added = 0;
     state.preparingCaptureImages = true;
     syncCaptureImageControls();
     try {
@@ -1038,9 +1131,12 @@
             return;
           }
           state.captureImages.push(attachment);
+          added++;
+          recordPicker('capture', 'image_ready');
           renderCaptureImages();
         } catch (err) {
           if (epoch !== state.captureImageEpoch) return;
+          recordPicker('capture', 'prepare_failed', { code: err.pickerCode || 'encode' });
           window.AiCore?.showGlobalToast?.(err.message || '无法添加截图', true);
         }
       }
@@ -1050,23 +1146,26 @@
         syncCaptureImageControls();
       }
     }
+    return added;
   }
 
   async function handleQuickCaptureParse(e) {
     e.preventDefault();
     const text = (els.aicCaptureInput?.value || '').trim();
     const images = state.captureImages.map((img) => img.data);
-    if ((!text && !images.length) || state.preparingCaptureImages || !isUnlocked()) {
+    if (state.parsingCapture || ((!text && !images.length) || state.preparingCaptureImages || !isUnlocked())) {
       if (!text && !images.length && isUnlocked()) {
         window.AiCore?.showGlobalToast?.('请输入快记文字或上传小票/截图', true);
       }
       return;
     }
+    state.parsingCapture = true;
     if (els.aicCaptureParseBtn) {
       els.aicCaptureParseBtn.disabled = true;
       els.aicCaptureParseBtn.textContent = images.length ? '识图解析中...' : '解析中...';
     }
     try {
+      if (images.length) recordPicker('capture', 'request', { count: images.length });
       const res = await apiJson('/api/ai/quick-capture', {
         method: 'POST',
         body: JSON.stringify({
@@ -1074,6 +1173,7 @@
           images: images.length ? images : undefined,
         }),
       });
+      if (images.length) recordPicker('capture', 'done');
       state.capturePreview = res.preview;
       state.captureMeta = res.provider === 'workers_ai' ? 'Workers AI' : res.model || '';
       if (res.dailyUsage) {
@@ -1088,8 +1188,10 @@
       const msg = err instanceof TypeError
         ? '网络连接失败，请检查线路或网络状态'
         : (err.message || '解析失败');
+      if (images.length) recordPicker('capture', 'request_failed', Number.isInteger(err.status) ? { status: err.status } : {});
       window.AiCore?.showGlobalToast?.(msg, true);
     } finally {
+      state.parsingCapture = false;
       if (els.aicCaptureParseBtn) {
         els.aicCaptureParseBtn.disabled = state.preparingCaptureImages;
         els.aicCaptureParseBtn.textContent = 'AI 解析预览';
@@ -1160,10 +1262,10 @@
       });
     }
     if (els.aicTabChat) {
-      els.aicTabChat.addEventListener('click', () => { state.mode = 'chat'; renderModalAuth(); });
+      els.aicTabChat.addEventListener('click', () => { state.mode = 'chat'; closePicker(); renderModalAuth(); });
     }
     if (els.aicTabCapture) {
-      els.aicTabCapture.addEventListener('click', () => { state.mode = 'capture'; renderModalAuth(); });
+      els.aicTabCapture.addEventListener('click', () => { state.mode = 'capture'; closePicker(); renderModalAuth(); });
     }
     if (els.aicSessToggle) {
       els.aicSessToggle.addEventListener('click', () => {
@@ -1203,11 +1305,16 @@
         }
       });
     }
-    els.aicImageInput.addEventListener('change', () => {
-      const files = [...els.aicImageInput.files];
-      els.aicImageInput.value = '';
-      addChatImages(files);
+    els.aicImageAdd.addEventListener('click', () => openPicker('chat'));
+    els.aicCapImageAdd.addEventListener('click', () => openPicker('capture'));
+    els.aicPickerClose.addEventListener('click', () => {
+      const opener = pickerMode === 'chat' ? els.aicImageAdd : els.aicCapImageAdd;
+      closePicker();
+      opener.focus({ preventScroll: true });
     });
+    els.aicPickerDiagnostic.addEventListener('click', copyPickerDiagnostics);
+    bindNativePicker(els.aicPhotoInput, 'photo');
+    bindNativePicker(els.aicCameraInput, 'camera');
     els.aicImageList.addEventListener('click', (e) => {
       const remove = e.target.closest('button[data-remove-image]');
       if (!remove || state.streaming || state.preparingImages) return;
@@ -1319,13 +1426,6 @@
       });
     }
     if (els.aicCaptureForm) els.aicCaptureForm.addEventListener('submit', handleQuickCaptureParse);
-    if (els.aicCapImageInput) {
-      els.aicCapImageInput.addEventListener('change', () => {
-        const files = [...(els.aicCapImageInput.files || [])];
-        els.aicCapImageInput.value = '';
-        addCaptureImages(files);
-      });
-    }
     if (els.aicCapImageList) {
       els.aicCapImageList.addEventListener('click', (e) => {
         const remove = e.target.closest('button[data-remove-cap-image]');
@@ -1378,6 +1478,8 @@
       if (state.open) renderModalAuth();
       if (!isUnlocked()) {
         state.abortCtrl?.abort();
+        closePicker();
+        pickerEvents.length = 0;
         clearChatImages();
         clearCaptureImages();
         revokeMessageImages();
@@ -1393,7 +1495,7 @@
     state.initialized = true;
     cacheEls();
     bindEvents();
-    bindOverlayKeyboardFallback();
+    bindChatViewport();
     syncSettingsVisibility();
   }
 
