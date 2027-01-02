@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=17" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
 </head>
 <body>
   <div class="app-shell">
@@ -282,6 +282,18 @@
          VIEW 2: GLOBAL INDICES & CRYPTO MARKET DASHBOARD
          =================================================================== -->
     <main id="view-markets" class="tab-view" role="tabpanel" aria-labelledby="tab-markets" hidden>
+      <!-- Markets Mode Switcher: Board vs Signal Radar -->
+      <div class="markets-mode-bar">
+        <div class="vault-subtabs markets-mode-tabs" role="tablist" aria-label="行情视图切换">
+          <button class="vault-subtab active" id="markets-mode-board" data-mmode="board" role="tab" aria-selected="true" type="button">行情看板</button>
+          <button class="vault-subtab" id="markets-mode-radar" data-mmode="radar" role="tab" aria-selected="false" type="button">信号雷达 <span class="count-tag" id="radar-active-count">31</span></button>
+        </div>
+        <div class="markets-mode-right">
+          <span class="radar-quick-meta" id="radar-quick-meta" hidden>BOLL(20,2)</span>
+        </div>
+      </div>
+
+      <div id="markets-board-view">
       <!-- Market Session Status & Refresh Bar -->
       <section class="market-subbar">
         <div class="status-pills" aria-label="全球市场交易状态">
@@ -399,10 +411,13 @@
               <button class="tf-btn" data-tf="weekly" role="tab" aria-selected="false">周K</button>
               <button class="tf-btn" data-tf="monthly" role="tab" aria-selected="false">月K</button>
             </div>
-            <div class="chart-legend" id="chart-legend">
-              <span class="legend-item"><i class="swatch line"></i>现价</span>
-              <span class="legend-item"><i class="swatch avg"></i>均价</span>
-              <span class="legend-item"><i class="swatch ref"></i>昨收</span>
+            <div class="chart-controls-right">
+              <button id="btn-toggle-boll" class="chip-btn boll-toggle-btn" type="button" title="叠加布林带 BOLL(20, 2)" aria-pressed="false">BOLL(20,2)</button>
+              <div class="chart-legend" id="chart-legend">
+                <span class="legend-item"><i class="swatch line"></i>现价</span>
+                <span class="legend-item"><i class="swatch avg"></i>均价</span>
+                <span class="legend-item"><i class="swatch ref"></i>昨收</span>
+              </div>
             </div>
           </div>
 
@@ -462,6 +477,86 @@
 
         <div class="market-groups" id="market-groups"></div>
       </section>
+      </div><!-- /#markets-board-view -->
+
+      <!-- =================================================================
+           RADAR SUB-VIEW: 投资信号雷达 (BOLL 20,2)
+           ================================================================= -->
+      <div id="markets-radar-view" hidden>
+        <section class="panel radar-macro-card" id="radar-macro-banner" aria-label="系统性风险门与更新状态">
+          <div class="radar-macro-top">
+            <div class="radar-macro-status">
+              <span class="radar-gate-pill is-normal" id="radar-gate-pill">风险门检测中</span>
+              <strong class="radar-macro-summary" id="radar-gate-summary">正在加载沪深300 / 标普500 / VIX 风险门状态...</strong>
+            </div>
+            <div class="radar-macro-actions">
+              <button id="btn-radar-rules" class="chip-btn" type="button">策略说明 / 筛选规则</button>
+              <button id="btn-radar-custom" class="chip-btn" type="button">自定义监控 <span class="count-tag" id="radar-custom-count">0</span></button>
+              <button id="btn-radar-refresh" class="icon-btn" type="button" title="刷新全部信号">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                </svg>
+                <span>刷新信号</span>
+              </button>
+            </div>
+          </div>
+          <div class="radar-macro-metrics tabular" id="radar-macro-metrics">
+            <span class="radar-meta-chip" id="radar-vix-chip">VIX: --</span>
+            <span class="radar-meta-chip" id="radar-hs300-chip">沪深300 周%B: --</span>
+            <span class="radar-meta-chip" id="radar-spx-chip">标普500 周%B: --</span>
+            <span class="radar-meta-chip" id="radar-updated-chip">更新: --</span>
+          </div>
+        </section>
+
+        <div id="radar-toast" class="feeds-toast" hidden></div>
+
+        <!-- Custom Watchlist Management Drawer (Permission A) -->
+        <section class="panel radar-custom-drawer" id="radar-custom-drawer" hidden>
+          <div class="radar-custom-head">
+            <div>
+              <h3>自定义监控标的</h3>
+              <p class="panel-sub" id="radar-custom-hint">支持 A股 ETF/指数（如 510300、000300）、港股（如 02800、HSI）、美股/海外（如 QQQ、SPY、AAPL）。添加时实时校验 K 线有效性。</p>
+            </div>
+            <button id="btn-radar-goto-vault" class="chip-btn accent-chip" type="button" hidden>去「记录」解锁</button>
+          </div>
+          <form class="radar-custom-form" id="radar-custom-form">
+            <input id="radar-cw-code" type="text" placeholder="代码（如 QQQ / 02800 / 512000）" maxlength="16" required />
+            <input id="radar-cw-name" type="text" placeholder="简称（可选）" maxlength="24" />
+            <select id="radar-cw-market" aria-label="市场类型">
+              <option value="auto">自动识别</option>
+              <option value="sh_idx">沪市指数</option>
+              <option value="hk">港股</option>
+              <option value="us">美股/海外</option>
+            </select>
+            <select id="radar-cw-horizon" aria-label="周期定位">
+              <option value="long">长期关注</option>
+              <option value="mid" selected>中期关注</option>
+              <option value="bond">债券稳健</option>
+              <option value="tail">尾部观察</option>
+            </select>
+            <button id="radar-cw-submit" class="chip-btn accent-chip" type="submit">+ 添加监控</button>
+          </form>
+          <div class="radar-custom-list" id="radar-custom-list"></div>
+        </section>
+
+        <!-- Signal Type & Group Filter Bar -->
+        <section class="radar-filter-bar" aria-label="信号筛选">
+          <div class="filter-tabs radar-type-tabs" id="radar-type-tabs" role="tablist">
+            <button class="filter-btn active" data-stype="all" type="button">全部 <span class="count-tag" id="cnt-st-all">0</span></button>
+            <button class="filter-btn" data-stype="opportunity" type="button">机会信号 <span class="count-tag" id="cnt-st-opportunity">0</span></button>
+            <button class="filter-btn" data-stype="left_watch" type="button">左侧观察 <span class="count-tag" id="cnt-st-left_watch">0</span></button>
+            <button class="filter-btn" data-stype="risk" type="button">风险预警 <span class="count-tag" id="cnt-st-risk">0</span></button>
+            <button class="filter-btn" data-stype="neutral" type="button">区间运行 <span class="count-tag" id="cnt-st-neutral">0</span></button>
+          </div>
+          <div class="radar-group-chips" id="radar-group-chips"></div>
+        </section>
+
+        <div class="radar-cards-grid" id="radar-cards-list">
+          <div class="panel radar-empty">正在加载布林带信号雷达...</div>
+        </div>
+        <p class="radar-disclaimer-line">所有信号均为经典 BOLL(20, 2) 客观指标观察级提示，不构成投资建议，不触发自动交易。</p>
+      </div>
     </main>
 
     <!-- ===================================================================
@@ -892,9 +987,25 @@
     </div>
   </div>
 
+  <!-- Investment Signal Radar Strategy Rules Modal / Bottom Sheet -->
+  <div class="pwa-modal radar-rules-modal" id="radar-rules-modal" role="dialog" aria-modal="true" aria-labelledby="radar-rules-title" hidden>
+    <div class="pwa-modal-backdrop" id="radar-rules-backdrop"></div>
+    <div class="pwa-modal-sheet radar-rules-sheet">
+      <div class="pwa-modal-head">
+        <div>
+          <h2 id="radar-rules-title">策略说明 / 筛选规则</h2>
+          <p id="radar-rules-subtitle">经典布林带 BOLL(20, 2) · 严格完整收盘确认</p>
+        </div>
+        <button id="radar-rules-close" class="icon-btn square" type="button" aria-label="关闭窗口">×</button>
+      </div>
+      <div class="radar-rules-body" id="radar-rules-body"></div>
+    </div>
+  </div>
+
   <script src="./pwa.js?v=16"></script>
   <script src="./calendar.js?v=16"></script>
-  <script src="./markets.js?v=16"></script>
+  <script src="./markets.js?v=18"></script>
+  <script src="./signals.js?v=18"></script>
   <script src="./feeds.js?v=17"></script>
   <script src="./vault.js?v=16"></script>
 </body>

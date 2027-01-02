@@ -94,6 +94,8 @@
     hoverIndex: -1,
     activeChartData: null,
     timerId: null,
+    showBoll: localStorage.getItem('mkt_show_boll') === '1',
+    radarAsset: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -135,6 +137,7 @@
     detailChange: $('detail-change'),
     detailPct: $('detail-pct'),
     tfBtn1d: $('tf-btn-1d'),
+    btnToggleBoll: $('btn-toggle-boll'),
     chartLegend: $('chart-legend'),
     chartStage: $('chart-stage'),
     detailCanvas: $('detail-canvas'),
@@ -953,14 +956,87 @@
     throw new Error('No crypto chart data');
   }
 
-  async function loadDetailChart(force = false) {
-    const item = ASSET_MAP[state.selectedId];
-    const tf = state.timeframe;
-    const cacheKey = `${item.id}:${tf}`;
-    const cached = state.chartCache[cacheKey];
-    const ttl = tf === '1d' ? 25000 : 120000;
+  const DEFAULT_SIGNAL_API_URL = 'https://43.134.213.133';
 
-    updateChartLegend(tf, item.isCrypto);
+  function getRadarApiUrl() {
+    try {
+      const saved = (localStorage.getItem('aiweb_vault_api_url_v1') || '').trim().replace(/\/+$/, '');
+      if (!saved || saved === 'https://ai-web-vault-api.429055295.workers.dev') return DEFAULT_SIGNAL_API_URL;
+      return saved;
+    } catch (_) {
+      return DEFAULT_SIGNAL_API_URL;
+    }
+  }
+
+  function computeBollingerSeries(points, period = 20, mult = 2) {
+    const n = points.length;
+    const mid = new Array(n).fill(null);
+    const upper = new Array(n).fill(null);
+    const lower = new Array(n).fill(null);
+    const pctB = new Array(n).fill(null);
+    const bw = new Array(n).fill(null);
+    for (let i = period - 1; i < n; i++) {
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += points[j].close;
+      const mean = sum / period;
+      let varSum = 0;
+      for (let j = i - period + 1; j <= i; j++) {
+        const d = points[j].close - mean;
+        varSum += d * d;
+      }
+      const std = Math.sqrt(varSum / period);
+      const u = mean + mult * std;
+      const l = mean - mult * std;
+      const w = u - l;
+      mid[i] = mean;
+      upper[i] = u;
+      lower[i] = l;
+      pctB[i] = w > 0 ? (points[i].close - l) / w : 0.5;
+      bw[i] = mean > 0 ? (w / mean) * 100 : 0;
+    }
+    return { mid, upper, lower, pctB, bw };
+  }
+
+  function getActiveAssetMeta() {
+    if (state.radarAsset) {
+      const r = state.radarAsset;
+      const p = Number(r.close_price);
+      return {
+        id: `radar:${r.asset_id}`,
+        name: r.name,
+        code: r.display_code || r.code,
+        region: r.market === 'cn' ? 'A股' : r.market === 'hk' ? '港股' : r.market === 'jp' ? '日股' : '海外',
+        market: r.market === 'cn' ? 'CN' : r.market === 'hk' ? 'HK' : 'GLOBAL',
+        desc: `信号雷达 · ${r.horizon_label || '观察标的'} · BOLL(20, 2) ${r.signal_label || ''}`,
+        decimals: Number.isFinite(p) && p >= 100 ? 2 : 3,
+        isCrypto: false,
+        isRadar: true,
+        raw: r,
+      };
+    }
+    return ASSET_MAP[state.selectedId];
+  }
+
+  async function loadDetailChart(force = false) {
+    const item = getActiveAssetMeta();
+    const tf = state.timeframe;
+    const isRadar = Boolean(item && item.isRadar);
+    const effectiveTf = isRadar && (tf === '1d' || tf === '5d' || tf === 'monthly') ? 'daily' : tf;
+    if (isRadar && effectiveTf !== tf) {
+      state.timeframe = effectiveTf;
+      document.querySelectorAll('.tf-btn').forEach((b) => {
+        const active = b.dataset.tf === effectiveTf;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    }
+
+    const cacheKey = `${item.id}:${effectiveTf}`;
+    const cached = state.chartCache[cacheKey];
+    const ttl = effectiveTf === '1d' ? 25000 : 120000;
+
+    updateChartLegend(effectiveTf, Boolean(item.isCrypto));
+    syncBollButtonState(effectiveTf);
 
     if (!force && cached && Date.now() - cached.fetchedAt < ttl) {
       state.activeChartData = cached;
@@ -974,27 +1050,49 @@
 
     try {
       let data;
-      if (item.isCrypto) {
-        data = await fetchCryptoChart(item, tf);
-      } else if (tf === '1d') {
+      if (isRadar) {
+        const url = `${getRadarApiUrl()}/api/signals/kline/${encodeURIComponent(item.raw.asset_id)}?tf=${effectiveTf === 'weekly' ? 'weekly' : 'daily'}`;
+        const res = await fetchJson(url, 9500);
+        const rawBars = Array.isArray(res?.bars) ? res.bars : [];
+        if (rawBars.length === 0) throw new Error('empty kline');
+        const points = rawBars.map((b, idx) => {
+          const prev = idx > 0 ? rawBars[idx - 1].close : b.open;
+          const pct = prev ? ((b.close - prev) / prev) * 100 : 0;
+          return {
+            time: b.date,
+            open: Number(b.open),
+            close: Number(b.close),
+            high: Number(b.high),
+            low: Number(b.low),
+            volume: Number(b.volume || 0),
+            turnover: null,
+            avg: null,
+            pct,
+          };
+        });
+        data = { mode: 'candle', preClose: null, points, fetchedAt: Date.now(), barStatus: res.bar_status || 'closed' };
+      } else if (item.isCrypto) {
+        data = await fetchCryptoChart(item, effectiveTf);
+      } else if (effectiveTf === '1d') {
         data = await fetchEastmoneyIntraday(item, 1);
-      } else if (tf === '5d') {
+      } else if (effectiveTf === '5d') {
         data = await fetchEastmoneyIntraday(item, 5);
-      } else if (tf === 'daily') {
-        data = await fetchEquityKline(item, 101, 68);
-      } else if (tf === 'weekly') {
-        data = await fetchEquityKline(item, 102, 56);
+      } else if (effectiveTf === 'daily') {
+        data = await fetchEquityKline(item, 101, 88);
+      } else if (effectiveTf === 'weekly') {
+        data = await fetchEquityKline(item, 102, 72);
       } else {
-        data = await fetchEquityKline(item, 103, 42);
+        data = await fetchEquityKline(item, 103, 52);
       }
 
-      if (tf === '1d') {
+      if (!isRadar && effectiveTf === '1d') {
         state.sparklines[item.id] = { preClose: data.preClose, points: data.points };
         updateCardSparkline(item.id);
       }
 
       state.chartCache[cacheKey] = data;
-      if (state.selectedId === item.id && state.timeframe === tf) {
+      const curItem = getActiveAssetMeta();
+      if (curItem.id === item.id && state.timeframe === effectiveTf) {
         state.activeChartData = data;
         els.chartStatus.classList.add('hidden');
         state.hoverIndex = -1;
@@ -1002,7 +1100,8 @@
         drawDetailChart();
       }
     } catch (_) {
-      if (state.selectedId === item.id && state.timeframe === tf) {
+      const curItem = getActiveAssetMeta();
+      if (curItem.id === item.id && state.timeframe === effectiveTf) {
         state.activeChartData = null;
         els.chartStatus.textContent = '走势数据暂不可用，请稍后重试';
         els.chartStatus.classList.remove('hidden');
@@ -1340,8 +1439,50 @@
     els.btnToggleRanking.setAttribute('aria-expanded', String(!state.rankingCollapsed));
   }
 
+  function syncBollButtonState(tf = state.timeframe) {
+    if (!els.btnToggleBoll) return;
+    const isCandle = tf === 'daily' || tf === 'weekly' || tf === 'monthly';
+    els.btnToggleBoll.disabled = !isCandle;
+    els.btnToggleBoll.classList.toggle('is-active', Boolean(state.showBoll && isCandle));
+    els.btnToggleBoll.setAttribute('aria-pressed', String(Boolean(state.showBoll && isCandle)));
+    els.btnToggleBoll.title = isCandle ? '叠加布林带 BOLL(20, 2)' : '切换到日K/周K/月K后可叠加布林带';
+  }
+
   function renderDetailHeader() {
-    const item = ASSET_MAP[state.selectedId];
+    const item = getActiveAssetMeta();
+    if (item.isRadar) {
+      const r = item.raw;
+      const cls = dirClass(r.change_pct);
+      els.detailMarketBadge.textContent = item.region;
+      els.detailMarketBadge.className = `market-badge ${badgeClass(item.market)}`;
+      els.detailName.textContent = item.name;
+      els.detailCode.textContent = item.code;
+      els.detailDesc.textContent = item.desc;
+
+      els.detailPrice.textContent = fmtAssetPrice(Number(r.close_price), item);
+      els.detailPrice.className = `detail-price tabular ${cls}`;
+      els.detailChange.textContent = r.bar_date || '最新收盘';
+      els.detailChange.className = 'muted-text';
+      els.detailPct.textContent = fmtSigned(Number(r.change_pct), '%');
+      els.detailPct.className = `change-pill ${cls}`;
+
+      els.tfBtn1d.textContent = '分时';
+      els.mlOpen.textContent = '日线 %B';
+      els.mlPrev.textContent = '周线 %B';
+      els.mlHigh.textContent = '日上轨';
+      els.mlLow.textContent = '日下轨';
+      els.mlAmp.textContent = '带宽 BW';
+      els.mlTurnover.textContent = '量比';
+
+      els.mOpen.textContent = r.daily_pct_b !== null && r.daily_pct_b !== undefined ? `${(r.daily_pct_b * 100).toFixed(1)}%` : '--';
+      els.mPrev.textContent = r.weekly_pct_b !== null && r.weekly_pct_b !== undefined ? `${(r.weekly_pct_b * 100).toFixed(1)}%` : '--';
+      els.mHigh.textContent = fmtAssetPrice(r.daily_upper, item);
+      els.mLow.textContent = fmtAssetPrice(r.daily_lower, item);
+      els.mAmp.textContent = r.daily_bw !== null && r.daily_bw !== undefined ? `${Number(r.daily_bw).toFixed(2)}%` : '--';
+      els.mTurnover.textContent = r.volume_ratio !== null && r.volume_ratio !== undefined ? Number(r.volume_ratio).toFixed(2) : '--';
+      return;
+    }
+
     const q = state.quotes[item.id];
     const cls = dirClass(q?.pct);
     const diffDec = item.decimals || 2;
@@ -1383,6 +1524,14 @@
         : `<span class="legend-item"><i class="swatch line"></i>分时价</span>
            <span class="legend-item"><i class="swatch avg"></i>均价</span>
            <span class="legend-item"><i class="swatch ref"></i>昨收参考</span>`;
+    } else if (state.showBoll) {
+      els.chartLegend.innerHTML = `
+        <span class="legend-item"><i class="swatch" style="background:var(--up);height:8px;width:8px;"></i>阳线</span>
+        <span class="legend-item"><i class="swatch" style="background:var(--down);height:8px;width:8px;"></i>阴线</span>
+        <span class="legend-item"><i class="swatch boll-u"></i>上轨</span>
+        <span class="legend-item"><i class="swatch boll-m"></i>中轨</span>
+        <span class="legend-item"><i class="swatch boll-l"></i>下轨</span>
+      `;
     } else {
       els.chartLegend.innerHTML = `
         <span class="legend-item"><i class="swatch" style="background:var(--up);height:8px;width:8px;"></i>阳线</span>
@@ -1409,7 +1558,7 @@
     const data = state.activeChartData;
     if (!data || !data.points || data.points.length === 0) return;
 
-    const item = ASSET_MAP[state.selectedId];
+    const item = getActiveAssetMeta();
     const dec = item && item.decimals ? item.decimals : 2;
 
     const canvas = els.detailCanvas;
@@ -1444,6 +1593,9 @@
     const textMuted = getCssVar('--text-muted');
     const textMain = getCssVar('--text');
 
+    const bollData = data.mode === 'candle' && state.showBoll ? computeBollingerSeries(pts, 20, 2) : null;
+    data._boll = bollData;
+
     let minP = Infinity;
     let maxP = -Infinity;
     if (data.mode === 'line') {
@@ -1460,9 +1612,11 @@
         maxP = Math.max(maxP, data.preClose);
       }
     } else {
-      pts.forEach((p) => {
+      pts.forEach((p, i) => {
         if (p.low < minP) minP = p.low;
         if (p.high > maxP) maxP = p.high;
+        if (bollData && bollData.lower[i] !== null && bollData.lower[i] < minP) minP = bollData.lower[i];
+        if (bollData && bollData.upper[i] !== null && bollData.upper[i] > maxP) maxP = bollData.upper[i];
       });
     }
 
@@ -1601,6 +1755,52 @@
         ctx.globalAlpha = 1;
       }
     } else {
+      if (bollData) {
+        // Draw shaded BOLL channel first so candles stay crisp on top
+        const firstValid = bollData.upper.findIndex((v) => v !== null);
+        if (firstValid >= 0) {
+          ctx.save();
+          ctx.beginPath();
+          for (let i = firstValid; i < n; i++) {
+            if (bollData.upper[i] === null) continue;
+            const x = mapX(i);
+            const y = mapY(bollData.upper[i]);
+            if (i === firstValid) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          for (let i = n - 1; i >= firstValid; i--) {
+            if (bollData.lower[i] === null) continue;
+            ctx.lineTo(mapX(i), mapY(bollData.lower[i]));
+          }
+          ctx.closePath();
+          ctx.fillStyle = accentColor;
+          ctx.globalAlpha = 0.08;
+          ctx.fill();
+          ctx.restore();
+
+          const drawBand = (arr, color, width, dash = []) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            if (dash.length) ctx.setLineDash(dash);
+            let started = false;
+            for (let i = firstValid; i < n; i++) {
+              if (arr[i] === null) continue;
+              const x = mapX(i);
+              const y = mapY(arr[i]);
+              if (!started) { ctx.moveTo(x, y); started = true; }
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+          };
+          drawBand(bollData.upper, '#f59e0b', 1.25, [4, 3]);
+          drawBand(bollData.mid, accentColor, 1.5);
+          drawBand(bollData.lower, '#14b8a6', 1.25, [4, 3]);
+        }
+      }
+
       const candleW = Math.max(2.5, Math.min(11, (plotW / n) * 0.68));
       pts.forEach((p, i) => {
         const x = mapX(i);
@@ -1621,19 +1821,21 @@
         ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
       });
 
-      ctx.beginPath();
-      let started = false;
-      for (let i = 4; i < n; i++) {
-        let sum = 0;
-        for (let k = i - 4; k <= i; k++) sum += pts[k].close;
-        const x = mapX(i);
-        const y = mapY(sum / 5);
-        if (!started) { ctx.moveTo(x, y); started = true; }
-        else ctx.lineTo(x, y);
+      if (!bollData) {
+        ctx.beginPath();
+        let started = false;
+        for (let i = 4; i < n; i++) {
+          let sum = 0;
+          for (let k = i - 4; k <= i; k++) sum += pts[k].close;
+          const x = mapX(i);
+          const y = mapY(sum / 5);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = avgColor;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       }
-      ctx.strokeStyle = avgColor;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
     }
 
     if (state.hoverIndex >= 0 && state.hoverIndex < n) {
@@ -1667,7 +1869,7 @@
   function handleChartPointer(clientX) {
     const data = state.activeChartData;
     if (!data || !chartGeom || !data.points.length) return;
-    const item = ASSET_MAP[state.selectedId];
+    const item = getActiveAssetMeta();
     const rect = els.chartStage.getBoundingClientRect();
     const x = clientX - rect.left;
     const { pad, plotW, n } = chartGeom;
@@ -1701,6 +1903,8 @@
         </div>
       `;
     } else {
+      const b = data._boll;
+      const hasB = b && b.upper[idx] !== null;
       els.chartTooltip.innerHTML = `
         <div class="tooltip-title">${p.time}</div>
         <div class="tooltip-grid">
@@ -1709,6 +1913,8 @@
           <span>最高</span><span>${fmtAssetPrice(p.high, item)}</span>
           <span>最低</span><span>${fmtAssetPrice(p.low, item)}</span>
           <span>涨跌幅</span><span class="${dirClass(pct)}">${fmtSigned(pct, '%')}</span>
+          ${hasB ? `<span>BOLL上/中/下</span><span>${fmtAssetPrice(b.upper[idx], item)} / ${fmtAssetPrice(b.mid[idx], item)} / ${fmtAssetPrice(b.lower[idx], item)}</span>` : ''}
+          ${hasB ? `<span>%B / 带宽</span><span>${(b.pctB[idx] * 100).toFixed(1)}% / ${b.bw[idx].toFixed(2)}%</span>` : ''}
           ${p.turnover ? `<span>成交额</span><span>${fmtTurnover(p.turnover, Boolean(item.isCrypto))}</span>` : ''}
         </div>
       `;
@@ -1738,6 +1944,7 @@
 
   function selectAsset(id, scrollToChart = false) {
     if (!ASSET_MAP[id]) return;
+    state.radarAsset = null;
     state.selectedId = id;
     renderDetailHeader();
     renderCards();
@@ -1745,6 +1952,27 @@
     loadDetailChart(false);
     if (scrollToChart && window.innerWidth <= 860 && els.detailPanel) {
       els.detailPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function openRadarAsset(signalObj, tf = 'daily') {
+    if (!signalObj || !signalObj.asset_id) return;
+    state.radarAsset = signalObj;
+    state.timeframe = tf === 'weekly' ? 'weekly' : 'daily';
+    state.showBoll = true;
+    localStorage.setItem('mkt_show_boll', '1');
+    document.querySelectorAll('.tf-btn').forEach((b) => {
+      const active = b.dataset.tf === state.timeframe;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    renderDetailHeader();
+    syncBollButtonState(state.timeframe);
+    loadDetailChart(true);
+    if (els.detailPanel) {
+      requestAnimationFrame(() => {
+        els.detailPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     }
   }
 
@@ -1831,6 +2059,17 @@
       });
     });
 
+    if (els.btnToggleBoll) {
+      els.btnToggleBoll.addEventListener('click', () => {
+        if (state.timeframe !== 'daily' && state.timeframe !== 'weekly' && state.timeframe !== 'monthly') return;
+        state.showBoll = !state.showBoll;
+        localStorage.setItem('mkt_show_boll', state.showBoll ? '1' : '0');
+        syncBollButtonState(state.timeframe);
+        updateChartLegend(state.timeframe, Boolean(getActiveAssetMeta().isCrypto));
+        drawDetailChart();
+      });
+    }
+
     els.btnRefresh.addEventListener('click', () => {
       state.countdown = state.refreshSec;
       fetchAllQuotes();
@@ -1911,5 +2150,6 @@
     activate,
     deactivate,
     redraw: drawDetailChart,
+    openRadarAsset,
   };
 })();
