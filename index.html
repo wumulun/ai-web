@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="dark" data-palette="titanium" data-color-scheme="cn" data-quiet="0">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-visual" />
   <title>AI Assistant · 减负型个人决策驾驶舱</title>
   <meta name="description" content="AI Assistant — 今日驾驶舱、通用工具、投资信号雷达、AI 精选简报与个人私密记录空间。" />
 
@@ -34,11 +34,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=26" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=26" />
+  <link rel="manifest" href="./manifest.webmanifest?v=27" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/orbit-180.png?v=27" />
+  <link rel="icon" type="image/svg+xml" href="./icons/orbit.svg?v=27" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/orbit-192.png?v=27" />
+  <link rel="stylesheet" href="./styles.css?v=27" />
 </head>
 <body>
   <div class="app-shell">
@@ -46,10 +46,9 @@
     <header class="topbar">
       <div class="topbar-row-main" id="topbar-row-main">
         <div class="brand-group" id="brand-group">
-          <img class="brand-icon-img" src="./icons/icon.svg?v=14" alt="" width="34" height="34" />
+          <img class="brand-icon-img" src="./icons/orbit.svg?v=27" alt="" width="34" height="34" />
           <div class="brand-title-wrap">
             <h1 class="brand-title">AI Assistant</h1>
-            <p class="brand-subtitle">今日驾驶舱 · 信号雷达 · AI 简报 · 个人记录</p>
           </div>
           <button id="btn-feedback" class="topbar-feedback-btn" type="button" title="反馈问题或建议（自动附带当前页签与视口）" aria-label="打开反馈收件箱">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -378,22 +377,24 @@
         <section class="panel radar-focus-card" id="radar-today-focus" aria-label="今日一屏摘要">
           <button class="radar-focus-toggle" id="radar-focus-toggle" type="button" aria-expanded="true">
             <div class="radar-focus-head">
+              <span class="feature-art radar-art" aria-hidden="true"></span>
               <span class="radar-focus-badge">今日一屏摘要</span>
-              <span class="radar-focus-headline" id="radar-focus-headline">正在汇总...</span>
+              <span class="radar-focus-headline" id="radar-focus-headline">正在汇总…</span>
+              <time class="content-updated tabular" id="radar-focus-updated" title="北京时间">更新时间待定</time>
             </div>
             <span class="radar-focus-chevron" aria-hidden="true">▾</span>
           </button>
           <div class="radar-focus-body" id="radar-focus-body">
             <div class="rf-section">
-              <span class="rf-sec-label">① 当前市场态度</span>
+              <span class="rf-sec-label">市场概况</span>
               <p class="rf-sec-text" id="radar-focus-attitude">加载信号后自动生成 30 秒极简定性...</p>
             </div>
             <div class="rf-section">
-              <span class="rf-sec-label">② 分级观察动作</span>
+              <span class="rf-sec-label">观察重点</span>
               <ul class="radar-focus-actions" id="radar-focus-actions"></ul>
             </div>
             <div class="rf-section">
-              <span class="rf-sec-label">③ 确认门缺口提示</span>
+              <span class="rf-sec-label">待核实</span>
               <p class="rf-sec-text rf-gap-text" id="radar-focus-gaps">正在检测连续性、拥挤度与估值核验状态...</p>
             </div>
           </div>
@@ -613,7 +614,7 @@
             <strong class="stat-value tabular" id="stat-top-loser">--</strong>
             <span class="stat-sub tabular" id="stat-top-loser-sub">等待行情...</span>
           </div>
-          <div class="stat-tile">
+          <div class="stat-tile stat-tile-update">
             <span class="stat-label">更新时间（北京）</span>
             <strong class="stat-value tabular" id="stat-updated-at">--:--:--</strong>
             <span class="stat-sub tabular" id="stat-countdown">自动刷新已就绪</span>
@@ -724,7 +725,7 @@
       <!-- Collapsible Today 2×2 Lightweight Decision Cockpit -->
       <section class="panel today-cockpit-wrap" id="today-cockpit" aria-label="今日驾驶舱">
         <button class="cockpit-fold-toggle" id="btn-cockpit-toggle" type="button" aria-expanded="true">
-          <span class="cockpit-fold-title">今日驾驶舱</span>
+          <span class="cockpit-fold-title"><span class="feature-art cockpit-art" aria-hidden="true"></span>今日驾驶舱</span>
           <span class="radar-fold-chevron" aria-hidden="true">▾</span>
         </button>
         <div class="today-cockpit-grid" id="today-cockpit-body">
@@ -759,7 +760,7 @@
       <!-- Mode Switcher: AI Digests (default) | Stream -->
       <div class="feeds-mode-bar">
         <div class="vault-subtabs feeds-mode-tabs" role="tablist" aria-label="信息视图切换">
-          <button class="vault-subtab active" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-selected="true" type="button">AI 精选简报 <span class="count-tag quiet-hide-badge" id="feeds-digest-count">0</span></button>
+          <button class="vault-subtab active" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-selected="true" type="button">AI 精选简报</button>
           <button class="vault-subtab" id="feeds-mode-stream" data-fmode="stream" role="tab" aria-selected="false" type="button">实时资讯流</button>
         </div>
         <button id="feeds-auth-pill" class="chip-btn feeds-auth-pill" type="button">去解锁云同步</button>
@@ -1337,7 +1338,7 @@
       <div class="pwa-modal-head">
         <div>
           <h2 id="settings-modal-title">设置</h2>
-          <p id="settings-version-label">AI Assistant · v26</p>
+          <p id="settings-version-label">AI Assistant · v27</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
@@ -1627,7 +1628,7 @@
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="pwa-modal-head">
         <div class="pwa-modal-app">
-          <img src="./icons/icon.svg?v=14" alt="" width="40" height="40" />
+          <img src="./icons/orbit.svg?v=27" alt="" width="40" height="40" />
           <div>
             <h2 id="pwa-modal-title">安装到桌面（PWA 全屏模式）</h2>
             <p>支持 iOS / Android / 电脑桌面，无浏览器地址栏全屏体验</p>
@@ -1802,13 +1803,13 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=26"></script>
-  <script src="./core.js?v=26"></script>
-  <script src="./calendar.js?v=26"></script>
-  <script src="./markets.js?v=26"></script>
-  <script src="./signals.js?v=26"></script>
-  <script src="./feeds.js?v=26"></script>
-  <script src="./vault.js?v=26"></script>
-  <script src="./ai-chat.js?v=26"></script>
+  <script src="./pwa.js?v=27"></script>
+  <script src="./core.js?v=27"></script>
+  <script src="./calendar.js?v=27"></script>
+  <script src="./markets.js?v=27"></script>
+  <script src="./signals.js?v=27"></script>
+  <script src="./feeds.js?v=27"></script>
+  <script src="./vault.js?v=27"></script>
+  <script src="./ai-chat.js?v=27"></script>
 </body>
 </html>

@@ -2,24 +2,25 @@
    AI Web Service Worker — App Shell Offline Support & Fresh Updates
    ========================================================================== */
 
-const CACHE_NAME = 'ai-web-shell-v26';
+const CACHE_NAME = 'ai-web-shell-v27';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=26',
-  './pwa.js?v=26',
-  './core.js?v=26',
-  './calendar.js?v=26',
-  './markets.js?v=26',
-  './signals.js?v=26',
-  './feeds.js?v=26',
-  './vault.js?v=26',
-  './ai-chat.js?v=26',
-  './manifest.webmanifest?v=26',
-  './icons/icon.svg?v=14',
-  './icons/icon-192.png?v=14',
-  './icons/icon-512.png?v=14',
-  './icons/apple-touch-icon.png?v=14',
+  './styles.css?v=27',
+  './pwa.js?v=27',
+  './core.js?v=27',
+  './calendar.js?v=27',
+  './markets.js?v=27',
+  './signals.js?v=27',
+  './feeds.js?v=27',
+  './vault.js?v=27',
+  './ai-chat.js?v=27',
+  './manifest.webmanifest?v=27',
+  './icons/orbit.svg?v=27',
+  './icons/orbit-180.png?v=27',
+  './icons/orbit-192.png?v=27',
+  './icons/orbit-512.png?v=27',
+  './icons/orbit-maskable-512.png?v=27',
 ];
 
 self.addEventListener('install', (event) => {

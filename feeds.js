@@ -35,6 +35,7 @@
     loadedDigests: false,
     isRefreshing: false,
     isGeneratingDigest: false,
+    isLoadingDigests: false,
     viewMode: 'digests', // 'digests' (default) | 'stream'
     lowStim: localStorage.getItem(STORAGE_LOW_STIM) !== '0',
     expandAllOnce: false,
@@ -67,9 +68,9 @@
 
   function cacheEls() {
     const ids = [
-      'feeds-mode-stream', 'feeds-mode-digests', 'feeds-digest-count',
+      'feeds-mode-stream', 'feeds-mode-digests',
       'feeds-stream-view', 'feeds-digests-view',
-      'feeds-gen-digest-btn', 'feeds-digests-refresh-btn', 'feeds-digests-list',
+      'feeds-digests-list',
       'feeds-match-count', 'feeds-search', 'feeds-low-stim-toggle', 'feeds-pin-toggle', 'feeds-refresh-btn',
       'feeds-calm-footer', 'feeds-calm-sub', 'feeds-expand-all-btn',
       'feeds-auth-pill', 'feeds-meta-bar', 'feeds-toast',
@@ -343,47 +344,46 @@
   }
 
   async function loadDigests(forceRender = false, { force = false } = {}) {
+    if (state.isLoadingDigests) return;
+    state.isLoadingDigests = true;
     state.apiUrl = resolveApiUrl();
-    if ((forceRender || !state.loadedDigests) && els['feeds-digests-list']) {
-      els['feeds-digests-list'].innerHTML = '<div class="feeds-empty">正在加载 AI 精选简报…</div>';
+    if (forceRender && !state.loadedDigests && els['feeds-digests-list']) {
+      els['feeds-digests-list'].innerHTML = '<div class="feeds-empty">正在加载简报…</div>';
     }
     try {
       const res = window.AiCore?.cachedGetJson
         ? await window.AiCore.cachedGetJson('/api/feeds/digests', { cacheKey: 'feeds_digests', ttlMs: 60 * 60 * 1000, force })
         : { data: await apiFetch('/api/feeds/digests') };
-      const data = res?.data || {};
-      state.digests = Array.isArray(data.digests) ? data.digests : [];
+      state.digests = Array.isArray(res?.data?.digests) ? res.data.digests : [];
       state.loadedDigests = true;
-      renderDigests();
       window.AiCore?.refreshCockpit?.();
+      if (force && res.stale) showToast('刷新失败，正在显示缓存简报', true);
     } catch (err) {
-      if (els['feeds-digests-list']) {
-        els['feeds-digests-list'].innerHTML = `<div class="feeds-empty is-error">加载简报失败：${escapeHtml(err.message || '网络异常')}</div>`;
-      }
+      showToast(`加载简报失败：${err.message || '网络异常'}`, true);
+    } finally {
+      state.isLoadingDigests = false;
+      renderDigests();
     }
   }
 
   async function handleGenerateDigest() {
-    if (state.isGeneratingDigest) return;
-    if (!isCloudUnlocked()) {
-      showToast('请先前往「记录」页签解锁口令以触发实时 AI 汇总', true);
-      return;
-    }
+    if (state.isGeneratingDigest || state.isLoadingDigests || !isCloudUnlocked()) return;
     state.isGeneratingDigest = true;
-    const btn = els['feeds-gen-digest-btn'];
-    if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
+    renderDigests();
     try {
       const res = await apiFetch('/api/feeds/digests/generate', { method: 'POST' }, true);
       if (res.digest) {
-        state.digests = [res.digest, ...state.digests.filter((d) => d.id !== res.digest.id)];
-        showToast('今日 AI 精选简报已更新');
-        renderDigests();
+        state.digests = [res.digest, ...state.digests.filter((d) => d.id !== res.digest.id)]
+          .sort((a, b) => String(b.digest_date).localeCompare(String(a.digest_date)) || String(b.created_at).localeCompare(String(a.created_at)));
+        window.AiCore?.refreshCockpit?.();
+        showToast('今日简报已重新生成');
+        await loadDigests(false, { force: true });
       }
     } catch (err) {
       showToast(err.message || '生成简报失败', true);
     } finally {
       state.isGeneratingDigest = false;
-      if (btn) { btn.disabled = false; btn.textContent = '✨ 立即生成今日速览'; }
+      renderDigests();
     }
   }
 
@@ -426,35 +426,32 @@
     return out;
   }
 
+  function digestControls() {
+    const busy = state.isLoadingDigests || state.isGeneratingDigest;
+    return `<div class="digest-inline-actions">
+      <button type="button" class="digest-inline-btn" data-refresh-digests title="读取最新已发布的简报" ${busy ? 'disabled' : ''}>${state.isLoadingDigests ? '刷新中…' : '刷新'}</button>
+      ${isCloudUnlocked() ? `<details class="digest-more"><summary aria-label="简报更多操作" title="更多操作">⋯</summary><button type="button" class="digest-inline-btn" data-gen-digest ${busy ? 'disabled' : ''}>${state.isGeneratingDigest ? '生成中…' : '重新生成今日简报'}</button></details>` : ''}
+    </div>`;
+  }
+
   function renderDigests() {
-    if (els['feeds-digest-count']) els['feeds-digest-count'].textContent = String(state.digests.length);
     if (!els['feeds-digests-list']) return;
     if (state.digests.length === 0) {
-      els['feeds-digests-list'].innerHTML = `
-        <article class="panel digest-card digest-empty-card">
-          <p class="digest-empty-text">暂无简报，可点击下方按钮立即汇总今日速览，或等待每日自动更新。</p>
-          <div class="digest-inline-actions">
-            <button type="button" class="chip-btn" data-refresh-digests>刷新</button>
-            <button type="button" class="chip-btn accent-chip" data-gen-digest>✨ 更新简报</button>
-          </div>
-        </article>`;
+      els['feeds-digests-list'].innerHTML = `<article class="panel digest-card digest-empty-card">
+        <span class="feature-art digest-art" aria-hidden="true"></span>
+        <p class="digest-empty-text">${state.isLoadingDigests ? '正在加载简报…' : state.loadedDigests ? '暂无简报' : '简报暂未加载，稍后可重试'}</p>
+        ${digestControls()}
+      </article>`;
       return;
     }
     const unlocked = isCloudUnlocked();
     els['feeds-digests-list'].innerHTML = state.digests
       .map((d, digestIdx) => {
         const isDeep = d.kind === 'deep';
-        const kindLabel = isDeep ? 'AI 深度专题' : '每日自动速览';
-        const modelLabel = d.model === 'rule-fallback'
-          ? '关键词精选'
-          : d.model === 'assistant-push'
-            ? 'Assistant 推送'
-            : d.model && String(d.model).startsWith('gemini-')
-              ? d.model
-              : 'Workers AI';
-        const tagsHtml = (Array.isArray(d.tags) ? d.tags : [])
-          .map((t) => `<span class="digest-tag">${escapeHtml(t)}</span>`)
-          .join('');
+        const updated = window.AiCore?.formatUpdateTime?.(d.created_at);
+        const updatedHtml = updated
+          ? `<time class="content-updated tabular" title="北京时间" datetime="${escapeHtml(d.created_at)}">更新于 ${escapeHtml(updated)}</time>`
+          : '<span class="content-updated">更新时间待定</span>';
         const briefs = resolveDigestBriefs(d);
         const briefsHtml = briefs
           .map((b) => {
@@ -482,29 +479,21 @@
           })
           .join('');
         const expanded = state.expandedDigests && state.expandedDigests.has(d.id);
-        const inlineActions = digestIdx === 0
-          ? `<div class="digest-inline-actions">
-              <button type="button" class="digest-inline-btn" data-refresh-digests title="刷新简报列表">刷新</button>
-              <button type="button" class="digest-inline-btn is-accent" data-gen-digest title="立即汇总今日 AI 精选简报">✨ 更新</button>
-            </div>`
-          : '';
         return `
           <article class="panel digest-card ${isDeep ? 'is-deep' : ''}" data-digest-id="${escapeHtml(d.id)}">
             <div class="digest-card-head">
               <div class="digest-badges">
-                <span class="digest-date tabular">${escapeHtml(d.digest_date)}</span>
-                <span class="digest-kind ${isDeep ? 'is-deep' : ''}">${kindLabel}</span>
-                <span class="digest-model">${escapeHtml(modelLabel)}</span>
+                ${isDeep ? '<span class="digest-kind is-deep">深度专题</span>' : ''}
+                ${updatedHtml}
               </div>
               <div class="digest-head-right">
-                ${inlineActions}
+                ${digestIdx === 0 ? digestControls() : ''}
                 ${unlocked ? `<button type="button" class="event-del" data-del-digest="${escapeHtml(d.id)}" aria-label="删除简报">×</button>` : ''}
               </div>
             </div>
             <h3 class="digest-title">${escapeHtml(d.title)}</h3>
             ${d.tldr ? `<div class="digest-tldr">${escapeHtml(d.tldr)}</div>` : ''}
             ${briefsHtml ? `<ul class="digest-briefs" aria-label="1 分钟核心结论">${briefsHtml}</ul>` : ''}
-            ${tagsHtml ? `<div class="digest-tags">${tagsHtml}</div>` : ''}
             ${highlightsArr.length > 0 ? `
               <button type="button" class="digest-expand-btn" data-toggle-digest="${escapeHtml(d.id)}" aria-expanded="${expanded ? 'true' : 'false'}">
                 <span>${expanded ? '收起完整要点' : `展开完整要点（${highlightsArr.length} 条）`}</span>
@@ -737,9 +726,11 @@
     renderDigests();
     if (els['feeds-pin-toggle']) {
       els['feeds-pin-toggle'].classList.toggle('active', state.pinMatched);
+      els['feeds-pin-toggle'].setAttribute('aria-pressed', String(state.pinMatched));
     }
     if (els['feeds-low-stim-toggle']) {
       els['feeds-low-stim-toggle'].classList.toggle('active', state.lowStim);
+      els['feeds-low-stim-toggle'].setAttribute('aria-pressed', String(state.lowStim));
     }
   }
 
@@ -1003,9 +994,6 @@
         renderList();
       });
     }
-    if (els['feeds-gen-digest-btn']) {
-      els['feeds-gen-digest-btn'].addEventListener('click', handleGenerateDigest);
-    }
     if (els['feed-reader-body']) {
       els['feed-reader-body'].addEventListener('click', (e) => {
         if (e.target.closest('#feed-reader-load-btn') && state.readerItem) {
@@ -1013,13 +1001,13 @@
         }
       });
     }
-    if (els['feeds-digests-refresh-btn']) {
-      els['feeds-digests-refresh-btn'].addEventListener('click', () => loadDigests(true, { force: true }));
-    }
     if (els['feeds-digests-list']) {
       els['feeds-digests-list'].addEventListener('click', async (e) => {
-        if (e.target.closest('[data-refresh-digests]')) {
-          showToast('正在刷新简报列表…');
+        const refresh = e.target.closest('[data-refresh-digests]');
+        if (refresh) {
+          if (state.isGeneratingDigest || state.isLoadingDigests) return;
+          refresh.disabled = true;
+          refresh.textContent = '刷新中…';
           await loadDigests(false, { force: true });
           return;
         }

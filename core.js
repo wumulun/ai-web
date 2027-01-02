@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v26';
+  const APP_VERSION = 'v27';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -273,6 +273,11 @@
     if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16);
     const bj = new Date(d.getTime() + 8 * 3600 * 1000);
     return `${String(bj.getUTCMonth() + 1).padStart(2, '0')}-${String(bj.getUTCDate()).padStart(2, '0')} ${String(bj.getUTCHours()).padStart(2, '0')}:${String(bj.getUTCMinutes()).padStart(2, '0')}`;
+  }
+
+  function formatUpdateTime(iso) {
+    const date = new Date(iso || '');
+    return Number.isNaN(date.getTime()) ? '' : formatBeijingShort(date.toISOString());
   }
 
   function getCurrentContextLabel() {
@@ -569,7 +574,8 @@
   }
 
   function openSettingsModal() {
-    if (!els.settingsModal) return;
+    if (!els.settingsModal || !els.settingsModal.hidden) return;
+    state.settingsTab = 'appearance';
     syncSettingsUI();
     window.AiChatApp?.syncSettingsVisibility?.();
     els.settingsModal.hidden = false;
@@ -824,7 +830,8 @@
         const sigSum = window.SignalRadarApp?.getSummary?.() || state.prefetchedRadar;
         if (sigSum && sigSum.headline) {
           els.cockpitRadarVal.textContent = sigSum.blocked ? '风险门拦截' : `${sigSum.oppCount} 机会 / ${sigSum.riskCount} 风险`;
-          els.cockpitRadarSub.textContent = sigSum.headline;
+          const updated = formatUpdateTime(sigSum.updatedAt);
+          els.cockpitRadarSub.textContent = updated ? `更新于 ${updated}` : sigSum.headline;
         } else {
           els.cockpitRadarVal.textContent = '等待加载';
           els.cockpitRadarSub.textContent = '点击直达信号雷达';
@@ -851,7 +858,9 @@
     if (els.cockpitDigestVal && els.cockpitDigestSub) {
       const dg = window.FeedsApp?.getLatestDigest?.() || state.prefetchedDigest;
       if (dg && dg.title) {
-        els.cockpitDigestVal.textContent = dg.digest_date ? `${dg.digest_date.slice(5)} 简报` : '最新简报';
+        const updated = formatUpdateTime(dg.created_at);
+        els.cockpitDigestVal.textContent = updated ? `${updated} 更新` : '最新简报';
+        els.cockpitDigestVal.title = updated ? '北京时间' : '';
         els.cockpitDigestSub.textContent = dg.tldr || dg.title;
       } else {
         els.cockpitDigestVal.textContent = 'AI 简报';
@@ -873,6 +882,7 @@
           riskCount: Number(data.radar.riskCount) || 0,
           blocked: Boolean(data.radar.blocked),
           headline: data.radar.headline || '风险门状态已更新',
+          updatedAt: data.radar.updatedAt,
         };
       }
       if (data?.digest) {
@@ -1251,77 +1261,109 @@
 
   function initKeyboardViewportFix() {
     const root = document.documentElement;
-    let baseHeight = Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight);
+    const vv = window.visualViewport;
+    const vk = navigator.virtualKeyboard;
+    let width = window.innerWidth;
+    let restingHeight = vv?.height || window.innerHeight;
+    let editingUntil = 0;
+    let frame = 0;
+    let followFrame = 0;
+    let measured = '';
+    let chatWasPinned = false;
+    const delays = [80, 240, 480];
+    let timers = [];
 
-    const isEditable = (el) => {
-      if (!el || el.nodeType !== 1) return false;
-      const tag = el.tagName;
-      if (tag === 'TEXTAREA') return !el.disabled && !el.readOnly;
-      if (tag === 'INPUT') {
-        const type = String(el.type || 'text').toLowerCase();
-        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file', 'color', 'hidden'].includes(type) && !el.disabled && !el.readOnly;
-      }
-      return Boolean(el.isContentEditable);
-    };
-
-    const syncViewportVars = () => {
-      const vv = window.visualViewport;
-      const vvh = Math.round(vv ? vv.height : window.innerHeight);
-      const offsetTop = Math.round(vv ? vv.offsetTop : 0);
-      const kbInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
-      const focused = isEditable(document.activeElement);
-
-      if (!focused && vvh > baseHeight - 80) {
-        baseHeight = Math.max(vvh, Math.round(window.innerHeight));
-      }
-      const isKbOpen = focused && (kbInset > 60 || baseHeight - vvh > 120);
-
-      root.style.setProperty('--vv-height', `${vvh}px`);
-      root.style.setProperty('--vv-offset-top', `${offsetTop}px`);
-      root.style.setProperty('--kb-inset', `${kbInset}px`);
-      root.classList.toggle('kb-open', isKbOpen);
-
-      if (isKbOpen && document.activeElement?.id === 'aic-input') {
-        const msgs = document.getElementById('aic-messages');
-        if (msgs) msgs.scrollTop = msgs.scrollHeight;
-      }
-    };
-
-    const ensureTargetVisible = (target) => {
-      if (!isEditable(target)) return;
-      syncViewportVars();
-      if (target.id === 'aic-input') {
-        const msgs = document.getElementById('aic-messages');
-        if (msgs) msgs.scrollTop = msgs.scrollHeight;
-        return;
-      }
-      try {
-        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      } catch (_) {}
-    };
-
-    syncViewportVars();
-
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncViewportVars);
-      window.visualViewport.addEventListener('scroll', syncViewportVars);
+    function editable(el) {
+      return el && !el.disabled && !el.readOnly && (
+        el.isContentEditable || el.matches?.('textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="tel"],[type="email"],[type="password"],[type="number"])')
+      );
     }
-    window.addEventListener('resize', syncViewportVars);
-    window.addEventListener('orientationchange', () => {
-      setTimeout(() => {
-        baseHeight = Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight);
-        syncViewportVars();
-      }, 260);
-    });
+
+    function reveal(el, top, bottom) {
+      if (document.activeElement !== el || !el.getClientRects().length) return;
+      const sheet = el.closest('.pwa-modal-sheet');
+      const area = el.closest('.aic-input-shell, .fb-form, .aic-capture-form') || el;
+      const bounds = sheet?.getBoundingClientRect();
+      const min = Math.max(top, bounds?.top ?? top) + 8;
+      const max = Math.min(bottom, bounds?.bottom ?? bottom) - 8;
+      const target = area.getBoundingClientRect().height <= max - min ? area : el;
+      const rect = target.getBoundingClientRect();
+      if (rect.top < min || rect.bottom > max) {
+        // Nearest preserves the surrounding scroll context and avoids a second animated jump.
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        if (!sheet) {
+          const rect = el.getBoundingClientRect();
+          if (rect.bottom > max) window.scrollBy(0, Math.ceil(rect.bottom - max));
+        }
+      }
+    }
+
+    function sync() {
+      frame = 0;
+      const focused = document.activeElement;
+      const isEditing = editable(focused);
+      const height = window.innerHeight;
+      const nextWidth = window.innerWidth;
+      const unzoomed = !vv || Math.abs(vv.scale - 1) < 0.02;
+      const top = unzoomed ? Math.max(0, vv?.offsetTop || 0) : 0;
+      const viewportHeight = unzoomed ? (vv?.height || height) : height;
+      const visualBottom = Math.min(height, top + viewportHeight);
+      // Some Android hosts overlay the IME without changing visualViewport.
+      const keyboard = vk?.boundingRect;
+      const overlayTop = keyboard?.height > 0 && keyboard.top > top ? keyboard.top : height;
+      const bottom = Math.max(top + 1, Math.min(visualBottom, overlayTop));
+      const inset = Math.max(0, height - bottom);
+      if (Math.abs(nextWidth - width) > 70) restingHeight = viewportHeight;
+      width = nextWidth;
+      const recentEdit = isEditing || Date.now() < editingUntil;
+      if (unzoomed && !recentEdit && inset < 60) restingHeight = viewportHeight;
+      const keyboardOpen = recentEdit && (inset > 60 || (unzoomed && restingHeight - viewportHeight > 90));
+      const key = [Math.round(top), Math.floor(bottom - top), Math.ceil(inset), keyboardOpen].join(':');
+      if (key !== measured) {
+        measured = key;
+        root.style.setProperty('--vv-height', `${Math.floor(bottom - top)}px`);
+        root.style.setProperty('--vv-offset-top', `${Math.round(top)}px`);
+        root.style.setProperty('--kb-inset', `${Math.ceil(inset)}px`);
+        root.classList.toggle('kb-open', keyboardOpen);
+      }
+      if (!isEditing || !keyboardOpen) return;
+      cancelAnimationFrame(followFrame);
+      followFrame = requestAnimationFrame(() => {
+        reveal(focused, top, bottom);
+        if (focused.id === 'aic-input' && chatWasPinned) {
+          const messages = $('aic-messages');
+          if (messages) messages.scrollTop = messages.scrollHeight;
+        }
+      });
+    }
+
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(sync);
+    }
+
+    function settle() {
+      timers.forEach(clearTimeout);
+      timers = delays.map((delay) => setTimeout(schedule, delay));
+      schedule();
+    }
+
+    vv?.addEventListener('resize', schedule);
+    vv?.addEventListener('scroll', schedule);
+    vk?.addEventListener('geometrychange', settle);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', settle);
+    window.addEventListener('pageshow', settle);
     document.addEventListener('focusin', (e) => {
-      const target = e.target;
-      if (!isEditable(target)) return;
-      setTimeout(() => ensureTargetVisible(target), 120);
-      setTimeout(() => ensureTargetVisible(target), 320);
+      if (!editable(e.target)) return;
+      const msgs = $('aic-messages');
+      chatWasPinned = e.target.id === 'aic-input' && !!msgs && msgs.scrollHeight - msgs.clientHeight - msgs.scrollTop < 48;
+      settle();
     });
     document.addEventListener('focusout', () => {
-      setTimeout(syncViewportVars, 160);
+      editingUntil = Date.now() + 380;
+      settle();
     });
+    sync();
   }
 
   function init() {
@@ -1381,5 +1423,6 @@
     getCurrentContextLabel,
     showGlobalToast,
     formatBeijingShort,
+    formatUpdateTime,
   };
 })();

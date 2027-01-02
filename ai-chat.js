@@ -37,7 +37,7 @@
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
       'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
       // Settings AI Dual Switches
-      'settings-ai-section', 'settings-tab-ai', 'ai-key-status', 'ai-daily-usage-pill',
+      'ai-key-status', 'ai-daily-usage-pill',
       'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
       'ai-chat-economy-chk', 'ai-daily-limit',
       'ai-bg-external-chk', 'ai-bg-model-row', 'ai-bg-model-sel', 'ai-bg-model-custom',
@@ -208,16 +208,8 @@
   }
 
   function syncSettingsVisibility() {
-    const unlocked = isUnlocked();
-    if (els.settingsTabAi) els.settingsTabAi.hidden = !unlocked;
-    if (els.settingsAiSection) {
-      els.settingsAiSection.hidden = !unlocked;
-    }
-    if (!unlocked && window.AiCore?.switchSettingsTab) {
-      const curActive = document.querySelector('#settings-tab-ai.active');
-      if (curActive) window.AiCore.switchSettingsTab('appearance');
-    }
-    if (unlocked && (!state.config || state.models.length === 0)) {
+    // The settings shell owns panel visibility; chat only loads its config.
+    if (isUnlocked() && (!state.config || state.models.length === 0)) {
       loadConfigAndModels(false);
     }
   }
@@ -485,7 +477,7 @@
     state.streaming = flag;
     if (els.aicSendBtn) els.aicSendBtn.hidden = flag;
     if (els.aicStopBtn) els.aicStopBtn.hidden = !flag;
-    if (els.aicInput) els.aicInput.disabled = flag;
+    if (els.aicInput) els.aicInput.setAttribute('aria-busy', String(flag));
   }
 
   async function sendChatMessage(text) {
@@ -727,7 +719,7 @@
             status: 'open',
             context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
             viewport: `${window.innerWidth}×${window.innerHeight}`,
-            app_version: window.AiCore?.APP_VERSION || 'v26',
+            app_version: window.AiCore?.APP_VERSION || 'v27',
           },
         }, { label: '快记反馈' });
       } else {
@@ -809,7 +801,7 @@
     if (els.aicInput) {
       els.aicInput.addEventListener('input', autoSizeInput);
       els.aicInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
           e.preventDefault();
           sendChatMessage(els.aicInput.value);
         }

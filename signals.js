@@ -118,7 +118,7 @@
     const ids = [
       'markets-mode-board', 'markets-mode-radar', 'markets-board-view', 'markets-radar-view',
       'radar-active-count', 'radar-quick-meta',
-      'radar-focus-toggle', 'radar-focus-body', 'radar-focus-headline',
+      'radar-focus-toggle', 'radar-focus-body', 'radar-focus-headline', 'radar-focus-updated',
       'radar-focus-attitude', 'radar-focus-actions', 'radar-focus-gaps',
       'radar-gate-pill', 'radar-gate-summary', 'radar-macro-fold-sum',
       'radar-vix-chip', 'radar-hs300-chip', 'radar-spx-chip', 'radar-updated-chip',
@@ -301,6 +301,13 @@
     if (els.radarFocusToggle) els.radarFocusToggle.setAttribute('aria-expanded', String(state.focusOpen));
     if (els.radarFocusHeadline) {
       els.radarFocusHeadline.textContent = humanizeCodes(tf?.headline || '风险门检测中');
+    }
+    if (els.radarFocusUpdated) {
+      const stamp = state.lastRefreshedAt || tf?.updatedAt;
+      const updated = window.AiCore?.formatUpdateTime?.(stamp);
+      els.radarFocusUpdated.textContent = updated ? `更新于 ${updated}` : '更新时间待定';
+      if (updated) els.radarFocusUpdated.dateTime = stamp;
+      else els.radarFocusUpdated.removeAttribute('datetime');
     }
     if (els.radarFocusAttitude) {
       els.radarFocusAttitude.textContent = humanizeCodes(tf?.attitude || (tf?.bullets?.[0]?.text || '加载信号后自动生成 30 秒极简定性。'));
@@ -1620,6 +1627,7 @@
       riskCount: all.filter((s) => s.signal_type === 'risk' || s.signal_type === 'risk_high').length,
       blocked: Boolean(state.macro?.gate_blocked),
       headline: state.todayFocus?.headline || state.macro?.gate_summary || '',
+      updatedAt: state.lastRefreshedAt || state.todayFocus?.updatedAt || '',
     };
   }
 
