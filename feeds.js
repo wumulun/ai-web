@@ -15,6 +15,7 @@
   const STORAGE_LOCAL_KW = 'aiweb_feeds_local_kw_v1';
   const STORAGE_LOCAL_BM = 'aiweb_feeds_local_bm_v1';
   const STORAGE_LOCAL_READ = 'aiweb_feeds_local_read_v1';
+  const STORAGE_HIDDEN_SRC = 'aiweb_feeds_hidden_sources_v1';
   const STORAGE_PIN_PREF = 'aiweb_feeds_pin_v1';
   const DEFAULT_API_URL = 'https://43.134.213.133';
 
@@ -30,13 +31,18 @@
     initialized: false,
     loadedPublic: false,
     loadedPersonal: false,
+    loadedDigests: false,
     isRefreshing: false,
+    isGeneratingDigest: false,
+    viewMode: 'stream', // 'stream' | 'digests'
     apiUrl: DEFAULT_API_URL,
     token: '',
     publicItems: [],
     customItems: [],
     sources: [],
     customSources: [],
+    disabledSources: new Set(),
+    digests: [],
     keywords: [],
     bookmarksMap: {}, // item_id -> bookmark record
     readSet: new Set(),
@@ -54,11 +60,15 @@
 
   function cacheEls() {
     const ids = [
+      'feeds-mode-stream', 'feeds-mode-digests', 'feeds-digest-count',
+      'feeds-stream-view', 'feeds-digests-view',
+      'feeds-gen-digest-btn', 'feeds-digests-refresh-btn', 'feeds-digests-list',
       'feeds-match-count', 'feeds-search', 'feeds-pin-toggle', 'feeds-refresh-btn',
       'feeds-auth-pill', 'feeds-meta-bar', 'feeds-toast',
-      'feeds-toggle-kw', 'feeds-toggle-rss', 'feeds-kw-count', 'feeds-rss-count',
+      'feeds-toggle-kw', 'feeds-toggle-rss', 'feeds-kw-count', 'feeds-src-ratio', 'feeds-rss-count',
       'feeds-keywords-drawer', 'feeds-kw-list', 'feeds-kw-form', 'feeds-kw-input', 'feeds-kw-cat', 'feeds-kw-hint',
-      'feeds-rss-drawer', 'feeds-rss-list', 'feeds-rss-form', 'feeds-rss-name', 'feeds-rss-url', 'feeds-rss-cat', 'feeds-rss-hint',
+      'feeds-rss-drawer', 'feeds-builtin-sources-list', 'feeds-reset-sources',
+      'feeds-rss-list', 'feeds-rss-form', 'feeds-rss-name', 'feeds-rss-url', 'feeds-rss-cat', 'feeds-rss-hint',
       'feeds-list', 'feeds-filter-tabs',
     ];
     ids.forEach((id) => { els[id] = $(id); });
@@ -169,6 +179,19 @@
     try { localStorage.setItem(STORAGE_LOCAL_READ, JSON.stringify([...state.readSet].slice(-400))); } catch (_) {}
   }
 
+  function loadLocalDisabledSources() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_HIDDEN_SRC) || '[]');
+      state.disabledSources = new Set(Array.isArray(saved) ? saved : []);
+    } catch (_) {
+      state.disabledSources = new Set();
+    }
+  }
+
+  function saveLocalDisabledSources() {
+    try { localStorage.setItem(STORAGE_HIDDEN_SRC, JSON.stringify([...state.disabledSources])); } catch (_) {}
+  }
+
   function matchKeywords(item) {
     if (!state.keywords || state.keywords.length === 0) return [];
     const hay = `${item.title || ''} ${item.summary || ''} ${item.source_name || ''}`.toLowerCase();
@@ -241,6 +264,10 @@
       state.keywords = Array.isArray(data.keywords) ? data.keywords : [];
       state.customSources = Array.isArray(data.customSources) ? data.customSources : [];
       state.customItems = Array.isArray(data.customItems) ? data.customItems : [];
+      if (Array.isArray(data.disabledSources)) {
+        state.disabledSources = new Set(data.disabledSources);
+        saveLocalDisabledSources();
+      }
       const bmMap = {};
       (Array.isArray(data.bookmarks) ? data.bookmarks : []).forEach((b) => {
         bmMap[b.item_id] = b;
@@ -301,6 +328,115 @@
     }
   }
 
+  async function loadDigests(forceRender = false) {
+    state.apiUrl = resolveApiUrl();
+    if ((forceRender || !state.loadedDigests) && els['feeds-digests-list']) {
+      els['feeds-digests-list'].innerHTML = '<div class="feeds-empty">正在加载 AI 精选简报…</div>';
+    }
+    try {
+      const data = await apiFetch('/api/feeds/digests');
+      state.digests = Array.isArray(data.digests) ? data.digests : [];
+      state.loadedDigests = true;
+      renderDigests();
+    } catch (err) {
+      if (els['feeds-digests-list']) {
+        els['feeds-digests-list'].innerHTML = `<div class="feeds-empty is-error">加载简报失败：${escapeHtml(err.message || '网络异常')}</div>`;
+      }
+    }
+  }
+
+  async function handleGenerateDigest() {
+    if (state.isGeneratingDigest) return;
+    if (!isCloudUnlocked()) {
+      showToast('请先前往「记录」页签解锁口令以触发实时 AI 汇总', true);
+      return;
+    }
+    state.isGeneratingDigest = true;
+    const btn = els['feeds-gen-digest-btn'];
+    if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
+    try {
+      const res = await apiFetch('/api/feeds/digests/generate', { method: 'POST' }, true);
+      if (res.digest) {
+        state.digests = [res.digest, ...state.digests.filter((d) => d.id !== res.digest.id)];
+        showToast('今日 AI 精选简报已更新');
+        renderDigests();
+      }
+    } catch (err) {
+      showToast(err.message || '生成简报失败', true);
+    } finally {
+      state.isGeneratingDigest = false;
+      if (btn) { btn.disabled = false; btn.textContent = '✨ 立即生成今日速览'; }
+    }
+  }
+
+  function renderModeView() {
+    const isDigests = state.viewMode === 'digests';
+    if (els['feeds-stream-view']) els['feeds-stream-view'].hidden = isDigests;
+    if (els['feeds-digests-view']) els['feeds-digests-view'].hidden = !isDigests;
+    if (els['feeds-mode-stream']) {
+      els['feeds-mode-stream'].classList.toggle('active', !isDigests);
+      els['feeds-mode-stream'].setAttribute('aria-selected', String(!isDigests));
+    }
+    if (els['feeds-mode-digests']) {
+      els['feeds-mode-digests'].classList.toggle('active', isDigests);
+      els['feeds-mode-digests'].setAttribute('aria-selected', String(isDigests));
+    }
+  }
+
+  function renderDigests() {
+    if (els['feeds-digest-count']) els['feeds-digest-count'].textContent = String(state.digests.length);
+    if (!els['feeds-digests-list']) return;
+    if (state.digests.length === 0) {
+      els['feeds-digests-list'].innerHTML = '<div class="feeds-empty">暂无简报，点击上方「立即生成今日速览」或等待每日自动汇总</div>';
+      return;
+    }
+    const unlocked = isCloudUnlocked();
+    els['feeds-digests-list'].innerHTML = state.digests
+      .map((d) => {
+        const isDeep = d.kind === 'deep';
+        const kindLabel = isDeep ? 'AI 深度专题' : '每日自动速览';
+        const modelLabel = d.model === 'rule-fallback' ? '关键词精选' : d.model === 'assistant-push' ? 'Assistant 推送' : 'Workers AI';
+        const tagsHtml = (Array.isArray(d.tags) ? d.tags : [])
+          .map((t) => `<span class="digest-tag">${escapeHtml(t)}</span>`)
+          .join('');
+        const hlHtml = (Array.isArray(d.highlights) ? d.highlights : [])
+          .map((h, idx) => {
+            const linkHtml = h.url
+              ? `<a class="digest-hl-link" href="${escapeHtml(h.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(h.source_name || '原文')} ↗</a>`
+              : '';
+            return `
+              <li class="digest-item">
+                <div class="digest-item-head">
+                  <span class="digest-item-num tabular">${idx + 1}</span>
+                  <span class="digest-item-tag">${escapeHtml(h.tag || '精选')}</span>
+                  <strong>${escapeHtml(h.topic)}</strong>
+                </div>
+                <p>${escapeHtml(h.summary)}</p>
+                ${linkHtml}
+              </li>
+            `;
+          })
+          .join('');
+        return `
+          <article class="panel digest-card ${isDeep ? 'is-deep' : ''}" data-digest-id="${escapeHtml(d.id)}">
+            <div class="digest-card-head">
+              <div class="digest-badges">
+                <span class="digest-date tabular">${escapeHtml(d.digest_date)}</span>
+                <span class="digest-kind ${isDeep ? 'is-deep' : ''}">${kindLabel}</span>
+                <span class="digest-model">${escapeHtml(modelLabel)}</span>
+              </div>
+              ${unlocked ? `<button type="button" class="event-del" data-del-digest="${escapeHtml(d.id)}" aria-label="删除简报">×</button>` : ''}
+            </div>
+            <h3 class="digest-title">${escapeHtml(d.title)}</h3>
+            ${d.tldr ? `<div class="digest-tldr">${escapeHtml(d.tldr)}</div>` : ''}
+            ${tagsHtml ? `<div class="digest-tags">${tagsHtml}</div>` : ''}
+            <ol class="digest-highlights">${hlHtml}</ol>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
   function getMergedItems() {
     const seen = new Set();
     const all = [];
@@ -317,7 +453,7 @@
           meta: '',
           published_at: b.published_at || b.updated_at || '',
         }))
-      : [...state.customItems, ...state.publicItems];
+      : [...state.customItems, ...state.publicItems.filter((it) => !state.disabledSources.has(it.source_id))];
 
     for (const it of combine) {
       if (!it || !it.id || seen.has(it.id)) continue;
@@ -330,10 +466,32 @@
   function renderDrawers() {
     if (els['feeds-kw-count']) els['feeds-kw-count'].textContent = String(state.keywords.length);
     if (els['feeds-rss-count']) els['feeds-rss-count'].textContent = String(state.customSources.length);
+    if (els['feeds-src-ratio']) {
+      const enabledCount = state.sources.filter((s) => !state.disabledSources.has(s.id)).length;
+      els['feeds-src-ratio'].textContent = `${enabledCount}/${state.sources.length}`;
+    }
     if (els['feeds-keywords-drawer']) els['feeds-keywords-drawer'].hidden = state.openDrawer !== 'keywords';
     if (els['feeds-rss-drawer']) els['feeds-rss-drawer'].hidden = state.openDrawer !== 'rss';
     if (els['feeds-toggle-kw']) els['feeds-toggle-kw'].classList.toggle('active', state.openDrawer === 'keywords');
     if (els['feeds-toggle-rss']) els['feeds-toggle-rss'].classList.toggle('active', state.openDrawer === 'rss');
+
+    if (els['feeds-builtin-sources-list']) {
+      if (state.sources.length === 0) {
+        els['feeds-builtin-sources-list'].innerHTML = '<span class="feeds-empty-inline">正在加载内置源列表…</span>';
+      } else {
+        els['feeds-builtin-sources-list'].innerHTML = state.sources
+          .map((s) => {
+            const enabled = !state.disabledSources.has(s.id);
+            return `
+              <button type="button" class="src-toggle-chip ${enabled ? 'is-enabled' : 'is-disabled'}" data-toggle-src="${escapeHtml(s.id)}" title="${enabled ? '点击隐藏该来源' : '点击重新启用该来源'}">
+                <span>${enabled ? '✓' : '+'}</span>
+                <span>${escapeHtml(s.name)}</span>
+              </button>
+            `;
+          })
+          .join('');
+      }
+    }
 
     if (els['feeds-kw-list']) {
       if (state.keywords.length === 0) {
@@ -379,15 +537,17 @@
 
   function renderList() {
     if (!els['feeds-list']) return;
+    const activePublic = state.publicItems.filter((it) => !state.disabledSources.has(it.source_id));
     const allItems = getMergedItems();
-    const matchCount = [...state.customItems, ...state.publicItems].filter((it) => matchKeywords(it).length > 0).length;
+    const matchCount = [...state.customItems, ...activePublic].filter((it) => matchKeywords(it).length > 0).length;
     if (els['feeds-match-count']) els['feeds-match-count'].textContent = String(matchCount);
 
     if (els['feeds-meta-bar']) {
-      const srcCount = state.sources.length + state.customSources.length;
+      const enabledBuiltIn = state.sources.filter((s) => !state.disabledSources.has(s.id)).length;
+      const srcCount = enabledBuiltIn + state.customSources.length;
       const kwHint = state.keywordFilter ? ` · 筛选词「${escapeHtml(state.keywordFilter)}」` : '';
       els['feeds-meta-bar'].innerHTML =
-        `<span>共 ${state.publicItems.length + state.customItems.length} 条 · ${srcCount} 个源 · 命中兴趣 ${matchCount} 条${kwHint}</span>` +
+        `<span>共 ${activePublic.length + state.customItems.length} 条 · ${srcCount} 个源 · 命中兴趣 ${matchCount} 条${kwHint}</span>` +
         `<span>更新于 ${formatClock(state.lastRefreshedAt)}</span>`;
     }
 
@@ -456,9 +616,11 @@
   }
 
   function renderAll() {
+    renderModeView();
     updateAuthChrome();
     renderDrawers();
     renderList();
+    renderDigests();
     if (els['feeds-pin-toggle']) {
       els['feeds-pin-toggle'].classList.toggle('active', state.pinMatched);
     }
@@ -483,6 +645,80 @@
   }
 
   function bindEvents() {
+    if (els['feeds-mode-stream']) {
+      els['feeds-mode-stream'].addEventListener('click', () => {
+        state.viewMode = 'stream';
+        renderModeView();
+      });
+    }
+    if (els['feeds-mode-digests']) {
+      els['feeds-mode-digests'].addEventListener('click', () => {
+        state.viewMode = 'digests';
+        renderModeView();
+        if (!state.loadedDigests) loadDigests(true);
+      });
+    }
+    if (els['feeds-gen-digest-btn']) {
+      els['feeds-gen-digest-btn'].addEventListener('click', handleGenerateDigest);
+    }
+    if (els['feeds-digests-refresh-btn']) {
+      els['feeds-digests-refresh-btn'].addEventListener('click', () => loadDigests(true));
+    }
+    if (els['feeds-digests-list']) {
+      els['feeds-digests-list'].addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('[data-del-digest]');
+        if (!delBtn || !isCloudUnlocked()) return;
+        const id = delBtn.dataset.delDigest;
+        try {
+          await apiFetch(`/api/feeds/digests/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+          state.digests = state.digests.filter((d) => d.id !== id);
+          renderDigests();
+          showToast('已删除该条简报');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+    if (els['feeds-builtin-sources-list']) {
+      els['feeds-builtin-sources-list'].addEventListener('click', async (e) => {
+        const chip = e.target.closest('[data-toggle-src]');
+        if (!chip) return;
+        const srcId = chip.dataset.toggleSrc;
+        const willEnable = state.disabledSources.has(srcId);
+        if (willEnable) state.disabledSources.delete(srcId);
+        else state.disabledSources.add(srcId);
+        saveLocalDisabledSources();
+        renderDrawers();
+        renderList();
+        if (isCloudUnlocked()) {
+          apiFetch('/api/feeds/sources/toggle', {
+            method: 'POST',
+            body: JSON.stringify({ source_id: srcId, enabled: willEnable }),
+          }, true).catch((err) => showToast(err.message, true));
+        } else {
+          showToast(willEnable ? '已恢复显示该信息源（本机生效）' : '已隐藏该信息源（解锁后多端同步）');
+        }
+      });
+    }
+    if (els['feeds-reset-sources']) {
+      els['feeds-reset-sources'].addEventListener('click', async () => {
+        const prev = [...state.disabledSources];
+        if (prev.length === 0) return;
+        state.disabledSources.clear();
+        saveLocalDisabledSources();
+        renderDrawers();
+        renderList();
+        if (isCloudUnlocked()) {
+          await Promise.all(
+            prev.map((id) =>
+              apiFetch('/api/feeds/sources/toggle', { method: 'POST', body: JSON.stringify({ source_id: id, enabled: true }) }, true).catch(() => {})
+            )
+          );
+        }
+        showToast('已恢复全部内置信息源');
+      });
+    }
+
     if (els['feeds-filter-tabs']) {
       els['feeds-filter-tabs'].addEventListener('click', (e) => {
         const btn = e.target.closest('.filter-btn');
@@ -744,6 +980,7 @@
   function activate() {
     if (!state.initialized) {
       cacheEls();
+      loadLocalDisabledSources();
       bindEvents();
       state.initialized = true;
     }
@@ -752,6 +989,9 @@
     updateAuthChrome();
     if (!state.loadedPublic) {
       loadPublicFeeds(true);
+    }
+    if (!state.loadedDigests) {
+      loadDigests(false);
     }
     if (isCloudUnlocked() && !state.loadedPersonal) {
       loadPersonalFeeds();
