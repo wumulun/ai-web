@@ -291,6 +291,9 @@
       if (target === 'markets') window.MarketApp.activate();
       else window.MarketApp.deactivate();
     }
+    if (target === 'markets' && window.SignalRadarApp && typeof window.SignalRadarApp.onMarketsActivated === 'function') {
+      window.SignalRadarApp.onMarketsActivated();
+    }
     if (window.FeedsApp && target === 'feeds') {
       window.FeedsApp.activate();
     }
@@ -782,9 +785,9 @@
     updateGlobalClock();
     setInterval(updateGlobalClock, 1000);
 
-    // Default tab is Tools/Calendar unless explicitly navigated via hash
+    // Default tab is Markets unless explicitly navigated via hash
     const initialHash = window.location.hash.replace('#', '');
-    switchTab(['markets', 'feeds', 'vault', 'tools'].includes(initialHash) ? initialHash : 'calendar', false);
+    switchTab(['markets', 'feeds', 'calendar', 'tools', 'vault'].includes(initialHash) ? initialHash : 'markets', false);
   }
 
   window.addEventListener('DOMContentLoaded', init);

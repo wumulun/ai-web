@@ -53,6 +53,9 @@
     pinMatched: localStorage.getItem(STORAGE_PIN_PREF) !== '0',
     openDrawer: '', // '' | 'keywords' | 'rss'
     statusMsg: '',
+    readerItem: null,
+    readerHistoryPushed: false,
+    readerReqSeq: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -70,6 +73,9 @@
       'feeds-rss-drawer', 'feeds-builtin-sources-list', 'feeds-reset-sources',
       'feeds-rss-list', 'feeds-rss-form', 'feeds-rss-name', 'feeds-rss-url', 'feeds-rss-cat', 'feeds-rss-hint',
       'feeds-list', 'feeds-filter-tabs',
+      'feed-reader-modal', 'feed-reader-backdrop', 'feed-reader-back', 'feed-reader-close',
+      'feed-reader-src', 'feed-reader-scroll', 'feed-reader-title', 'feed-reader-meta',
+      'feed-reader-summary', 'feed-reader-body', 'feed-reader-bm', 'feed-reader-copy', 'feed-reader-external',
     ];
     ids.forEach((id) => { els[id] = $(id); });
   }
@@ -402,7 +408,7 @@
         const hlHtml = (Array.isArray(d.highlights) ? d.highlights : [])
           .map((h, idx) => {
             const linkHtml = h.url
-              ? `<a class="digest-hl-link" href="${escapeHtml(h.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(h.source_name || '原文')} ↗</a>`
+              ? `<a class="digest-hl-link" href="${escapeHtml(h.url)}" data-open-digest-url="${escapeHtml(h.url)}" data-open-digest-title="${escapeHtml(h.topic || '')}" data-open-digest-src="${escapeHtml(h.source_name || '原文')}" data-open-digest-summary="${escapeHtml(h.summary || '')}">${escapeHtml(h.source_name || '原文')} ↗</a>`
               : '';
             return `
               <li class="digest-item">
@@ -600,7 +606,7 @@
               <span class="feed-time tabular">${escapeHtml(relativeTime(it.published_at))}</span>
               ${it.meta ? `<span class="feed-heat tabular">${escapeHtml(it.meta)}</span>` : ''}
             </div>
-            <a class="feed-title" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer" data-open-id="${escapeHtml(it.id)}">${escapeHtml(it.title)}</a>
+            <a class="feed-title" href="${escapeHtml(it.url)}" data-open-id="${escapeHtml(it.id)}">${escapeHtml(it.title)}</a>
             ${it.summary ? `<p class="feed-summary">${escapeHtml(it.summary)}</p>` : ''}
             <div class="feed-card-foot">
               <div class="feed-hits">${hitsHtml}</div>
@@ -644,7 +650,190 @@
     );
   }
 
+  function syncReaderBookmarkBtn() {
+    if (!els['feed-reader-bm']) return;
+    const item = state.readerItem;
+    const hasId = Boolean(item && item.id);
+    els['feed-reader-bm'].hidden = !hasId;
+    if (!hasId) return;
+    const isBm = Boolean(state.bookmarksMap[item.id]);
+    els['feed-reader-bm'].textContent = isBm ? '★ 已收藏' : '☆ 收藏';
+    els['feed-reader-bm'].classList.toggle('is-active', isBm);
+  }
+
+  function closeReaderModal(fromPopState = false) {
+    if (!els['feed-reader-modal'] || els['feed-reader-modal'].hidden) return;
+    els['feed-reader-modal'].hidden = true;
+    document.body.style.overflow = '';
+    state.readerItem = null;
+    if (state.readerHistoryPushed && !fromPopState) {
+      state.readerHistoryPushed = false;
+      try {
+        if (history.state && history.state.aiwebModal === 'feed-reader') {
+          history.back();
+        }
+      } catch (_) {}
+    } else if (fromPopState) {
+      state.readerHistoryPushed = false;
+    }
+  }
+
+  async function openReaderModal(item) {
+    if (!item || !item.url || !els['feed-reader-modal']) return;
+    state.readerItem = item;
+    const reqId = ++state.readerReqSeq;
+
+    // Update header & metadata immediately
+    const meta = item.is_custom ? { cls: 'fcat-custom' } : (CAT_META[item.category] || CAT_META.other);
+    if (els['feed-reader-src']) {
+      els['feed-reader-src'].textContent = item.source_name || '原文';
+      els['feed-reader-src'].className = `feed-src-pill ${meta.cls}`;
+    }
+    if (els['feed-reader-title']) els['feed-reader-title'].textContent = item.title || '原文阅读';
+    if (els['feed-reader-meta']) {
+      let host = '';
+      try { host = new URL(item.url).hostname; } catch (_) {}
+      const parts = [
+        item.published_at ? relativeTime(item.published_at) : '',
+        item.meta || '',
+        host,
+      ].filter(Boolean);
+      els['feed-reader-meta'].textContent = parts.join(' · ');
+    }
+    if (els['feed-reader-summary']) {
+      if (item.summary) {
+        els['feed-reader-summary'].textContent = item.summary;
+        els['feed-reader-summary'].hidden = false;
+      } else {
+        els['feed-reader-summary'].hidden = true;
+      }
+    }
+    if (els['feed-reader-external']) {
+      els['feed-reader-external'].href = item.url;
+    }
+    if (els['feed-reader-body']) {
+      els['feed-reader-body'].innerHTML = '<div class="feed-reader-loading">正在尝试提取网页正文，可随时点击「← 返回情报」或底部「外部浏览器打开 ↗」...</div>';
+    }
+    if (els['feed-reader-scroll']) els['feed-reader-scroll'].scrollTop = 0;
+
+    syncReaderBookmarkBtn();
+    els['feed-reader-modal'].hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    // Support Android / Xiaomi hardware or swipe-back gesture returning cleanly to list
+    if (!state.readerHistoryPushed) {
+      try {
+        history.pushState({ aiwebModal: 'feed-reader' }, '');
+        state.readerHistoryPushed = true;
+      } catch (_) {}
+    }
+
+    // Fetch clean readable article content via Worker proxy
+    try {
+      const data = await apiFetch(`/api/feeds/article?url=${encodeURIComponent(item.url)}`, { method: 'GET' }, false);
+      if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
+      if (data && data.ok && Array.isArray(data.paragraphs) && data.paragraphs.length > 0) {
+        els['feed-reader-body'].innerHTML = data.paragraphs
+          .map((p) => {
+            const tag = typeof p === 'object' && p ? p.tag : 'p';
+            const txt = typeof p === 'object' && p ? p.text : String(p || '');
+            if (tag === 'h1' || tag === 'h2' || tag === 'h3') return `<h3 class="reader-h">${escapeHtml(txt)}</h3>`;
+            if (tag === 'blockquote') return `<blockquote class="reader-q">${escapeHtml(txt)}</blockquote>`;
+            if (tag === 'li') return `<p class="reader-li">• ${escapeHtml(txt)}</p>`;
+            return `<p>${escapeHtml(txt)}</p>`;
+          })
+          .join('');
+      } else {
+        const reason = data?.fallbackReason || '该站点暂不支持内嵌正文提取，请查看上方摘要或使用外部浏览器打开。';
+        els['feed-reader-body'].innerHTML =
+          `<div class="feed-reader-fallback"><p>${escapeHtml(reason)}</p>` +
+          `<a class="chip-btn accent-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">在外部浏览器查看原文 ↗</a></div>`;
+      }
+    } catch (_) {
+      if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
+      els['feed-reader-body'].innerHTML =
+        `<div class="feed-reader-fallback"><p>正文加载失败，可先阅读摘要或点击下方在外部浏览器中打开原文。</p>` +
+        `<a class="chip-btn accent-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">在外部浏览器查看原文 ↗</a></div>`;
+    }
+  }
+
   function bindEvents() {
+    if (els['feed-reader-back']) els['feed-reader-back'].addEventListener('click', () => closeReaderModal(false));
+    if (els['feed-reader-close']) els['feed-reader-close'].addEventListener('click', () => closeReaderModal(false));
+    if (els['feed-reader-backdrop']) els['feed-reader-backdrop'].addEventListener('click', () => closeReaderModal(false));
+    if (els['feed-reader-copy']) {
+      els['feed-reader-copy'].addEventListener('click', async () => {
+        const u = state.readerItem?.url;
+        if (!u) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(u);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = u;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast('已复制原文链接');
+        } catch (_) {
+          showToast('复制失败，请长按链接复制', true);
+        }
+      });
+    }
+    if (els['feed-reader-bm']) {
+      els['feed-reader-bm'].addEventListener('click', () => {
+        const item = state.readerItem;
+        if (!item || !item.id) return;
+        const nextBm = !state.bookmarksMap[item.id];
+        if (nextBm) {
+          state.bookmarksMap[item.id] = {
+            item_id: item.id,
+            bookmarked: 1,
+            title: item.title,
+            url: item.url,
+            source_name: item.source_name,
+            category: item.category,
+            summary: item.summary,
+            published_at: item.published_at,
+          };
+        } else {
+          delete state.bookmarksMap[item.id];
+        }
+        syncReaderBookmarkBtn();
+        renderList();
+        if (isCloudUnlocked()) {
+          apiFetch('/api/feeds/state', {
+            method: 'POST',
+            body: JSON.stringify({
+              item_id: item.id,
+              bookmarked: nextBm,
+              title: item.title,
+              url: item.url,
+              source_name: item.source_name,
+              category: item.category,
+              summary: item.summary,
+              published_at: item.published_at,
+            }),
+          }, true).catch((err) => showToast(err.message, true));
+        } else {
+          saveLocalBookmarks();
+          showToast(nextBm ? '已收藏至本机（解锁后云同步）' : '已取消收藏');
+        }
+      });
+    }
+    window.addEventListener('popstate', () => {
+      if (els['feed-reader-modal'] && !els['feed-reader-modal'].hidden) {
+        closeReaderModal(true);
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els['feed-reader-modal'] && !els['feed-reader-modal'].hidden) {
+        closeReaderModal(false);
+      }
+    });
+
     if (els['feeds-mode-stream']) {
       els['feeds-mode-stream'].addEventListener('click', () => {
         state.viewMode = 'stream';
@@ -666,6 +855,20 @@
     }
     if (els['feeds-digests-list']) {
       els['feeds-digests-list'].addEventListener('click', async (e) => {
+        const dLink = e.target.closest('[data-open-digest-url]');
+        if (dLink) {
+          e.preventDefault();
+          openReaderModal({
+            id: '',
+            title: dLink.dataset.openDigestTitle || 'AI 简报原文',
+            url: dLink.dataset.openDigestUrl,
+            source_name: dLink.dataset.openDigestSrc || '原文',
+            category: 'ai',
+            summary: dLink.dataset.openDigestSummary || '',
+            published_at: '',
+          });
+          return;
+        }
         const delBtn = e.target.closest('[data-del-digest]');
         if (!delBtn || !isCloudUnlocked()) return;
         const id = delBtn.dataset.delDigest;
@@ -941,7 +1144,9 @@
 
         const link = e.target.closest('[data-open-id]');
         if (link) {
+          e.preventDefault();
           const id = link.dataset.openId;
+          const item = findItemById(id);
           if (!state.readSet.has(id)) {
             state.readSet.add(id);
             const card = link.closest('.feed-card');
@@ -952,6 +1157,7 @@
               saveLocalRead();
             }
           }
+          if (item) openReaderModal(item);
         }
       });
     }

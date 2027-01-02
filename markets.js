@@ -2024,9 +2024,9 @@
       if (row) selectAsset(row.dataset.id, true);
     });
 
-    document.querySelectorAll('.filter-btn').forEach((btn) => {
+    document.querySelectorAll('#markets-board-view .filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-btn').forEach((b) => {
+        document.querySelectorAll('#markets-board-view .filter-btn').forEach((b) => {
           b.classList.remove('active');
           b.setAttribute('aria-selected', 'false');
         });

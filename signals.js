@@ -302,6 +302,33 @@
     }
   }
 
+  function scoreGaugeHtml(label, rawVal, kind, emphasized) {
+    const val = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
+    const lvlCls =
+      kind === 'opp'
+        ? val >= 70
+          ? 'is-strong'
+          : val >= 45
+          ? 'is-mid'
+          : 'is-low'
+        : val >= 60
+        ? 'is-strong'
+        : val >= 35
+        ? 'is-mid'
+        : 'is-low';
+    return `
+      <div class="radar-score-pill ${kind === 'opp' ? 'is-opp' : 'is-risk'} ${lvlCls} ${emphasized ? 'is-emph' : ''}">
+        <div class="radar-score-top tabular">
+          <span>${escapeHtml(label)}</span>
+          <strong>${val}%</strong>
+        </div>
+        <div class="radar-score-track" aria-hidden="true">
+          <div class="radar-score-fill" style="width:${val}%"></div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderSignalCard(sig) {
     const typeCls = SIGNAL_TYPE_CLS[sig.signal_type] || 'sig-neutral';
     const hzCls = HORIZON_CLS[sig.horizon] || 'hz-mid';
@@ -320,6 +347,10 @@
       ? `乖离 ${Number(sig.weekly_bias_pct) > 0 ? '+' : ''}${Number(sig.weekly_bias_pct).toFixed(1)}%`
       : '';
     const reasons = Array.isArray(sig.reasons) ? sig.reasons : [];
+    const oppScore = Number.isFinite(Number(sig.opportunity_score)) ? Math.round(Number(sig.opportunity_score)) : 0;
+    const riskScore = Number.isFinite(Number(sig.risk_score)) ? Math.round(Number(sig.risk_score)) : 0;
+    const emphOpp = sig.signal_type === 'opportunity' || sig.signal_type === 'left_watch';
+    const emphRisk = sig.signal_type === 'risk' || sig.signal_type === 'risk_high';
 
     return `
       <article class="panel radar-card ${typeCls}" data-asset-id="${escapeHtml(sig.asset_id)}">
@@ -347,6 +378,12 @@
           <span class="radar-sig-pill ${typeCls}">${escapeHtml(sig.signal_label || '区间运行')}</span>
           <span class="radar-band-nums tabular">下 ${fmtPrice(sig.daily_lower)} / 中 ${fmtPrice(sig.daily_mid)} / 上 ${fmtPrice(sig.daily_upper)}</span>
         </div>
+
+        <div class="radar-scores-row" aria-label="机会与风险程度百分比">
+          ${scoreGaugeHtml('机会程度', oppScore, 'opp', emphOpp)}
+          ${scoreGaugeHtml('风险程度', riskScore, 'risk', emphRisk)}
+        </div>
+        ${sig.score_detail ? `<div class="radar-score-detail">${escapeHtml(sig.score_detail)}</div>` : ''}
 
         <div class="radar-meters-grid">
           ${pctBMeterHtml('日线 %B', sig.daily_pct_b, '', bwExtra)}
@@ -385,6 +422,13 @@
       const oa = SIGNAL_SORT_ORDER[a.signal_type] ?? 9;
       const ob = SIGNAL_SORT_ORDER[b.signal_type] ?? 9;
       if (oa !== ob) return oa - ob;
+      if (a.signal_type === 'opportunity' || a.signal_type === 'left_watch') {
+        const diff = (Number(b.opportunity_score) || 0) - (Number(a.opportunity_score) || 0);
+        if (diff !== 0) return diff;
+      } else if (a.signal_type === 'risk' || a.signal_type === 'risk_high') {
+        const diff = (Number(b.risk_score) || 0) - (Number(a.risk_score) || 0);
+        if (diff !== 0) return diff;
+      }
       const pa = Number.isFinite(Number(a.daily_pct_b)) ? Number(a.daily_pct_b) : 0.5;
       const pb = Number.isFinite(Number(b.daily_pct_b)) ? Number(b.daily_pct_b) : 0.5;
       return pa - pb;
@@ -460,13 +504,17 @@
         <p>${escapeHtml(st?.riskRule || '')}</p>
       </section>
       <section class="radar-rule-block">
-        <h4>四、周期定位口径</h4>
+        <h4>四、机会 / 风险程度百分比口径（0–100%）</h4>
+        <p>${escapeHtml(st?.scoringRule || '机会程度综合日线低位、下轨收回形态、周线共振与周期属性；风险程度综合日线高位、上轨回落/破位、周线乖离、放量滞涨及宏观风险门。')}</p>
+      </section>
+      <section class="radar-rule-block">
+        <h4>五、周期定位口径</h4>
         <ul class="radar-rule-list">
           ${horizons.map((h) => `<li><strong>${escapeHtml(h.label)}</strong>：${escapeHtml(h.desc)}</li>`).join('')}
         </ul>
       </section>
       <section class="radar-rule-block">
-        <h4>五、北京时间自动更新计划</h4>
+        <h4>六、北京时间自动更新计划</h4>
         <ul class="radar-rule-list tabular">
           ${schedule.map((s) => `<li><strong>${escapeHtml(s.time)}</strong>：${escapeHtml(s.label)}</li>`).join('')}
         </ul>
@@ -722,9 +770,15 @@
     init();
   }
 
+  function onMarketsActivated() {
+    if (!state.initialized) init();
+    if (!state.loadedPublic && !state.isLoading) loadPublicSignals();
+  }
+
   window.SignalRadarApp = {
     setMode,
     refresh: handleRefresh,
     loadPublicSignals,
+    onMarketsActivated,
   };
 })();

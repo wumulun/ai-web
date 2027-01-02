@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AI Assistant · 通用日历与全球行情</title>
-  <meta name="description" content="AI Assistant — 多功能通用日历（公历农历、节气节日、本地日程、日期计算）、全球核心股指及主流虚拟货币实时行情与个人云端记录空间。" />
+  <title>AI Assistant · 全球行情与实时情报</title>
+  <meta name="description" content="AI Assistant — 全球核心股指、投资信号雷达、多源实时情报、通用日历工具与个人私密记录空间。" />
 
   <!-- Early Theme & Premium Palette Init (prevents FOUC) -->
   <script>
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=18" />
+  <link rel="stylesheet" href="./styles.css?v=19" />
 </head>
 <body>
   <div class="app-shell">
@@ -42,7 +42,7 @@
           <img class="brand-icon-img" src="./icons/icon.svg?v=14" alt="" width="36" height="36" />
           <div>
             <h1 class="brand-title">AI Assistant</h1>
-            <p class="brand-subtitle">通用日历 · 全球核心指数 · 个人私密空间</p>
+            <p class="brand-subtitle">全球行情 · 实时情报 · 通用工具 · 个人私密空间</p>
           </div>
         </div>
 
@@ -56,7 +56,7 @@
             </svg>
             <span>安装 App</span>
           </button>
-          <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯" hidden>
+          <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯">
             <span class="color-indicator"></span>
             <span id="color-mode-label">红涨绿跌</span>
           </button>
@@ -94,20 +94,9 @@
         </div>
       </div>
 
-      <!-- Primary Page Tabs (4 Balanced Tabs: 工具 | 行情 | 情报 | 记录) -->
+      <!-- Primary Page Tabs (4 Balanced Tabs: 行情 | 情报 | 工具 | 记录) -->
       <nav class="primary-tabs" role="tablist" aria-label="主功能页签">
-        <button class="primary-tab active" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="true" aria-controls="view-calendar">
-          <span class="nav-pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1.8" />
-              <rect x="14" y="3" width="7" height="7" rx="1.8" />
-              <rect x="3" y="14" width="7" height="7" rx="1.8" />
-              <rect x="14" y="14" width="7" height="7" rx="1.8" />
-            </svg>
-          </span>
-          <span class="nav-label">工具</span>
-        </button>
-        <button class="primary-tab" id="tab-markets" data-tab="markets" role="tab" aria-selected="false" aria-controls="view-markets">
+        <button class="primary-tab active" id="tab-markets" data-tab="markets" role="tab" aria-selected="true" aria-controls="view-markets">
           <span class="nav-pill-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
@@ -126,6 +115,17 @@
             </svg>
           </span>
           <span class="nav-label">情报</span>
+        </button>
+        <button class="primary-tab" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="false" aria-controls="view-calendar">
+          <span class="nav-pill-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.8" />
+              <rect x="14" y="3" width="7" height="7" rx="1.8" />
+              <rect x="3" y="14" width="7" height="7" rx="1.8" />
+              <rect x="14" y="14" width="7" height="7" rx="1.8" />
+            </svg>
+          </span>
+          <span class="nav-label">工具</span>
         </button>
         <button class="primary-tab" id="tab-vault" data-tab="vault" role="tab" aria-selected="false" aria-controls="view-vault">
           <span class="nav-pill-icon" aria-hidden="true">
@@ -154,7 +154,7 @@
     <!-- ===================================================================
          VIEW 1: TOOLS WORKSPACE (DEFAULT ACTIVE — Calendar & Future Tools)
          =================================================================== -->
-    <main id="view-calendar" class="tab-view active" role="tabpanel" aria-labelledby="tab-calendar">
+    <main id="view-calendar" class="tab-view" role="tabpanel" aria-labelledby="tab-calendar" hidden>
       <div class="tools-subbar" aria-label="实用工具切换">
         <div class="tools-subtabs">
           <button class="tool-subtab active" data-tool="calendar" type="button">通用日历</button>
@@ -281,7 +281,7 @@
     <!-- ===================================================================
          VIEW 2: GLOBAL INDICES & CRYPTO MARKET DASHBOARD
          =================================================================== -->
-    <main id="view-markets" class="tab-view" role="tabpanel" aria-labelledby="tab-markets" hidden>
+    <main id="view-markets" class="tab-view active" role="tabpanel" aria-labelledby="tab-markets">
       <!-- Markets Mode Switcher: Board vs Signal Radar -->
       <div class="markets-mode-bar">
         <div class="vault-subtabs markets-mode-tabs" role="tablist" aria-label="行情视图切换">
@@ -1002,11 +1002,34 @@
     </div>
   </div>
 
+  <!-- In-App Feed Article Reader Modal / Bottom Sheet -->
+  <div class="pwa-modal feed-reader-modal" id="feed-reader-modal" role="dialog" aria-modal="true" aria-labelledby="feed-reader-title" hidden>
+    <div class="pwa-modal-backdrop" id="feed-reader-backdrop"></div>
+    <div class="pwa-modal-sheet feed-reader-sheet">
+      <div class="feed-reader-topbar">
+        <button id="feed-reader-back" class="chip-btn feed-reader-back-btn" type="button" aria-label="返回情报列表">← 返回情报</button>
+        <span class="feed-src-pill fcat-other" id="feed-reader-src">情报原文</span>
+        <button id="feed-reader-close" class="icon-btn square" type="button" aria-label="关闭阅读器">×</button>
+      </div>
+      <div class="feed-reader-scroll" id="feed-reader-scroll">
+        <h2 class="feed-reader-title" id="feed-reader-title"></h2>
+        <div class="feed-reader-meta tabular" id="feed-reader-meta"></div>
+        <div class="feed-reader-summary" id="feed-reader-summary" hidden></div>
+        <div class="feed-reader-body" id="feed-reader-body"></div>
+      </div>
+      <div class="feed-reader-footer">
+        <button id="feed-reader-bm" class="chip-btn" type="button">☆ 收藏</button>
+        <button id="feed-reader-copy" class="chip-btn" type="button">复制链接</button>
+        <a id="feed-reader-external" class="chip-btn accent-chip feed-reader-ext-btn" href="#" target="_blank" rel="noopener noreferrer">外部浏览器打开 ↗</a>
+      </div>
+    </div>
+  </div>
+
   <script src="./pwa.js?v=16"></script>
-  <script src="./calendar.js?v=16"></script>
-  <script src="./markets.js?v=18"></script>
-  <script src="./signals.js?v=18"></script>
-  <script src="./feeds.js?v=17"></script>
+  <script src="./calendar.js?v=19"></script>
+  <script src="./markets.js?v=19"></script>
+  <script src="./signals.js?v=19"></script>
+  <script src="./feeds.js?v=19"></script>
   <script src="./vault.js?v=16"></script>
 </body>
 </html>
