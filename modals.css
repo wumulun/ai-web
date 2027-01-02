@@ -409,6 +409,23 @@
   cursor: pointer;
 }
 .settings-row-btn strong { font-size: 12px; color: var(--md-primary); }
+.settings-brand-form { display: grid; gap: 7px; }
+.settings-brand-form > label { font-size: 12.5px; font-weight: 600; color: var(--md-on-surface-variant); }
+.settings-brand-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.settings-brand-controls input {
+  flex: 1 1 110px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  font: inherit;
+  font-size: 16px;
+}
+.settings-brand-controls .chip-btn { flex: 0 0 auto; }
+.settings-brand-hint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--md-on-surface-variant); }
 .settings-sync-box {
   display: flex;
   align-items: center;
@@ -1219,23 +1236,6 @@
 
 /* --- from styles.css L7126-7180 --- */
 /* Image previews are private to the active Chat draft. */
-.aic-image-add {
-  position: relative;
-  overflow: hidden;
-  flex: 0 0 34px;
-  min-height: 36px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  border-radius: 10px;
-  color: var(--md-primary);
-  cursor: pointer;
-}
-.aic-image-add:hover { background: var(--md-surface-container-high); }
-/* A real, painted native input keeps OS picker activation on the user tap. */
-.aic-image-add:disabled,
-.aic-cap-image-add:disabled { opacity: .48; cursor: default; }
 .aic-picker {
   flex: 0 1 auto;
   min-height: 0;
@@ -1249,31 +1249,42 @@
   padding: 8px;
   background: var(--md-surface-container-low);
 }
-.aic-picker-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.aic-picker-options label { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
+/* Keep the native selector button painted and directly tappable (including on Android PWA). */
 .aic-native-file-input {
   box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
+  flex: 0 0 auto;
+  width: 108px;
+  min-height: 36px;
   margin: 0;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--md-outline-variant);
-  border-radius: 8px;
-  background: var(--md-surface);
-  color: var(--md-on-surface);
+  border-radius: 12px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
   font-size: 12px;
   cursor: pointer;
 }
-.aic-native-file-input::file-selector-button {
-  height: 40px;
-  margin-inline-end: 5px;
-  border: 0;
-  padding-inline: 6px;
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  font: inherit;
-  cursor: pointer;
+/* Only suppress the filename suffix; the browser-localized button label stays visible. */
+@supports selector(input::file-selector-button) {
+  .aic-native-file-input { font-size: 0; }
+  .aic-native-file-input::file-selector-button {
+    width: 100%;
+    min-height: 34px;
+    margin: 0;
+    padding-inline: 5px;
+    border: 0;
+    background: var(--md-secondary-container);
+    color: var(--md-on-secondary-container);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: inherit;
+  }
 }
+.aic-native-file-input:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; }
+.aic-native-file-input:disabled { opacity: .48; cursor: default; }
 .aic-picker-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .aic-picker-report { width: 100%; min-width: 0; font-size: 16px; }
 .aic-inline-camera {
@@ -1312,17 +1323,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-.aic-cap-image-add {
-  position: relative;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 11px;
-  font-size: 12px;
-  font-weight: 600;
 }
 .aic-cap-hint {
   font-size: 11px;

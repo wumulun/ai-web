@@ -43,7 +43,7 @@
       'aic-messages', 'aic-attach-data', 'aic-ctx-pill', 'aic-web-pill', 'aic-web-search', 'aic-ctx-scopes',
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
       'aic-image-add', 'aic-image-list', 'aic-image-note',
-      'aic-picker', 'aic-photo-input', 'aic-camera-input', 'aic-picker-hint',
+      'aic-picker', 'aic-picker-hint',
       'aic-picker-diagnostic', 'aic-picker-close', 'aic-picker-report',
       'aic-inline-camera', 'aic-inline-camera-open', 'aic-inline-camera-status', 'aic-inline-camera-preview',
       'aic-inline-camera-video', 'aic-inline-camera-back', 'aic-inline-camera-shot',
@@ -421,10 +421,10 @@
 
   const pickerEvents = [];
   let pickerMode = '';
-  let pickerOpenedAt = 0;
+  let pickerGeneration = 0;
   let activePick = null;
   let pickerSequence = 0;
-  const pickerIntro = '每次选 1 张，可重复添加，最多 2 张。';
+  let pickerRecoveryTimer = 0;
 
   // Memory-only, fixed event codes and counts. Never include file names,
   // image bytes, raw exceptions, URLs, user text or authentication data.
@@ -436,78 +436,93 @@
   function closePicker() {
     closeInlineCamera();
     pickerMode = '';
+    pickerGeneration++;
     activePick = null;
+    clearTimeout(pickerRecoveryTimer);
     els.aicPicker.hidden = true;
+    els.aicPickerHint.textContent = '';
     els.aicPickerReport.hidden = true;
     els.aicPickerReport.value = '';
-    els.aicImageAdd.setAttribute('aria-expanded', 'false');
-    els.aicCapImageAdd.setAttribute('aria-expanded', 'false');
   }
 
-  function pickerShouldDisable(mode, input = false) {
+  function pickerShouldDisable(mode) {
     return mode === 'chat'
-      ? state.streaming || state.preparingImages || (input && state.images.length >= MAX_IMAGES)
-      : state.preparingCaptureImages || (input && state.captureImages.length >= MAX_IMAGES);
+      ? state.streaming || state.preparingImages || state.images.length >= MAX_IMAGES
+      : state.preparingCaptureImages || state.captureImages.length >= MAX_IMAGES;
   }
 
   function syncPickerInputs() {
-    if (!pickerMode) return;
-    const disabled = pickerShouldDisable(pickerMode, true);
-    els.aicInlineCameraOpen.disabled = disabled;
-    els.aicPhotoInput.disabled = disabled;
-    els.aicCameraInput.disabled = disabled;
+    els.aicImageAdd.disabled = pickerShouldDisable('chat');
+    els.aicCapImageAdd.disabled = pickerShouldDisable('capture');
+    els.aicInlineCameraOpen.disabled = !pickerMode || pickerShouldDisable(pickerMode);
   }
 
-  function openPicker(mode) {
-    if (!isUnlocked()) return;
-    const opener = mode === 'chat' ? els.aicImageAdd : els.aicCapImageAdd;
-    if (pickerMode === mode) { closePicker(); return; }
-    if (document.activeElement === els.aicInput || document.activeElement === els.aicCaptureInput) {
-      document.activeElement.blur();
-    }
-    closePicker();
+  function isPickerContext(mode) {
+    return state.open && state.mode === mode && isUnlocked();
+  }
+
+  function imageEpoch(mode) {
+    return mode === 'chat' ? state.imageEpoch : state.captureImageEpoch;
+  }
+
+  function showPickerHelp(mode, message) {
+    if (!isPickerContext(mode)) return;
     pickerMode = mode;
-    pickerOpenedAt = Date.now();
-    recordPicker(mode, 'panel_open');
     els.aicPicker.hidden = false;
-    const count = mode === 'chat' ? state.images.length : state.captureImages.length;
-    els.aicPickerHint.textContent = count >= MAX_IMAGES ? '已添加 2 张，请移除一张后再选。' : pickerIntro;
-    opener.setAttribute('aria-expanded', 'true');
+    els.aicPickerHint.textContent = message;
     syncPickerInputs();
   }
 
-  function bindNativePicker(input, source) {
+  function schedulePickerRecovery() {
+    const pick = activePick;
+    if (!pick || pick.offeredRecovery) return;
+    clearTimeout(pickerRecoveryTimer);
+    // Some native hosts silently return without firing either cancel or change.
+    pickerRecoveryTimer = setTimeout(() => {
+      if (activePick !== pick || !isPickerContext(pick.mode) || pick.epoch !== imageEpoch(pick.mode) ||
+          document.hidden || !document.hasFocus()) return;
+      pick.offeredRecovery = true;
+      recordPicker(pick.mode, 'native_no_result', { source: 'photo', attempt: pick.attempt });
+      showPickerHelp(pick.mode, '如果没有打开系统选图，可以重新点选文件，或试试「应用内拍照」。');
+    }, 2200);
+  }
+
+  function bindNativePicker(input, mode) {
+    let nativePick = null;
+    const cancelHint = '未选择图片。可以重新点选文件，或试试「应用内拍照」。';
     input.addEventListener('click', () => {
-      if (!pickerMode || input.disabled) return;
+      if (!isPickerContext(mode) || input.disabled) return;
+      closePicker();
       const attempt = ++pickerSequence;
-      const mode = pickerMode;
-      activePick = { attempt, mode, source };
-      recordPicker(mode, 'native_click', { source, attempt });
-      els.aicPickerHint.textContent = '如果系统没有打开相册或相机，可以复制诊断。';
+      nativePick = activePick = { attempt, mode, epoch: imageEpoch(mode) };
+      recordPicker(mode, 'native_click', { source: 'photo', attempt });
+      // The browser opens its chooser directly from this input's default action.
+      schedulePickerRecovery();
     });
     input.addEventListener('cancel', () => {
-      if (!pickerMode) return;
-      const attempt = activePick?.source === source ? activePick.attempt : undefined;
-      recordPicker(pickerMode, 'native_cancel', { source, attempt });
+      const pick = nativePick;
+      nativePick = null;
+      if (!pick || pick !== activePick || !isPickerContext(mode) || pick.epoch !== imageEpoch(mode)) return;
       activePick = null;
-      els.aicPickerHint.textContent = source === 'camera'
-        ? '没有收到照片。如果系统相机没打开，请试试「应用内拍照」。'
-        : '未选择图片，可以重试。';
+      clearTimeout(pickerRecoveryTimer);
+      recordPicker(mode, 'native_cancel', { source: 'photo', attempt: pick.attempt });
+      showPickerHelp(mode, cancelHint);
     });
     input.addEventListener('change', async () => {
-      const mode = pickerMode;
+      const pick = nativePick;
+      nativePick = null;
       const files = Array.from(input.files || []);
       input.value = '';
-      if (!mode || !isUnlocked()) return;
-      const attempt = activePick?.source === source ? activePick.attempt : undefined;
-      activePick = null;
-      recordPicker(mode, 'native_change', { source, attempt, count: files.length });
-      if (!files.length) return;
-      const openedAt = pickerOpenedAt;
+      if (!isPickerContext(mode) || (pick && (pick !== activePick || pick.epoch !== imageEpoch(mode)))) return;
+      closePicker();
+      recordPicker(mode, 'native_change', { source: 'photo', attempt: pick?.attempt, count: files.length });
+      if (!files.length) { showPickerHelp(mode, cancelHint); return; }
+      const generation = pickerGeneration;
+      const epoch = imageEpoch(mode);
       const added = await (mode === 'chat' ? addChatImages(files) : addCaptureImages(files));
-      if (pickerMode !== mode || pickerOpenedAt !== openedAt) return;
-      if (added) closePicker();
-      else els.aicPickerHint.textContent = '这张图片未能添加。可换一张 JPG/PNG，或复制诊断。';
+      if (!added && pickerGeneration === generation && epoch === imageEpoch(mode)) {
+        showPickerHelp(mode, '这张图片未能添加。可换一张 JPG/PNG，或复制诊断。');
+      }
     });
   }
 
@@ -556,8 +571,10 @@
   }
 
   async function openInlineCamera() {
-    if (!pickerMode || inlineCamera || !isUnlocked() || pickerShouldDisable(pickerMode, true)) return;
+    if (!pickerMode || inlineCamera || !isUnlocked() || pickerShouldDisable(pickerMode)) return;
     const mode = pickerMode;
+    activePick = null;
+    clearTimeout(pickerRecoveryTimer);
     const attempt = { mode, timer: 0, ready: false, taking: false, failed: false };
     inlineCamera = attempt;
     recordPicker(mode, 'camera_request');
@@ -878,7 +895,6 @@
   function syncImageControls() {
     const hasImages = state.images.length > 0;
     const unavailable = state.streaming || state.preparingImages;
-    els.aicImageAdd.disabled = unavailable;
     syncPickerInputs();
     els.aicSendBtn.disabled = state.preparingImages;
     els.aicImageList.querySelectorAll('button').forEach((button) => { button.disabled = unavailable; });
@@ -1234,7 +1250,6 @@
   function syncCaptureImageControls() {
     if (!els.aicCapImageAdd || !els.aicCapImageList || !els.aicCapImageNote) return;
     const hasImages = state.captureImages.length > 0;
-    els.aicCapImageAdd.disabled = state.preparingCaptureImages;
     syncPickerInputs();
     if (els.aicCaptureParseBtn) els.aicCaptureParseBtn.disabled = state.preparingCaptureImages || state.parsingCapture;
     els.aicCapImageList.querySelectorAll('button').forEach((btn) => { btn.disabled = state.preparingCaptureImages; });
@@ -1461,8 +1476,7 @@
         }
       });
     }
-    els.aicImageAdd.addEventListener('click', () => openPicker('chat'));
-    els.aicCapImageAdd.addEventListener('click', () => openPicker('capture'));
+    window.addEventListener('focus', schedulePickerRecovery);
     els.aicPickerClose.addEventListener('click', () => {
       const opener = pickerMode === 'chat' ? els.aicImageAdd : els.aicCapImageAdd;
       closePicker();
@@ -1477,9 +1491,10 @@
     window.addEventListener('pagehide', () => closeInlineCamera());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && els.aicInlineCameraVideo.srcObject) closeInlineCamera();
+      if (!document.hidden) schedulePickerRecovery();
     });
-    bindNativePicker(els.aicPhotoInput, 'photo');
-    bindNativePicker(els.aicCameraInput, 'camera');
+    bindNativePicker(els.aicImageAdd, 'chat');
+    bindNativePicker(els.aicCapImageAdd, 'capture');
     els.aicImageList.addEventListener('click', (e) => {
       const remove = e.target.closest('button[data-remove-image]');
       if (!remove || state.streaming || state.preparingImages) return;

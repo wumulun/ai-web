@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v37';
+  const APP_VERSION = 'v38';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -26,6 +26,8 @@
   const STORAGE_TOKEN_SESSION = 'aiweb_vault_token_session_v1';
   const STORAGE_SYNC_QUEUE = 'aiweb_sync_queue_v1';
   const STORAGE_QUIET_MODE = 'aiweb_quiet_mode_v1';
+  const STORAGE_BRAND_NAME = 'aiweb_brand_name_v1';
+  const DEFAULT_BRAND_NAME = 'AI Assistant';
   const STORAGE_LOCAL_FB = 'aiweb_local_feedback_v1';
   const STORAGE_LOCAL_DATA = 'aiweb_vault_local_data_v1';
   const STORAGE_LOCAL_REVIEWS = 'aiweb_local_reviews_v1';
@@ -55,7 +57,8 @@
   function cacheEls() {
     const ids = [
       'global-toast',
-      'topbar-row-main', 'brand-group',
+      'topbar-row-main', 'brand-group', 'brand-title',
+      'settings-brand-form', 'settings-brand-name', 'settings-brand-reset',
       'btn-feedback', 'feedback-open-badge',
       'sync-queue-pill', 'sync-queue-count', 'btn-sync-now',
       'btn-quiet-mode', 'btn-settings',
@@ -645,8 +648,33 @@
     renderSyncQueueUI();
   }
 
+  function readBrandName() {
+    try { return (localStorage.getItem(STORAGE_BRAND_NAME) || '').trim().slice(0, 40); }
+    catch (_) { return ''; }
+  }
+
+  function renderBrandName() {
+    const name = readBrandName() || DEFAULT_BRAND_NAME;
+    if (els.brandTitle) els.brandTitle.textContent = name;
+    if (els.settingsBrandName) els.settingsBrandName.value = name;
+  }
+
+  function saveBrandName(value) {
+    const name = String(value || '').trim().slice(0, 40);
+    try {
+      if (!name || name === DEFAULT_BRAND_NAME) localStorage.removeItem(STORAGE_BRAND_NAME);
+      else localStorage.setItem(STORAGE_BRAND_NAME, name);
+    } catch (_) {
+      showGlobalToast('此浏览器不允许保存本地名称', true);
+      return;
+    }
+    renderBrandName();
+    showGlobalToast(!name || name === DEFAULT_BRAND_NAME ? '已恢复默认名称' : '名称已保存到本机');
+  }
+
   function openSettingsModal() {
     if (!els.settingsModal || !els.settingsModal.hidden) return;
+    renderBrandName();
     state.settingsTab = 'appearance';
     syncSettingsUI();
     window.AiChatApp?.syncSettingsVisibility?.();
@@ -1101,6 +1129,14 @@
     if (els.btnSettings) els.btnSettings.addEventListener('click', openSettingsModal);
     if (els.settingsClose) els.settingsClose.addEventListener('click', () => closeSettingsModal(false));
     if (els.settingsBackdrop) els.settingsBackdrop.addEventListener('click', () => closeSettingsModal(false));
+    els.settingsBrandForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveBrandName(els.settingsBrandName?.value);
+    });
+    els.settingsBrandReset?.addEventListener('click', () => saveBrandName(''));
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_BRAND_NAME || event.key === null) renderBrandName();
+    });
 
     if (els.settingsTabs) {
       els.settingsTabs.addEventListener('click', (e) => {
@@ -1294,6 +1330,7 @@
     if (state.initialized) return;
     state.initialized = true;
     cacheEls();
+    renderBrandName();
     setQuietMode(state.quiet, false);
     renderFeedbackBadge();
     renderSyncQueueUI();

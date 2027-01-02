@@ -21,6 +21,8 @@
   const DEFAULT_API_URL = 'https://43.134.213.133';
 
   const VIEW_MODES = ['digests', 'stream', 'local-life'];
+  const FEED_BATCH_SIZE = 10;
+  const FEED_PRELOAD_MARGIN = '0px 0px 160px 0px';
 
   const CAT_META = {
     zhihu: { label: '知乎', cls: 'fcat-zhihu' },
@@ -40,7 +42,6 @@
     isLoadingDigests: false,
     viewMode: 'digests', // 'digests' (default) | 'stream' | 'local-life'
     lowStim: localStorage.getItem(STORAGE_LOW_STIM) !== '0',
-    expandAllOnce: false,
     apiUrl: DEFAULT_API_URL,
     token: '',
     publicItems: [],
@@ -73,6 +74,11 @@
 
   const $ = (id) => document.getElementById(id);
   const els = {};
+  const feedPage = { scope: '', items: [], shown: 0, calm: false, unfolded: false };
+  let feedPager;
+  let feedPageStatus;
+  let feedMoreButton;
+  let feedObserver;
 
   function cacheEls() {
     const ids = [
@@ -223,7 +229,7 @@
   async function loadPublicFeeds(forceRender = true, { force = false } = {}) {
     state.apiUrl = resolveApiUrl();
     if (forceRender && !state.loadedPublic && state.category !== 'zhihu' && els['feeds-list']) {
-      els['feeds-list'].innerHTML = '<div class="feeds-empty">正在拉取最新知乎、投资与 AI 信息…</div>';
+      renderFeedPlaceholder('正在拉取最新知乎、投资与 AI 信息…');
     }
     try {
       const res = window.AiCore?.cachedGetJson
@@ -240,7 +246,8 @@
       renderAll();
     } catch (err) {
       if (els['feeds-list'] && state.category !== 'zhihu') {
-        els['feeds-list'].innerHTML = `<div class="feeds-empty is-error">加载公开信息失败：${escapeHtml(err.message || '网络异常')}</div>`;
+        if (state.loadedPublic) showToast('刷新失败，正在显示已有资讯', true);
+        else renderFeedPlaceholder(`加载公开信息失败：${err.message || '网络异常'}`, true);
       }
     }
   }
@@ -677,7 +684,7 @@
     const q = state.search.trim().toLowerCase();
     const kwFilterLower = state.keywordFilter.toLowerCase();
 
-    let filtered = allItems.filter((it) => {
+    const filtered = allItems.filter((it) => {
       if (state.category === 'matched' && it._hits.length === 0) return false;
       if (state.category === 'custom' && !it.is_custom) return false;
       if (['zhihu', 'invest', 'ai', 'tech'].includes(state.category) && it.category !== state.category) return false;
@@ -701,6 +708,14 @@
       filtered.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
     }
 
+    const scope = JSON.stringify([state.category, q, kwFilterLower, state.lowStim, state.pinMatched, [...state.disabledSources].sort()]);
+    if (feedPage.scope !== scope) {
+      feedPage.scope = scope;
+      feedPage.shown = 0;
+      feedPage.unfolded = false;
+    }
+    feedPage.calm = state.lowStim && !q && !kwFilterLower && ['all', 'matched'].includes(state.category);
+
     if (filtered.length === 0) {
       let emptyText = '当前筛选下暂无内容';
       if (state.category === 'zhihu' && !state.zhihuItems.length) {
@@ -710,69 +725,137 @@
       if (state.category === 'bookmarks') emptyText = '暂无收藏条目，点击资讯卡片右下角 ★ 即可加入收藏';
       if (state.category === 'custom' && !isCloudUnlocked()) emptyText = '请先前往「记录」页签解锁口令以查看自定义 RSS 订阅内容';
       if (state.category === 'custom' && isCloudUnlocked() && state.customSources.length === 0) emptyText = '暂未添加自定义 RSS，点击上方「自定义 RSS」按钮即可添加';
-      els['feeds-list'].innerHTML = `<div class="feeds-empty">${emptyText}</div>`;
+      renderFeedPlaceholder(emptyText);
       return;
     }
 
-    const totalFiltered = filtered.length;
-    let displayList = filtered;
-    const applyLowStimCap =
-      state.lowStim &&
-      !state.expandAllOnce &&
-      !q &&
-      !kwFilterLower &&
-      (state.category === 'all' || state.category === 'matched');
-    if (applyLowStimCap) {
-      const matchedFirst = [
-        ...filtered.filter((it) => it._hits.length > 0),
-        ...filtered.filter((it) => it._hits.length === 0),
-      ];
-      displayList = matchedFirst.slice(0, 10);
-    }
+    // Keep the initial calm selection and its continuation in the same order.
+    feedPage.items = feedPage.calm ? [
+      ...filtered.filter((it) => it._hits.length > 0),
+      ...filtered.filter((it) => it._hits.length === 0),
+    ] : filtered;
+    feedPage.shown = Math.min(feedPage.items.length, Math.max(FEED_BATCH_SIZE, feedPage.shown));
+    els['feeds-list'].innerHTML = feedPage.items.slice(0, feedPage.shown).map(renderFeedCard).join('');
+    updateFeedPaging();
+  }
 
-    if (els['feeds-calm-footer']) {
-      const showCalm = state.lowStim && totalFiltered > 0 && state.category !== 'bookmarks';
-      els['feeds-calm-footer'].hidden = !showCalm;
-      if (showCalm) {
-        const remaining = totalFiltered - displayList.length;
-        if (els['feeds-calm-sub']) {
-          els['feeds-calm-sub'].textContent = remaining > 0
-            ? `已为你精选 Top ${displayList.length} 条高匹配条目，折叠了其余 ${remaining} 条`
-            : `已全部展示当前 ${totalFiltered} 条核心条目`;
-        }
-        if (els['feeds-expand-all-btn']) {
-          els['feeds-expand-all-btn'].hidden = remaining <= 0;
-          els['feeds-expand-all-btn'].textContent = `展开查看全部资讯（还有 ${remaining} 条）`;
-        }
+  function renderFeedPlaceholder(text, isError = false) {
+    feedPage.items = [];
+    feedPage.shown = 0;
+    els['feeds-list'].innerHTML = `<div class="feeds-empty${isError ? ' is-error' : ''}">${escapeHtml(text)}</div>`;
+    updateFeedPaging();
+  }
+
+  function renderFeedCard(it) {
+    const meta = it.is_custom ? { label: 'RSS', cls: 'fcat-custom' } : (CAT_META[it.category] || CAT_META.other);
+    const isBm = Boolean(state.bookmarksMap[it.id]);
+    const isRead = state.readSet.has(it.id);
+    const hitsHtml = it._hits.map((h) => `<span class="feed-hit-tag">${escapeHtml(h)}</span>`).join('');
+    return `
+      <article class="feed-card ${it._hits.length > 0 ? 'is-matched' : ''} ${isRead ? 'is-read' : ''}" data-item-id="${escapeHtml(it.id)}">
+        <div class="feed-card-head">
+          <span class="feed-src-pill ${meta.cls}">${escapeHtml(it.source_name)}</span>
+          <span class="feed-time tabular">${escapeHtml(relativeTime(it.published_at))}</span>
+          ${it.meta ? `<span class="feed-heat tabular">${escapeHtml(it.meta)}</span>` : ''}
+        </div>
+        <a class="feed-title" href="${escapeHtml(it.url)}" data-open-id="${escapeHtml(it.id)}">${escapeHtml(it.title)}</a>
+        ${it.summary ? `<p class="feed-summary">${escapeHtml(it.summary)}</p>` : ''}
+        <div class="feed-card-foot">
+          <div class="feed-hits">${hitsHtml}</div>
+          <div class="feed-actions">
+            <button type="button" class="feed-act-btn ${isBm ? 'is-active' : ''}" data-bookmark="${escapeHtml(it.id)}" title="${isBm ? '取消收藏' : '加入收藏'}">${isBm ? '★ 已藏' : '☆ 收藏'}</button>
+            <button type="button" class="feed-act-btn ${isRead ? 'is-read-btn' : ''}" data-read="${escapeHtml(it.id)}" title="${isRead ? '标记未读' : '标记已读'}">${isRead ? '已读' : '✓'}</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function syncFeedCardActions(card, id) {
+    if (!card) return;
+    const isBm = Boolean(state.bookmarksMap[id]);
+    const isRead = state.readSet.has(id);
+    const bookmark = card.querySelector('[data-bookmark]');
+    const read = card.querySelector('[data-read]');
+    card.classList.toggle('is-read', isRead);
+    bookmark.classList.toggle('is-active', isBm);
+    bookmark.title = isBm ? '取消收藏' : '加入收藏';
+    bookmark.textContent = isBm ? '★ 已藏' : '☆ 收藏';
+    read.classList.toggle('is-read-btn', isRead);
+    read.title = isRead ? '标记未读' : '标记已读';
+    read.textContent = isRead ? '已读' : '✓';
+  }
+
+  function isFeedFolded() {
+    return feedPage.calm && !feedPage.unfolded;
+  }
+
+  function watchFeedPager() {
+    if (!feedObserver) return;
+    feedObserver.disconnect();
+    feedObserver.takeRecords();
+    if (!feedPager.hidden && !feedMoreButton.hidden) feedObserver.observe(feedPager);
+  }
+
+  function updateFeedPaging() {
+    const total = feedPage.items.length;
+    const remaining = total - feedPage.shown;
+    const showCalm = isFeedFolded() && total > 0;
+    if (els['feeds-calm-footer']) els['feeds-calm-footer'].hidden = !showCalm;
+    if (showCalm) {
+      if (els['feeds-calm-sub']) {
+        els['feeds-calm-sub'].textContent = remaining > 0
+          ? `已展示精选 ${feedPage.shown} 条，折叠了其余 ${remaining} 条`
+          : `已全部展示当前 ${total} 条核心条目`;
+      }
+      if (els['feeds-expand-all-btn']) {
+        els['feeds-expand-all-btn'].hidden = remaining === 0;
+        els['feeds-expand-all-btn'].textContent = `继续浏览资讯（还有 ${remaining} 条）`;
       }
     }
+    if (!feedPager) return;
+    feedPager.hidden = showCalm || total <= FEED_BATCH_SIZE;
+    feedMoreButton.hidden = remaining === 0;
+    const status = total === 0 ? '' : remaining > 0
+      ? `已显示 ${feedPage.shown} / ${total} 条资讯`
+      : `已显示全部 ${total} 条资讯`;
+    if (feedPageStatus.textContent !== status) feedPageStatus.textContent = status;
+    watchFeedPager();
+  }
 
-    els['feeds-list'].innerHTML = displayList
-      .map((it) => {
-        const meta = it.is_custom ? { label: 'RSS', cls: 'fcat-custom' } : (CAT_META[it.category] || CAT_META.other);
-        const isBm = Boolean(state.bookmarksMap[it.id]);
-        const isRead = state.readSet.has(it.id);
-        const hitsHtml = it._hits.map((h) => `<span class="feed-hit-tag">${escapeHtml(h)}</span>`).join('');
-        return `
-          <article class="feed-card ${it._hits.length > 0 ? 'is-matched' : ''} ${isRead ? 'is-read' : ''}" data-item-id="${escapeHtml(it.id)}">
-            <div class="feed-card-head">
-              <span class="feed-src-pill ${meta.cls}">${escapeHtml(it.source_name)}</span>
-              <span class="feed-time tabular">${escapeHtml(relativeTime(it.published_at))}</span>
-              ${it.meta ? `<span class="feed-heat tabular">${escapeHtml(it.meta)}</span>` : ''}
-            </div>
-            <a class="feed-title" href="${escapeHtml(it.url)}" data-open-id="${escapeHtml(it.id)}">${escapeHtml(it.title)}</a>
-            ${it.summary ? `<p class="feed-summary">${escapeHtml(it.summary)}</p>` : ''}
-            <div class="feed-card-foot">
-              <div class="feed-hits">${hitsHtml}</div>
-              <div class="feed-actions">
-                <button type="button" class="feed-act-btn ${isBm ? 'is-active' : ''}" data-bookmark="${escapeHtml(it.id)}" title="${isBm ? '取消收藏' : '加入收藏'}">${isBm ? '★ 已藏' : '☆ 收藏'}</button>
-                <button type="button" class="feed-act-btn ${isRead ? 'is-read-btn' : ''}" data-read="${escapeHtml(it.id)}" title="${isRead ? '标记未读' : '标记已读'}">${isRead ? '已读' : '✓'}</button>
-              </div>
-            </div>
-          </article>
-        `;
-      })
-      .join('');
+  function appendFeedBatch(focusNew = false) {
+    const list = els['feeds-list'];
+    const from = feedPage.shown;
+    const to = Math.min(from + FEED_BATCH_SIZE, feedPage.items.length);
+    if (!list || list.closest('[hidden]') || isFeedFolded() || from >= to) return;
+    const lastCard = list.lastElementChild;
+    list.insertAdjacentHTML('beforeend', feedPage.items.slice(from, to).map(renderFeedCard).join(''));
+    feedPage.shown = to;
+    if (focusNew) lastCard?.nextElementSibling?.querySelector('.feed-title')?.focus();
+    updateFeedPaging();
+  }
+
+  function bindFeedPaging() {
+    const list = els['feeds-list'];
+    if (!list) return;
+    feedPager = document.createElement('div');
+    feedPager.id = 'feeds-page-more';
+    feedPager.className = 'feeds-calm-footer';
+    feedPager.hidden = true;
+    feedPager.innerHTML = '<p role="status"></p><button type="button" class="chip-btn" aria-controls="feeds-list">加载更多资讯</button>';
+    list.after(feedPager);
+    feedPageStatus = feedPager.querySelector('p');
+    feedMoreButton = feedPager.querySelector('button');
+    feedMoreButton.addEventListener('click', () => appendFeedBatch(true));
+    feedMoreButton.addEventListener('blur', watchFeedPager);
+    if (typeof IntersectionObserver === 'function') {
+      feedObserver = new IntersectionObserver((entries) => {
+        if (feedMoreButton !== document.activeElement && !feedPager.closest('[hidden]') &&
+            entries.some((entry) => entry.target === feedPager && entry.isIntersecting)) {
+          appendFeedBatch();
+        }
+      }, { rootMargin: FEED_PRELOAD_MARGIN });
+    }
   }
 
   function renderAll() {
@@ -977,7 +1060,11 @@
           delete state.bookmarksMap[item.id];
         }
         syncReaderBookmarkBtn();
-        renderList();
+        if (state.category === 'bookmarks') renderList();
+        else if (els['feeds-list']) {
+          const card = [...els['feeds-list'].children].find((node) => node.dataset.itemId === item.id);
+          syncFeedCardActions(card, item.id);
+        }
         if (isCloudUnlocked()) {
           apiFetch('/api/feeds/state', {
             method: 'POST',
@@ -999,18 +1086,19 @@
       });
     }
     bindModeTabs();
+    bindFeedPaging();
     if (els['feeds-low-stim-toggle']) {
       els['feeds-low-stim-toggle'].addEventListener('click', () => {
         state.lowStim = !state.lowStim;
-        state.expandAllOnce = false;
         localStorage.setItem(STORAGE_LOW_STIM, state.lowStim ? '1' : '0');
         renderAll();
       });
     }
     if (els['feeds-expand-all-btn']) {
+      els['feeds-expand-all-btn'].setAttribute('aria-controls', 'feeds-list');
       els['feeds-expand-all-btn'].addEventListener('click', () => {
-        state.expandAllOnce = true;
-        renderList();
+        feedPage.unfolded = true;
+        appendFeedBatch(true);
       });
     }
     if (els['feed-reader-body']) {
@@ -1120,7 +1208,7 @@
           b.classList.toggle('active', act);
           b.setAttribute('aria-selected', String(act));
         });
-        if (state.category === 'zhihu') loadZhihu();
+        if (state.category === 'zhihu' && !state.zhihuLoading) loadZhihu();
         else renderList();
       });
     }
@@ -1294,7 +1382,8 @@
           } else {
             delete state.bookmarksMap[id];
           }
-          renderList();
+          if (state.category === 'bookmarks') renderList();
+          else syncFeedCardActions(bmBtn.closest('.feed-card'), id);
           if (isCloudUnlocked()) {
             apiFetch('/api/feeds/state', {
               method: 'POST',
@@ -1322,7 +1411,7 @@
           const nextRead = !state.readSet.has(id);
           if (nextRead) state.readSet.add(id);
           else state.readSet.delete(id);
-          renderList();
+          syncFeedCardActions(readBtn.closest('.feed-card'), id);
           if (isCloudUnlocked()) {
             apiFetch('/api/feeds/state', { method: 'POST', body: JSON.stringify({ item_id: id, is_read: nextRead }) }, true).catch(() => {});
           } else {
@@ -1338,8 +1427,7 @@
           const item = findItemById(id);
           if (!state.readSet.has(id)) {
             state.readSet.add(id);
-            const card = link.closest('.feed-card');
-            if (card) card.classList.add('is-read');
+            syncFeedCardActions(link.closest('.feed-card'), id);
             if (isCloudUnlocked()) {
               apiFetch('/api/feeds/state', { method: 'POST', body: JSON.stringify({ item_id: id, is_read: true }) }, true).catch(() => {});
             } else {
