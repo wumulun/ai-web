@@ -57,13 +57,7 @@
     });
   }
 
-  function escapeHtml(s) {
-    return String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const escapeHtml = (s) => window.AiCore.escapeHtml(s);
 
   function isUnlocked() {
     return Boolean(window.AiCore?.isCloudUnlocked?.());
@@ -332,12 +326,8 @@
     if (!els.aiChatModal) return;
     state.mode = defaultMode === 'capture' ? 'capture' : 'chat';
     renderModalAuth();
-    els.aiChatModal.hidden = false;
     state.open = true;
-    document.body.style.overflow = 'hidden';
-    if (!state.historyPushed) {
-      try { history.pushState({ aiwebModal: 'ai-chat' }, ''); state.historyPushed = true; } catch (_) {}
-    }
+    window.AiCore.modalStack.open('ai-chat', els.aiChatModal, (fromPop) => closeModal(fromPop));
     if (isUnlocked()) {
       if (!state.config || state.models.length === 0) await loadConfigAndModels(false);
       await loadSessions();
@@ -346,15 +336,8 @@
 
   function closeModal(fromPopState = false) {
     if (!els.aiChatModal || els.aiChatModal.hidden) return;
-    els.aiChatModal.hidden = true;
     state.open = false;
-    document.body.style.overflow = '';
-    if (state.historyPushed && !fromPopState) {
-      state.historyPushed = false;
-      try { if (history.state && history.state.aiwebModal === 'ai-chat') history.back(); } catch (_) {}
-    } else if (fromPopState) {
-      state.historyPushed = false;
-    }
+    window.AiCore.modalStack.close('ai-chat', { fromPopState });
   }
 
   async function loadSessions() {
@@ -427,14 +410,104 @@
     if (els.aicSessionsDrawer) els.aicSessionsDrawer.hidden = true;
   }
 
-  function renderMessages() {
+  let streamPaintRaf = 0;
+  let pendingStreamMsg = null;
+
+  function cancelStreamPaint() {
+    if (streamPaintRaf) {
+      cancelAnimationFrame(streamPaintRaf);
+      streamPaintRaf = 0;
+    }
+    pendingStreamMsg = null;
+  }
+
+  function scheduleStreamPaint(asstMsg) {
+    pendingStreamMsg = asstMsg;
+    if (streamPaintRaf) return;
+    streamPaintRaf = requestAnimationFrame(() => {
+      streamPaintRaf = 0;
+      const target = els.aicMessages?.querySelector('[data-streaming-asst="1"] .aic-msg-bubble');
+      if (!target || !pendingStreamMsg) return;
+      target.innerHTML = pendingStreamMsg.content
+        ? renderMarkdown(pendingStreamMsg.content)
+        : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
+    });
+  }
+
+  function groupMessagesIntoTurns(messages) {
+    const turns = [];
+    let i = 0;
+    while (i < messages.length) {
+      const cur = messages[i];
+      if (cur.role === 'user') {
+        const next = messages[i + 1];
+        if (next && next.role === 'assistant') {
+          turns.push({ user: cur, userIdx: i, asst: next, asstIdx: i + 1 });
+          i += 2;
+        } else {
+          turns.push({ user: cur, userIdx: i, asst: null, asstIdx: -1 });
+          i += 1;
+        }
+      } else {
+        turns.push({ user: null, userIdx: -1, asst: cur, asstIdx: i });
+        i += 1;
+      }
+    }
+    return turns;
+  }
+
+  function renderSingleUserMsg(m) {
+    const thumbsHtml = Array.isArray(m.imageUrls) && m.imageUrls.length
+      ? `<div class="aic-msg-images">${m.imageUrls.map((u, i) => `<img src="${escapeHtml(u)}" alt="已发送图片 ${i + 1}" />`).join('')}</div>`
+      : m.imageCount
+        ? `<span class="aic-image-count">${m.imageCount} 张图片 · 仅本轮</span>`
+        : '';
+    return `
+      <div class="aic-msg is-user">
+        <div class="aic-msg-bubble">${thumbsHtml}${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
+      </div>`;
+  }
+
+  function renderSingleAsstMsg(m, idx, isStreamingTarget = false) {
+    const rawReason = String(m.fallbackReason || '').trim();
+    const shortReason = rawReason.length > 72 ? `${rawReason.slice(0, 72)}…` : rawReason;
+    const fallbackNote = m.fallbackFrom
+      ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退${shortReason ? `（原因：${escapeHtml(shortReason)}）` : ''}`
+      : '';
+    const webNote = m.webSearchNote ? ` · ${escapeHtml(m.webSearchNote)}` : '';
+    const modelText = m.model ? `${escapeHtml(m.model === '@cf/google/gemma-3-12b-it' ? 'Workers AI · 识图' : m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}${webNote}` : '';
+    const bodyHtml = m.content
+      ? renderMarkdown(m.content)
+      : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
+    const srcArr = Array.isArray(m.sources)
+      ? m.sources.filter((s) => s && /^https?:\/\//i.test(String(s.url || ''))).slice(0, 6)
+      : [];
+    const sourcesHtml = srcArr.length > 0
+      ? `<div class="aic-sources">` +
+        `<span class="aic-sources-label">参考来源</span>` +
+        srcArr
+          .map((s) => `<a class="aic-source-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(s.url)}">${escapeHtml(s.title || s.url)} ↗</a>`)
+          .join('') +
+        `</div>`
+      : '';
+    const footHtml = m.content && !isStreamingTarget
+      ? `${sourcesHtml}<div class="aic-msg-foot"><span class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${modelText}</span><button type="button" class="aic-copy-msg" data-copy-msg="${idx}">复制</button></div>`
+      : '';
+    return `
+      <div class="aic-msg is-asst"${isStreamingTarget ? ' data-streaming-asst="1"' : ''}>
+        <div class="aic-msg-bubble">${bodyHtml}</div>
+        ${footHtml}
+      </div>`;
+  }
+
+  function renderMessages({ scrollTop = true } = {}) {
     if (!els.aicMessages) return;
     if (state.messages.length === 0) {
       els.aicMessages.innerHTML = `
         <div class="aic-welcome">
           <div class="aic-welcome-icon" aria-hidden="true">✦</div>
           <h3>有什么可以帮你？</h3>
-          <p>默认纯净通用对话；开启左下角「附带我的数据」可结合 D1 精确汇总分析。</p>
+          <p>最新对话会紧邻上方输入框显示；开启「附带我的数据」可结合 D1 精确汇总分析。</p>
           <div class="aic-starter-grid">
             <button type="button" class="aic-starter-card" data-qscope="all" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">
               <strong>今日概览</strong><span>消费余量 + 雷达要点</span>
@@ -452,52 +525,17 @@
         </div>`;
       return;
     }
-    els.aicMessages.innerHTML = state.messages
-      .map((m, idx) => {
-        const isUser = m.role === 'user';
-        if (isUser) {
-          const thumbsHtml = Array.isArray(m.imageUrls) && m.imageUrls.length
-            ? `<div class="aic-msg-images">${m.imageUrls.map((u, i) => `<img src="${escapeHtml(u)}" alt="已发送图片 ${i + 1}" />`).join('')}</div>`
-            : m.imageCount
-              ? `<span class="aic-image-count">${m.imageCount} 张图片 · 仅本轮</span>`
-              : '';
-          return `
-            <div class="aic-msg is-user">
-              <div class="aic-msg-bubble">${thumbsHtml}${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
-            </div>`;
-        }
-        const rawReason = String(m.fallbackReason || '').trim();
-        const shortReason = rawReason.length > 72 ? `${rawReason.slice(0, 72)}…` : rawReason;
-        const fallbackNote = m.fallbackFrom
-          ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退${shortReason ? `（原因：${escapeHtml(shortReason)}）` : ''}`
-          : '';
-        const webNote = m.webSearchNote ? ` · ${escapeHtml(m.webSearchNote)}` : '';
-        const modelText = m.model ? `${escapeHtml(m.model === '@cf/google/gemma-3-12b-it' ? 'Workers AI · 识图' : m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}${webNote}` : '';
-        const bodyHtml = m.content
-          ? renderMarkdown(m.content)
-          : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
-        const srcArr = Array.isArray(m.sources)
-          ? m.sources.filter((s) => s && /^https?:\/\//i.test(String(s.url || ''))).slice(0, 6)
-          : [];
-        const sourcesHtml = srcArr.length > 0
-          ? `<div class="aic-sources">` +
-            `<span class="aic-sources-label">参考来源</span>` +
-            srcArr
-              .map((s) => `<a class="aic-source-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(s.url)}">${escapeHtml(s.title || s.url)} ↗</a>`)
-              .join('') +
-            `</div>`
-          : '';
-        const footHtml = m.content
-          ? `${sourcesHtml}<div class="aic-msg-foot"><span class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${modelText}</span><button type="button" class="aic-copy-msg" data-copy-msg="${idx}">复制</button></div>`
-          : '';
-        return `
-          <div class="aic-msg is-asst">
-            <div class="aic-msg-bubble">${bodyHtml}</div>
-            ${footHtml}
-          </div>`;
+    const turns = groupMessagesIntoTurns(state.messages).reverse();
+    const lastIdx = state.messages.length - 1;
+    els.aicMessages.innerHTML = turns
+      .map((turn) => {
+        const userHtml = turn.user ? renderSingleUserMsg(turn.user) : '';
+        const isStream = Boolean(state.streaming && turn.asstIdx === lastIdx);
+        const asstHtml = turn.asst ? renderSingleAsstMsg(turn.asst, turn.asstIdx, isStream) : '';
+        return `<div class="aic-turn">${userHtml}${asstHtml}</div>`;
       })
       .join('');
-    els.aicMessages.scrollTop = els.aicMessages.scrollHeight;
+    if (scrollTop) els.aicMessages.scrollTop = 0;
   }
 
   function setStreaming(flag) {
@@ -654,13 +692,13 @@
     state.messages.push(sentMsg);
     const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '', webSearchNote: '', sources: [] };
     state.messages.push(asstMsg);
-    renderMessages();
+    setStreaming(true);
+    renderMessages({ scrollTop: true });
     if (els.aicInput) {
       els.aicInput.value = '';
       autoSizeInput();
     }
 
-    setStreaming(true);
     state.abortCtrl = new AbortController();
 
     let completed = false;
@@ -721,9 +759,11 @@
               }
             } else if (curEvent === 'delta') {
               asstMsg.content += payload.text || '';
-              renderMessages();
+              scheduleStreamPaint(asstMsg);
             } else if (curEvent === 'done') {
               completed = true;
+              cancelStreamPaint();
+              state.streaming = false;
               asstMsg.provider = payload.provider || asstMsg.provider;
               asstMsg.model = payload.model || asstMsg.model;
               asstMsg.fallbackFrom = payload.fallbackFrom || asstMsg.fallbackFrom;
@@ -735,18 +775,22 @@
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
               }
-              renderMessages();
+              renderMessages({ scrollTop: false });
             } else if (curEvent === 'error') {
+              cancelStreamPaint();
+              state.streaming = false;
               const errMsg = payload.error || '生成失败';
               asstMsg.content += `\n\n[错误] ${errMsg}`;
               window.AiCore?.showGlobalToast?.(errMsg, true);
-              renderMessages();
+              renderMessages({ scrollTop: false });
             }
           }
         }
       }
       loadSessions();
     } catch (err) {
+      cancelStreamPaint();
+      state.streaming = false;
       if (err?.name === 'AbortError') {
         asstMsg.content += asstMsg.content ? '\n\n（已中止）' : '（已中止）';
       } else {
@@ -756,8 +800,9 @@
         asstMsg.content = `[错误] ${msg}`;
         window.AiCore?.showGlobalToast?.(msg, true);
       }
-      renderMessages();
+      renderMessages({ scrollTop: false });
     } finally {
+      cancelStreamPaint();
       if (images.length && !completed && isUnlocked() && els.aicInput && !els.aicInput.value) {
         els.aicInput.value = draftText;
         autoSizeInput();
@@ -1236,12 +1281,6 @@
     if (els.btnAiSaveConfig) els.btnAiSaveConfig.addEventListener('click', saveSettingsConfig);
     if (els.btnAiTestConn) els.btnAiTestConn.addEventListener('click', testConnectivity);
 
-    window.addEventListener('popstate', () => {
-      if (els.aiChatModal && !els.aiChatModal.hidden) closeModal(true);
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els.aiChatModal && !els.aiChatModal.hidden) closeModal(false);
-    });
     window.addEventListener('aiweb:vault-auth-changed', () => {
       syncSettingsVisibility();
       if (state.open) renderModalAuth();

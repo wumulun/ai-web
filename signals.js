@@ -147,37 +147,9 @@
     });
   }
 
-  function escapeHtml(s) {
-    return String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function resolveApiUrl() {
-    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
-    try {
-      const route = localStorage.getItem('aiweb_api_route_v1');
-      if (route === 'cf') return 'https://ai-web-vault-api.429055295.workers.dev';
-      const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      return saved || DEFAULT_API_URL;
-    } catch (_) {
-      return DEFAULT_API_URL;
-    }
-  }
-
-  function readToken() {
-    const raw = sessionStorage.getItem(STORAGE_TOKEN_SESSION) || localStorage.getItem(STORAGE_TOKEN_LOCAL);
-    if (!raw) return '';
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.token && (!parsed.expiresAt || Date.now() < parsed.expiresAt)) {
-        return parsed.token;
-      }
-    } catch (_) {}
-    return '';
-  }
+  const escapeHtml = (s) => window.AiCore.escapeHtml(s);
+  const resolveApiUrl = () => window.AiCore.resolveApiUrl();
+  const readToken = () => window.AiCore.readToken();
 
   function showToast(msg, isError = false) {
     if (!els.radarToast) return;
@@ -963,15 +935,13 @@
   function openRulesModal() {
     renderRulesModal();
     if (els.radarRulesModal) {
-      els.radarRulesModal.hidden = false;
-      document.body.style.overflow = 'hidden';
+      window.AiCore.modalStack.open('radar-rules', els.radarRulesModal, (fromPop) => closeRulesModal(fromPop));
     }
   }
 
-  function closeRulesModal() {
+  function closeRulesModal(fromPopState = false) {
     if (els.radarRulesModal) {
-      els.radarRulesModal.hidden = true;
-      document.body.style.overflow = '';
+      window.AiCore.modalStack.close('radar-rules', { fromPopState });
     }
   }
 
@@ -1006,23 +976,12 @@
   function openPinModal() {
     if (!els.radarPinModal) return;
     renderPinModalList();
-    els.radarPinModal.hidden = false;
-    document.body.style.overflow = 'hidden';
-    if (!state.pinHistoryPushed) {
-      try { history.pushState({ aiwebModal: 'radar-pin' }, ''); state.pinHistoryPushed = true; } catch (_) {}
-    }
+    window.AiCore.modalStack.open('radar-pin', els.radarPinModal, (fromPop) => closePinModal(fromPop));
   }
 
   function closePinModal(fromPopState = false) {
     if (!els.radarPinModal || els.radarPinModal.hidden) return;
-    els.radarPinModal.hidden = true;
-    document.body.style.overflow = '';
-    if (state.pinHistoryPushed && !fromPopState) {
-      state.pinHistoryPushed = false;
-      try { if (history.state && history.state.aiwebModal === 'radar-pin') history.back(); } catch (_) {}
-    } else if (fromPopState) {
-      state.pinHistoryPushed = false;
-    }
+    window.AiCore.modalStack.close('radar-pin', { fromPopState });
   }
 
   async function savePinnedAssetsFromModal() {
@@ -1377,25 +1336,14 @@
       els.rkBollToggle.classList.add('accent-chip');
       els.rkBollToggle.setAttribute('aria-pressed', 'true');
     }
-    els.radarKlineModal.hidden = false;
-    document.body.style.overflow = 'hidden';
-    if (!state.rkHistoryPushed) {
-      try { history.pushState({ aiwebModal: 'radar-kline' }, ''); state.rkHistoryPushed = true; } catch (_) {}
-    }
+    window.AiCore.modalStack.open('radar-kline', els.radarKlineModal, (fromPop) => closeKlineModal(fromPop));
     loadRkKline('daily');
   }
 
   function closeKlineModal(fromPopState = false) {
     if (!els.radarKlineModal || els.radarKlineModal.hidden) return;
-    els.radarKlineModal.hidden = true;
-    document.body.style.overflow = '';
     if (els.rkTooltip) els.rkTooltip.hidden = true;
-    if (state.rkHistoryPushed && !fromPopState) {
-      state.rkHistoryPushed = false;
-      try { if (history.state && history.state.aiwebModal === 'radar-kline') history.back(); } catch (_) {}
-    } else if (fromPopState) {
-      state.rkHistoryPushed = false;
-    }
+    window.AiCore.modalStack.close('radar-kline', { fromPopState });
   }
 
   function bindEvents() {
@@ -1493,10 +1441,6 @@
         drawRkChart();
       });
     }
-    window.addEventListener('popstate', () => {
-      if (els.radarKlineModal && !els.radarKlineModal.hidden) closeKlineModal(true);
-      if (els.radarPinModal && !els.radarPinModal.hidden) closePinModal(true);
-    });
     window.addEventListener('resize', () => {
       if (els.radarKlineModal && !els.radarKlineModal.hidden) drawRkChart();
     });
@@ -1579,14 +1523,6 @@
         state.pinnedAssets = pins.slice(0, MAX_PINS);
         saveLocalPins(state.pinnedAssets);
         renderPinnedSection();
-      }
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (els.radarKlineModal && !els.radarKlineModal.hidden) closeKlineModal(false);
-        else if (els.radarPinModal && !els.radarPinModal.hidden) closePinModal(false);
-        else if (els.radarRulesModal && !els.radarRulesModal.hidden) closeRulesModal();
       }
     });
   }

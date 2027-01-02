@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v31';
+  const APP_VERSION = 'v32';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -43,8 +43,6 @@
     feedbackList: loadLocalFeedback(),
     fbFilter: 'all', // all | open | done | deferred
     fbCategory: 'bug',
-    fbHistoryPushed: false,
-    settingsHistoryPushed: false,
     settingsTab: 'appearance',
     prefetchedRadar: null,
     prefetchedDigest: null,
@@ -240,17 +238,92 @@
     }
   }
 
-  function readToken() {
+  const TOKEN_EXPIRY_BUFFER_MS = 60 * 1000;
+
+  function readTokenRecord() {
     const raw = sessionStorage.getItem(STORAGE_TOKEN_SESSION) || localStorage.getItem(STORAGE_TOKEN_LOCAL);
-    if (!raw) return '';
+    if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.token && (!parsed.expiresAt || parsed.expiresAt > Date.now() + 30000)) {
-        return parsed.token;
+      if (parsed && parsed.token && (!parsed.expiresAt || parsed.expiresAt > Date.now() + TOKEN_EXPIRY_BUFFER_MS)) {
+        return parsed;
       }
     } catch (_) {}
-    return '';
+    sessionStorage.removeItem(STORAGE_TOKEN_SESSION);
+    localStorage.removeItem(STORAGE_TOKEN_LOCAL);
+    return null;
   }
+
+  function readToken() {
+    return readTokenRecord()?.token || '';
+  }
+
+  // Unified Modal Stack: manages body.style.overflow, history.pushState/popstate, and Escape cleanly
+  const modalStack = (() => {
+    const stack = [];
+    let ignoringPopCount = 0;
+
+    function syncBodyOverflow() {
+      document.body.style.overflow = stack.length > 0 ? 'hidden' : '';
+    }
+
+    function open(id, el, onClose) {
+      if (!el || stack.some((entry) => entry.id === id)) return;
+      el.hidden = false;
+      let pushed = false;
+      try {
+        history.pushState({ aiwebModal: id, depth: stack.length + 1 }, '');
+        pushed = true;
+      } catch (_) {}
+      stack.push({ id, el, onClose, pushed });
+      syncBodyOverflow();
+    }
+
+    function close(id, { fromPopState = false } = {}) {
+      const idx = stack.findIndex((entry) => entry.id === id);
+      if (idx === -1) return;
+      const [entry] = stack.splice(idx, 1);
+      if (entry.el) entry.el.hidden = true;
+      syncBodyOverflow();
+      if (entry.pushed && !fromPopState) {
+        ignoringPopCount++;
+        try {
+          history.back();
+        } catch (_) {
+          ignoringPopCount = Math.max(0, ignoringPopCount - 1);
+        }
+      }
+    }
+
+    function closeTop({ fromPopState = false } = {}) {
+      const top = stack[stack.length - 1];
+      if (!top) return false;
+      if (typeof top.onClose === 'function') top.onClose(fromPopState);
+      else close(top.id, { fromPopState });
+      return true;
+    }
+
+    window.addEventListener('popstate', () => {
+      if (ignoringPopCount > 0) {
+        ignoringPopCount--;
+        return;
+      }
+      if (stack.length > 0) closeTop({ fromPopState: true });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && stack.length > 0) closeTop({ fromPopState: false });
+    });
+
+    return {
+      open,
+      close,
+      closeTop,
+      hasOpen: () => stack.length > 0,
+      size: () => stack.length,
+      ids: () => stack.map((entry) => entry.id),
+    };
+  })();
 
   function isCloudUnlocked() {
     return Boolean(readToken());
@@ -578,28 +651,12 @@
     state.settingsTab = 'appearance';
     syncSettingsUI();
     window.AiChatApp?.syncSettingsVisibility?.();
-    els.settingsModal.hidden = false;
-    document.body.style.overflow = 'hidden';
-    if (!state.settingsHistoryPushed) {
-      try {
-        history.pushState({ aiwebModal: 'settings' }, '');
-        state.settingsHistoryPushed = true;
-      } catch (_) {}
-    }
+    modalStack.open('settings', els.settingsModal, (fromPop) => closeSettingsModal(fromPop));
   }
 
   function closeSettingsModal(fromPopState = false) {
     if (!els.settingsModal || els.settingsModal.hidden) return;
-    els.settingsModal.hidden = true;
-    document.body.style.overflow = '';
-    if (state.settingsHistoryPushed && !fromPopState) {
-      state.settingsHistoryPushed = false;
-      try {
-        if (history.state && history.state.aiwebModal === 'settings') history.back();
-      } catch (_) {}
-    } else if (fromPopState) {
-      state.settingsHistoryPushed = false;
-    }
+    modalStack.close('settings', { fromPopState });
   }
 
   // =========================================================================
@@ -680,14 +737,7 @@
       els.feedbackContextPreview.textContent = `自动附带：${ctx} · ${window.innerWidth}×${window.innerHeight} · ${APP_VERSION}`;
     }
     renderFeedbackList();
-    els.feedbackModal.hidden = false;
-    document.body.style.overflow = 'hidden';
-    if (!state.fbHistoryPushed) {
-      try {
-        history.pushState({ aiwebModal: 'feedback' }, '');
-        state.fbHistoryPushed = true;
-      } catch (_) {}
-    }
+    modalStack.open('feedback', els.feedbackModal, (fromPop) => closeFeedbackModal(fromPop));
     if (isCloudUnlocked() && navigator.onLine) {
       try {
         const res = await fetchWithTimeout(`${resolveApiUrl()}/api/feedback`, {
@@ -705,16 +755,7 @@
 
   function closeFeedbackModal(fromPopState = false) {
     if (!els.feedbackModal || els.feedbackModal.hidden) return;
-    els.feedbackModal.hidden = true;
-    document.body.style.overflow = '';
-    if (state.fbHistoryPushed && !fromPopState) {
-      state.fbHistoryPushed = false;
-      try {
-        if (history.state && history.state.aiwebModal === 'feedback') history.back();
-      } catch (_) {}
-    } else if (fromPopState) {
-      state.fbHistoryPushed = false;
-    }
+    modalStack.close('feedback', { fromPopState });
   }
 
   async function handleFeedbackSubmit(e) {
@@ -902,6 +943,7 @@
 
   function initBottomSheetGestures() {
     document.querySelectorAll('.pwa-modal').forEach((modal) => {
+      if (modal.classList.contains('is-input-modal')) return;
       const sheet = modal.querySelector('.pwa-modal-sheet');
       const backdrop = modal.querySelector('.pwa-modal-backdrop');
       if (!sheet || sheet.dataset.dragBound === '1') return;
@@ -1031,10 +1073,7 @@
             sheet.classList.remove('is-sheet-dragging');
             const closeBtn = modal.querySelector('#settings-close, #feedback-close, #rk-close, #rpin-close, #vexp-close, #aedit-close, #pwa-modal-close, #radar-rules-close, #feed-reader-close, #aic-close');
             if (closeBtn) closeBtn.click();
-            else {
-              modal.hidden = true;
-              document.body.style.overflow = '';
-            }
+            else modalStack.closeTop({ fromPopState: false });
           }, 180);
         } else if (lastDy > 0) {
           resetVisual(true);
@@ -1142,7 +1181,6 @@
     }
     if (els.settingsPwaBtn) {
       els.settingsPwaBtn.addEventListener('click', () => {
-        closeSettingsModal(false);
         window.PwaHelper?.openModal?.();
       });
     }
@@ -1217,18 +1255,6 @@
       });
     }
 
-    // Hardware / swipe back for core modals
-    window.addEventListener('popstate', () => {
-      if (els.feedbackModal && !els.feedbackModal.hidden) closeFeedbackModal(true);
-      if (els.settingsModal && !els.settingsModal.hidden) closeSettingsModal(true);
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (els.feedbackModal && !els.feedbackModal.hidden) closeFeedbackModal(false);
-        if (els.settingsModal && !els.settingsModal.hidden) closeSettingsModal(false);
-      }
-    });
-
     // Auto-flush offline queue on connectivity / visibility / auth unlock
     window.addEventListener('online', () => {
       renderSyncQueueUI();
@@ -1255,183 +1281,42 @@
   }
 
   // =========================================================================
-  // Global Mobile Soft-Keyboard Viewport Lift Fix (v30)
-  // Handles Android resizes-content (inset === 0) AND iOS resizes-visual
-  // without ever misclassifying a shrunk keyboard viewport as closed.
+  // Lightweight Mobile Input Focus Helper (v32)
+  // Input modals are top-anchored in CSS; main-page inline forms rely on
+  // interactive-widget=resizes-content + scroll-margin-block + gentle scroll.
   // =========================================================================
 
-  function initKeyboardViewportFix() {
+  function initMobileInputFocus() {
     const root = document.documentElement;
-    const vv = window.visualViewport;
-    const vk = navigator.virtualKeyboard;
-    const orientKey = (w, h) => (w > h ? 'landscape' : 'portrait');
-    const restingByOrient = {
-      portrait: Math.max(window.innerHeight, vv?.height || 0),
-      landscape: Math.max(window.innerHeight, vv?.height || 0),
-    };
-    let editingUntil = 0;
     let focusOutTimer = 0;
-    let frame = 0;
-    let followFrame = 0;
-    let measured = '';
-    let chatWasPinned = false;
-    const delays = [50, 160, 320, 560];
-    let timers = [];
 
-    function editable(el) {
+    function isEditable(el) {
       return Boolean(el && !el.disabled && !el.readOnly && (
         el.isContentEditable || el.matches?.('textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="tel"],[type="email"],[type="password"],[type="number"],[type="date"],[type="time"])')
       ));
     }
 
-    function findScrollableAncestor(el, stopAt) {
-      let node = el?.parentElement;
-      while (node && node !== stopAt && node !== document.body && node !== document.documentElement) {
-        const st = getComputedStyle(node);
-        if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 4) {
-          return node;
-        }
-        node = node.parentElement;
-      }
-      return stopAt && stopAt !== document.body && stopAt.scrollHeight > stopAt.clientHeight + 4 ? stopAt : null;
-    }
-
-    function reveal(el, top, bottom) {
-      if (document.activeElement !== el || !el.getClientRects().length) return;
-      const sheet = el.closest('.pwa-modal-sheet');
-      const area = el.closest('.aic-input-shell, .fb-form, .aic-capture-form, .event-form, .vault-inline-form, .notes-form') || el;
-
-      if (sheet) {
-        if (el.id === 'aic-input') {
-          sheet.scrollTop = 0;
-          return;
-        }
-        const scroller = findScrollableAncestor(el, sheet);
-        const containerRect = (scroller || sheet).getBoundingClientRect();
-        const min = Math.max(top, containerRect.top) + 10;
-        const max = Math.min(bottom, containerRect.bottom) - 12;
-        const target = area.getBoundingClientRect().height <= max - min ? area : el;
-        const rect = target.getBoundingClientRect();
-        if (scroller) {
-          if (rect.bottom > max) scroller.scrollTop += Math.ceil(rect.bottom - max + 8);
-          else if (rect.top < min) scroller.scrollTop -= Math.ceil(min - rect.top + 8);
-        }
-        return;
-      }
-
-      // Page-level inputs (记录 / 工具 / 行情 / 信息): keep input & submit comfortably above IME
-      const innerScroller = findScrollableAncestor(el, null);
-      if (innerScroller) {
-        const scRect = innerScroller.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
-        if (elRect.bottom > scRect.bottom - 10) {
-          innerScroller.scrollTop += Math.ceil(elRect.bottom - scRect.bottom + 16);
-        } else if (elRect.top < scRect.top + 10) {
-          innerScroller.scrollTop -= Math.ceil(scRect.top - elRect.top + 16);
-        }
-      }
-
-      const rect = el.getBoundingClientRect();
-      const safeTop = top + 16;
-      const safeBottom = bottom - 22;
-      if (rect.bottom > safeBottom) {
-        const desiredBottom = Math.max(safeTop + rect.height + 8, top + (bottom - top) * 0.68);
-        window.scrollBy(0, Math.ceil(rect.bottom - Math.min(safeBottom, desiredBottom)));
-      } else if (rect.top < safeTop) {
-        window.scrollBy(0, -Math.ceil(safeTop - rect.top + 12));
-      }
-    }
-
-    function sync() {
-      frame = 0;
-      const focused = document.activeElement;
-      const isEditing = editable(focused);
-      const height = window.innerHeight;
-      const nextWidth = window.innerWidth;
-      const isMobile = nextWidth <= 768;
-      const unzoomed = !vv || Math.abs(vv.scale - 1) < 0.02;
-      const top = unzoomed ? Math.max(0, vv?.offsetTop || 0) : 0;
-      const viewportHeight = unzoomed ? (vv?.height || height) : height;
-      const visualBottom = Math.min(height, top + viewportHeight);
-      const keyboard = vk?.boundingRect;
-      const overlayTop = keyboard?.height > 0 && keyboard.top > top ? keyboard.top : height;
-      const bottom = Math.max(top + 1, Math.min(visualBottom, overlayTop));
-      const inset = Math.max(0, height - bottom);
-
-      const recentEdit = isEditing || Date.now() < editingUntil;
-      const bucket = orientKey(nextWidth, height);
-      // Never overwrite restingHeight with a shrunk keyboard-state height during editing.
-      if (unzoomed && !recentEdit && inset < 60) {
-        restingByOrient[bucket] = Math.max(height, viewportHeight);
-      }
-      const restingHeight = restingByOrient[bucket] || Math.max(height, viewportHeight);
-      const shrunkByLayout = unzoomed && (restingHeight - viewportHeight > 80 || restingHeight - height > 80);
-      const compactFocusedViewport = unzoomed && isEditing && viewportHeight <= 520
-        && (restingHeight >= 600 || (window.screen?.height || 0) >= 640);
-      const keyboardOpen = isMobile && recentEdit && (inset > 60 || shrunkByLayout || compactFocusedViewport);
-
-      const visibleHeight = Math.floor(bottom - top);
-      const key = [Math.round(top), visibleHeight, Math.ceil(inset), keyboardOpen].join(':');
-      if (key !== measured) {
-        measured = key;
-        root.style.setProperty('--vv-height', `${visibleHeight}px`);
-        root.style.setProperty('--vv-offset-top', `${Math.round(top)}px`);
-        root.style.setProperty('--kb-inset', `${Math.ceil(inset)}px`);
-        root.classList.toggle('kb-open', keyboardOpen);
-      }
-      if (!isEditing || !isMobile) return;
-      if (!keyboardOpen && !root.classList.contains('input-focused')) return;
-      cancelAnimationFrame(followFrame);
-      followFrame = requestAnimationFrame(() => {
-        reveal(focused, top, bottom);
-        if (focused.id === 'aic-input' && chatWasPinned) {
-          const messages = $('aic-messages');
-          if (messages) messages.scrollTop = messages.scrollHeight;
-        }
-      });
-    }
-
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(sync);
-    }
-
-    function settle() {
-      timers.forEach(clearTimeout);
-      timers = delays.map((delay) => setTimeout(schedule, delay));
-      schedule();
-    }
-
-    vv?.addEventListener('resize', schedule);
-    vv?.addEventListener('scroll', schedule);
-    vk?.addEventListener('geometrychange', settle);
-    window.addEventListener('resize', schedule);
-    window.addEventListener('orientationchange', settle);
-    window.addEventListener('pageshow', settle);
     document.addEventListener('focusin', (e) => {
-      if (!editable(e.target)) return;
+      const target = e.target;
+      if (!isEditable(target)) return;
       clearTimeout(focusOutTimer);
-      if (window.innerWidth <= 768) root.classList.add('input-focused');
-      const msgs = $('aic-messages');
-      chatWasPinned = e.target.id === 'aic-input' && !!msgs && msgs.scrollHeight - msgs.clientHeight - msgs.scrollTop < 64;
-      settle();
-    });
-    document.addEventListener('input', (e) => {
-      if (window.innerWidth <= 768 && editable(e.target) && e.target.id !== 'aic-input') {
-        schedule();
+      if (window.innerWidth > 768) return;
+      root.classList.add('input-focused');
+      if (!target.closest('.pwa-modal-sheet')) {
+        setTimeout(() => {
+          if (document.activeElement === target && typeof target.scrollIntoView === 'function') {
+            try { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+          }
+        }, 220);
       }
     });
+
     document.addEventListener('focusout', () => {
-      editingUntil = Date.now() + 380;
       clearTimeout(focusOutTimer);
       focusOutTimer = setTimeout(() => {
-        if (!editable(document.activeElement)) {
-          root.classList.remove('input-focused');
-          schedule();
-        }
-      }, 240);
-      settle();
+        if (!isEditable(document.activeElement)) root.classList.remove('input-focused');
+      }, 180);
     });
-    sync();
   }
 
   function init() {
@@ -1443,7 +1328,7 @@
     renderSyncQueueUI();
     bindEvents();
     initBottomSheetGestures();
-    initKeyboardViewportFix();
+    initMobileInputFocus();
     refreshCockpit();
     prefetchCockpitPublic();
     if (navigator.onLine && isCloudUnlocked() && state.queue.length > 0) {
@@ -1462,6 +1347,7 @@
     DEFAULT_API_URL,
     HK_PROXY_URL,
     DIRECT_CF_URL,
+    escapeHtml,
     getApiRoute,
     setApiRoute,
     resolveApiUrl,
@@ -1473,8 +1359,10 @@
     getBeijingDateStr,
     cachedGetJson,
     clearDataCache,
+    readTokenRecord,
     readToken,
     isCloudUnlocked,
+    modalStack,
     requestOrQueue,
     flushQueue,
     getQueueCount: () => state.queue.length,

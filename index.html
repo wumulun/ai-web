@@ -34,12 +34,13 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=31" />
+  <link rel="manifest" href="./manifest.webmanifest?v=32" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/orbit-180.png?v=27" />
   <link rel="icon" type="image/svg+xml" href="./icons/orbit.svg?v=27" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/orbit-192.png?v=27" />
-  <link rel="stylesheet" href="./styles.css?v=31" />
-  <link rel="stylesheet" href="./local-life.css?v=31" />
+  <link rel="stylesheet" href="./styles.css?v=32" />
+  <link rel="stylesheet" href="./modals.css?v=32" />
+  <link rel="stylesheet" href="./local-life.css?v=32" />
 </head>
 <body>
   <div class="app-shell">
@@ -1334,14 +1335,14 @@
        ===================================================================== -->
 
   <!-- 1. Unified Settings Modal (⚙ — 4 clean categories) -->
-  <div class="pwa-modal settings-modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+  <div class="pwa-modal settings-modal is-input-modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
     <div class="pwa-modal-backdrop" id="settings-backdrop"></div>
     <div class="pwa-modal-sheet settings-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="pwa-modal-head">
         <div>
           <h2 id="settings-modal-title">设置</h2>
-          <p id="settings-version-label">AI Assistant · v28</p>
+          <p id="settings-version-label">AI Assistant · v32</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
@@ -1474,7 +1475,7 @@
   </div>
 
   <!-- 2. Top-Left【反馈】Inbox Bottom Sheet -->
-  <div class="pwa-modal feedback-modal" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" hidden>
+  <div class="pwa-modal feedback-modal is-input-modal" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" hidden>
     <div class="pwa-modal-backdrop" id="feedback-backdrop"></div>
     <div class="pwa-modal-sheet feedback-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
@@ -1589,7 +1590,7 @@
   </div>
 
   <!-- 6. Edit Asset Modal (Replaces window.prompt) -->
-  <div class="pwa-modal asset-edit-modal" id="asset-edit-modal" role="dialog" aria-modal="true" aria-labelledby="aedit-title" hidden>
+  <div class="pwa-modal asset-edit-modal is-input-modal" id="asset-edit-modal" role="dialog" aria-modal="true" aria-labelledby="aedit-title" hidden>
     <div class="pwa-modal-backdrop" id="aedit-backdrop"></div>
     <div class="pwa-modal-sheet aedit-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
@@ -1719,7 +1720,7 @@
   <button id="btn-ai-fab" class="ai-fab" type="button" aria-label="打开 AI 助手与快记" title="AI 助手 / 快记">✦ AI</button>
 
   <!-- 10. Encapsulated Personal AI Chat & Quick-Capture Bottom Sheet (v25 polished UI) -->
-  <div class="pwa-modal ai-chat-modal" id="ai-chat-modal" role="dialog" aria-modal="true" aria-labelledby="aic-title" hidden>
+  <div class="pwa-modal ai-chat-modal is-input-modal" id="ai-chat-modal" role="dialog" aria-modal="true" aria-labelledby="aic-title" hidden>
     <div class="pwa-modal-backdrop" id="aic-backdrop"></div>
     <div class="pwa-modal-sheet aic-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
@@ -1758,8 +1759,6 @@
           <div class="aic-sess-list" id="aic-sess-list"></div>
         </div>
 
-        <div class="aic-messages" id="aic-messages"></div>
-
         <div class="aic-composer">
           <div class="aic-toolbar">
             <label class="aic-ctx-pill" id="aic-ctx-pill">
@@ -1793,6 +1792,8 @@
             </button>
           </form>
         </div>
+
+        <div class="aic-messages" id="aic-messages"></div>
       </div>
 
       <!-- Quick Capture Panel -->
@@ -1822,14 +1823,14 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=31"></script>
-  <script src="./core.js?v=31"></script>
-  <script src="./calendar.js?v=31"></script>
-  <script src="./markets.js?v=31"></script>
-  <script src="./signals.js?v=31"></script>
-  <script src="./local-life.js?v=31"></script>
-  <script src="./feeds.js?v=31"></script>
-  <script src="./vault.js?v=31"></script>
-  <script src="./ai-chat.js?v=31"></script>
+  <script src="./pwa.js?v=32"></script>
+  <script src="./core.js?v=32"></script>
+  <script src="./calendar.js?v=32"></script>
+  <script src="./markets.js?v=32"></script>
+  <script src="./signals.js?v=32"></script>
+  <script src="./local-life.js?v=32"></script>
+  <script src="./feeds.js?v=32"></script>
+  <script src="./vault.js?v=32"></script>
+  <script src="./ai-chat.js?v=32"></script>
 </body>
 </html>

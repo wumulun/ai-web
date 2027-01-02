@@ -84,13 +84,21 @@
     }
 
     function openModal() {
-      modal.hidden = false;
-      document.body.style.overflow = 'hidden';
+      if (window.AiCore?.modalStack) {
+        window.AiCore.modalStack.open('pwa', modal, closeModal);
+      } else {
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+      }
     }
 
-    function closeModal() {
-      modal.hidden = true;
-      document.body.style.overflow = '';
+    function closeModal(fromPopState = false) {
+      if (window.AiCore?.modalStack) {
+        window.AiCore.modalStack.close('pwa', { fromPopState });
+      } else {
+        modal.hidden = true;
+        document.body.style.overflow = '';
+      }
     }
 
     openModalFn = openModal;
@@ -114,11 +122,8 @@
     }
 
     if (btnNative) btnNative.addEventListener('click', triggerNativeInstall);
-    if (btnClose) btnClose.addEventListener('click', closeModal);
-    if (backdrop) backdrop.addEventListener('click', closeModal);
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !modal.hidden) closeModal();
-    });
+    if (btnClose) btnClose.addEventListener('click', () => closeModal(false));
+    if (backdrop) backdrop.addEventListener('click', () => closeModal(false));
 
     guideTabs.forEach((tab) => {
       tab.addEventListener('click', () => selectGuideTab(tab.dataset.os));

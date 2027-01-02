@@ -1,7 +1,7 @@
 {
-  "name": "AI Assistant · 通用日历与全球行情",
+  "name": "AI Assistant · 个人决策驾驶舱",
   "short_name": "AI Assistant",
-  "description": "通用公历农历日历（含节气、本地日程、日期计算）与A股、港股、全球核心指数及主流虚拟货币实时行情看板。",
+  "description": "个人决策驾驶舱：AI 精选简报、实时资讯流、本地生活、投资信号雷达、实用工具与私密记录空间。",
   "id": "./",
   "start_url": "./",
   "scope": "./",

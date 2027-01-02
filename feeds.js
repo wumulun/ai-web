@@ -88,37 +88,9 @@
     ids.forEach((id) => { els[id] = $(id); });
   }
 
-  function escapeHtml(s) {
-    return String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function resolveApiUrl() {
-    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
-    try {
-      const route = localStorage.getItem('aiweb_api_route_v1');
-      if (route === 'cf') return 'https://ai-web-vault-api.429055295.workers.dev';
-      const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      return saved || DEFAULT_API_URL;
-    } catch (_) {
-      return DEFAULT_API_URL;
-    }
-  }
-
-  function readToken() {
-    const raw = sessionStorage.getItem(STORAGE_TOKEN_SESSION) || localStorage.getItem(STORAGE_TOKEN_LOCAL);
-    if (!raw) return '';
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.token && parsed.expiresAt && parsed.expiresAt > Date.now() + 60000) {
-        return parsed.token;
-      }
-    } catch (_) { /* ignore */ }
-    return '';
-  }
+  const escapeHtml = (s) => window.AiCore.escapeHtml(s);
+  const resolveApiUrl = () => window.AiCore.resolveApiUrl();
+  const readToken = () => window.AiCore.readToken();
 
   function isCloudUnlocked() {
     return Boolean(state.token);
@@ -801,19 +773,8 @@
 
   function closeReaderModal(fromPopState = false) {
     if (!els['feed-reader-modal'] || els['feed-reader-modal'].hidden) return;
-    els['feed-reader-modal'].hidden = true;
-    document.body.style.overflow = '';
     state.readerItem = null;
-    if (state.readerHistoryPushed && !fromPopState) {
-      state.readerHistoryPushed = false;
-      try {
-        if (history.state && history.state.aiwebModal === 'feed-reader') {
-          history.back();
-        }
-      } catch (_) {}
-    } else if (fromPopState) {
-      state.readerHistoryPushed = false;
-    }
+    window.AiCore.modalStack.close('feed-reader', { fromPopState });
   }
 
   function renderReaderParagraphs(paragraphs) {
@@ -839,7 +800,8 @@
     els['feed-reader-body'].innerHTML = '<div class="feed-reader-loading">正在经中转机提取网页正文，可随时点击「外部浏览器打开 ↗」...</div>';
     try {
       state.apiUrl = resolveApiUrl();
-      const data = await apiFetch(`/api/feeds/article?url=${encodeURIComponent(item.url)}`, { method: 'GET' }, false);
+      const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
+      const data = await apiFetch(`/api/feeds/article?url=${encodeURIComponent(item.url)}`, { method: 'GET', headers }, false);
       if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
       if (data && data.ok && Array.isArray(data.paragraphs) && data.paragraphs.length > 0) {
         state.articleCache.set(item.url, data.paragraphs);
@@ -907,16 +869,7 @@
     if (els['feed-reader-scroll']) els['feed-reader-scroll'].scrollTop = 0;
 
     syncReaderBookmarkBtn();
-    els['feed-reader-modal'].hidden = false;
-    document.body.style.overflow = 'hidden';
-
-    // Support Android / Xiaomi hardware or swipe-back gesture returning cleanly to list
-    if (!state.readerHistoryPushed) {
-      try {
-        history.pushState({ aiwebModal: 'feed-reader' }, '');
-        state.readerHistoryPushed = true;
-      } catch (_) {}
-    }
+    window.AiCore.modalStack.open('feed-reader', els['feed-reader-modal'], (fromPop) => closeReaderModal(fromPop));
 
     const cached = state.articleCache.get(item.url);
     const autoFetch = Boolean(window.AiCore?.getReaderAutoFetch?.());
@@ -995,17 +948,6 @@
         }
       });
     }
-    window.addEventListener('popstate', () => {
-      if (els['feed-reader-modal'] && !els['feed-reader-modal'].hidden) {
-        closeReaderModal(true);
-      }
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els['feed-reader-modal'] && !els['feed-reader-modal'].hidden) {
-        closeReaderModal(false);
-      }
-    });
-
     bindModeTabs();
     if (els['feeds-low-stim-toggle']) {
       els['feeds-low-stim-toggle'].addEventListener('click', () => {

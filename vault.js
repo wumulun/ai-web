@@ -17,19 +17,7 @@
   const LEGACY_WORKERS_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = 'https://43.134.213.133';
 
-  function resolveInitialApiUrl() {
-    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
-    try {
-      const route = localStorage.getItem('aiweb_api_route_v1');
-      if (route === 'cf') return LEGACY_WORKERS_URL;
-      if (route === 'hk') return DEFAULT_API_URL;
-      const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      if (!saved) return DEFAULT_API_URL;
-      return saved;
-    } catch (_) {
-      return DEFAULT_API_URL;
-    }
-  }
+  const resolveInitialApiUrl = () => window.AiCore.resolveApiUrl();
 
   const EXPENSE_CATEGORIES = {
     self_care: { label: '生活品质/爱自己', color: '#14b8a6' },
@@ -218,13 +206,7 @@
     ids.forEach((id) => { els[id] = $(id); });
   }
 
-  function escapeHtml(s) {
-    return String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const escapeHtml = (s) => window.AiCore.escapeHtml(s);
 
   function fmtMoney(amount, currency = 'CNY') {
     if (state.masked) return `${CURRENCY_SYM[currency] || '¥'} ****`;
@@ -244,17 +226,7 @@
   }
 
   function readSavedToken() {
-    const raw = sessionStorage.getItem(STORAGE_TOKEN_SESSION) || localStorage.getItem(STORAGE_TOKEN_LOCAL);
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.token && parsed.expiresAt && parsed.expiresAt > Date.now() + 60000) {
-        return parsed.token;
-      }
-    } catch (_) {}
-    sessionStorage.removeItem(STORAGE_TOKEN_SESSION);
-    localStorage.removeItem(STORAGE_TOKEN_LOCAL);
-    return null;
+    return window.AiCore.readToken() || null;
   }
 
   function clearSavedTokens() {
@@ -330,6 +302,13 @@
       state.assets = Array.isArray(snap.assets) ? snap.assets : [];
       state.notes = Array.isArray(snap.notes) ? snap.notes : [];
       state.settings = mergeSettings(snap.settings);
+      if (snap.settings?.fx_rates && typeof snap.settings.fx_rates === 'object') {
+        const usd = Number(snap.settings.fx_rates.USD);
+        const hkd = Number(snap.settings.fx_rates.HKD);
+        if (Number.isFinite(usd) && usd >= 0.01 && usd <= 1000) state.fx.USD = usd;
+        if (Number.isFinite(hkd) && hkd >= 0.01 && hkd <= 1000) state.fx.HKD = hkd;
+        try { localStorage.setItem(STORAGE_FX_KEY, JSON.stringify({ USD: state.fx.USD, HKD: state.fx.HKD })); } catch (_) {}
+      }
       state.todayImproveSpent = Number(snap.todayImproveSpent) || 0;
       state.assetTargets = snap.assetTargets && Object.keys(snap.assetTargets).length > 0
         ? { cash: 0, fixed_income: 0, equity: 0, crypto: 0, other_asset: 0, ...snap.assetTargets }
@@ -1181,13 +1160,16 @@
     });
 
     // Export modal
+    const closeExportModal = (fromPopState = false) => window.AiCore.modalStack.close('vault-export', { fromPopState });
     if (els['vault-btn-export']) {
       els['vault-btn-export'].addEventListener('click', () => {
-        if (els['vault-export-modal']) els['vault-export-modal'].hidden = false;
+        if (els['vault-export-modal']) {
+          window.AiCore.modalStack.open('vault-export', els['vault-export-modal'], closeExportModal);
+        }
       });
     }
-    if (els['vexp-close']) els['vexp-close'].addEventListener('click', () => { els['vault-export-modal'].hidden = true; });
-    if (els['vexp-backdrop']) els['vexp-backdrop'].addEventListener('click', () => { els['vault-export-modal'].hidden = true; });
+    if (els['vexp-close']) els['vexp-close'].addEventListener('click', () => closeExportModal(false));
+    if (els['vexp-backdrop']) els['vexp-backdrop'].addEventListener('click', () => closeExportModal(false));
     if (els['vexp-range-row']) {
       els['vexp-range-row'].addEventListener('click', (e) => {
         const b = e.target.closest('[data-exp-range]');
@@ -1201,7 +1183,7 @@
         try {
           const data = await fetchExportData(state.exportRange);
           downloadFile(buildMarkdownSnapshot(data), `ai-assistant-snapshot-${state.exportRange}-${todayStr()}.md`, 'text/markdown;charset=utf-8');
-          els['vault-export-modal'].hidden = true;
+          closeExportModal(false);
           window.AiCore?.showGlobalToast?.('已下载 Markdown 复盘包');
         } catch (err) {
           window.AiCore?.showGlobalToast?.(err.message || '导出失败', true);
@@ -1213,7 +1195,7 @@
         try {
           const data = await fetchExportData(state.exportRange);
           downloadFile(JSON.stringify(data, null, 2), `ai-assistant-backup-${state.exportRange}-${todayStr()}.json`, 'application/json');
-          els['vault-export-modal'].hidden = true;
+          closeExportModal(false);
           window.AiCore?.showGlobalToast?.('已下载 JSON 完整备份');
         } catch (err) {
           window.AiCore?.showGlobalToast?.(err.message || '导出失败', true);
@@ -1409,6 +1391,7 @@
       els['asset-note'].value = '';
       if (els['asset-is-emergency']) els['asset-is-emergency'].checked = false;
     });
+    const closeAssetEditModal = (fromPopState = false) => window.AiCore.modalStack.close('asset-edit', { fromPopState });
     els['assets-list'].addEventListener('click', (e) => {
       const del = e.target.closest('[data-del-asset]');
       if (del) { deleteAsset(del.dataset.delAsset); return; }
@@ -1422,11 +1405,11 @@
         els['aedit-risk-tag'].value = item.risk_tag || 'other';
         els['aedit-is-emergency'].checked = Number(item.is_emergency) === 1;
         els['aedit-note'].value = item.note || '';
-        els['asset-edit-modal'].hidden = false;
+        window.AiCore.modalStack.open('asset-edit', els['asset-edit-modal'], closeAssetEditModal);
       }
     });
-    if (els['aedit-close']) els['aedit-close'].addEventListener('click', () => { els['asset-edit-modal'].hidden = true; });
-    if (els['aedit-backdrop']) els['aedit-backdrop'].addEventListener('click', () => { els['asset-edit-modal'].hidden = true; });
+    if (els['aedit-close']) els['aedit-close'].addEventListener('click', () => closeAssetEditModal(false));
+    if (els['aedit-backdrop']) els['aedit-backdrop'].addEventListener('click', () => closeAssetEditModal(false));
     if (els['asset-edit-form']) {
       els['asset-edit-form'].addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1439,15 +1422,16 @@
           is_emergency: els['aedit-is-emergency'].checked ? 1 : 0,
           note: els['aedit-note'].value.trim(),
         });
-        els['asset-edit-modal'].hidden = true;
+        closeAssetEditModal(false);
       });
     }
     els['fx-save-btn'].addEventListener('click', () => {
       const usd = Number(els['fx-usd-input'].value);
       const hkd = Number(els['fx-hkd-input'].value);
-      if (usd > 0) state.fx.USD = usd;
-      if (hkd > 0) state.fx.HKD = hkd;
+      if (Number.isFinite(usd) && usd >= 0.01 && usd <= 1000) state.fx.USD = Math.round(usd * 10000) / 10000;
+      if (Number.isFinite(hkd) && hkd >= 0.01 && hkd <= 1000) state.fx.HKD = Math.round(hkd * 10000) / 10000;
       localStorage.setItem(STORAGE_FX_KEY, JSON.stringify({ USD: state.fx.USD, HKD: state.fx.HKD }));
+      saveSettingsPatch({ fx_rates: { USD: state.fx.USD, HKD: state.fx.HKD } });
       renderAssetsView();
     });
 
