@@ -33,7 +33,7 @@
       'aic-new-top', 'aic-sess-toggle',
       'aic-locked-view', 'aic-goto-unlock',
       'aic-chat-panel', 'aic-sessions-drawer', 'aic-new-session', 'aic-sess-list',
-      'aic-messages', 'aic-attach-data', 'aic-ctx-pill', 'aic-ctx-scopes',
+      'aic-messages', 'aic-attach-data', 'aic-ctx-pill', 'aic-web-pill', 'aic-web-search', 'aic-ctx-scopes',
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
       'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
       // Settings AI Dual Switches
@@ -452,12 +452,24 @@
         const fallbackNote = m.fallbackFrom
           ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退${shortReason ? `（原因：${escapeHtml(shortReason)}）` : ''}`
           : '';
-        const modelText = m.model ? `${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}` : '';
+        const webNote = m.webSearchNote ? ` · ${escapeHtml(m.webSearchNote)}` : '';
+        const modelText = m.model ? `${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}${webNote}` : '';
         const bodyHtml = m.content
           ? renderMarkdown(m.content)
           : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
+        const srcArr = Array.isArray(m.sources)
+          ? m.sources.filter((s) => s && /^https?:\/\//i.test(String(s.url || ''))).slice(0, 6)
+          : [];
+        const sourcesHtml = srcArr.length > 0
+          ? `<div class="aic-sources">` +
+            `<span class="aic-sources-label">参考来源</span>` +
+            srcArr
+              .map((s) => `<a class="aic-source-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(s.url)}">${escapeHtml(s.title || s.url)} ↗</a>`)
+              .join('') +
+            `</div>`
+          : '';
         const footHtml = m.content
-          ? `<div class="aic-msg-foot"><span class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${modelText}</span><button type="button" class="aic-copy-msg" data-copy-msg="${idx}">复制</button></div>`
+          ? `${sourcesHtml}<div class="aic-msg-foot"><span class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${modelText}</span><button type="button" class="aic-copy-msg" data-copy-msg="${idx}">复制</button></div>`
           : '';
         return `
           <div class="aic-msg is-asst">
@@ -481,9 +493,10 @@
     if (!clean || state.streaming || !isUnlocked()) return;
     const model = els.aicModelSel?.value || state.config?.ai_chat_model || 'gemini-3.5-flash-lite';
     const attachData = Boolean(els.aicAttachData?.checked);
+    const webSearch = Boolean(els.aicWebSearch?.checked);
 
     state.messages.push({ role: 'user', content: clean });
-    const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '' };
+    const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '', webSearchNote: '', sources: [] };
     state.messages.push(asstMsg);
     renderMessages();
     if (els.aicInput) {
@@ -505,6 +518,7 @@
           attachData,
           contextScope: attachData ? state.contextScope : undefined,
           economy: state.config?.ai_chat_economy !== false,
+          webSearch,
           stream: true,
         }),
         signal: state.abortCtrl.signal,
@@ -537,12 +551,15 @@
               asstMsg.model = payload.model || '';
               asstMsg.fallbackFrom = payload.fallbackFrom || '';
               asstMsg.fallbackReason = payload.fallbackReason || '';
+              asstMsg.webSearchNote = payload.webSearchNote || '';
               if (payload.dailyUsage) {
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
               }
               if (payload.fallbackReason && payload.fallbackFrom) {
                 window.AiCore?.showGlobalToast?.(payload.fallbackReason);
+              } else if (payload.webSearchNote) {
+                window.AiCore?.showGlobalToast?.(payload.webSearchNote);
               }
             } else if (curEvent === 'delta') {
               asstMsg.content += payload.text || '';
@@ -552,6 +569,8 @@
               asstMsg.model = payload.model || asstMsg.model;
               asstMsg.fallbackFrom = payload.fallbackFrom || asstMsg.fallbackFrom;
               asstMsg.fallbackReason = payload.fallbackReason || asstMsg.fallbackReason || '';
+              asstMsg.webSearchNote = payload.webSearchNote || asstMsg.webSearchNote || '';
+              if (Array.isArray(payload.sources)) asstMsg.sources = payload.sources;
               if (payload.dailyUsage) {
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
@@ -708,7 +727,7 @@
             status: 'open',
             context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
             viewport: `${window.innerWidth}×${window.innerHeight}`,
-            app_version: window.AiCore?.APP_VERSION || 'v25',
+            app_version: window.AiCore?.APP_VERSION || 'v26',
           },
         }, { label: '快记反馈' });
       } else {
@@ -804,6 +823,11 @@
         const on = Boolean(els.aicAttachData.checked);
         if (els.aicCtxScopes) els.aicCtxScopes.hidden = !on;
         if (els.aicCtxPill) els.aicCtxPill.classList.toggle('is-on', on);
+      });
+    }
+    if (els.aicWebSearch) {
+      els.aicWebSearch.addEventListener('change', () => {
+        if (els.aicWebPill) els.aicWebPill.classList.toggle('is-on', Boolean(els.aicWebSearch.checked));
       });
     }
     if (els.aicCtxScopes) {

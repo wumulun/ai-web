@@ -41,6 +41,26 @@
     error: 5,
   };
 
+  const CODE_NAME_MAP = {
+    '513500': '标普500ETF', '513100': '纳指ETF', '513130': '恒生科技ETF',
+    '513690': '港股红利ETF', '159892': '恒生医药ETF', '510300': '沪深300ETF',
+    '510310': '沪深300ETF', '510050': '上证50ETF', '510500': '中证500ETF',
+    '512100': '中证1000ETF', '159915': '创业板ETF', '588000': '科创50ETF',
+    '515100': '红利低波100ETF', '512480': '半导体ETF', '159819': '人工智能ETF',
+    '562500': '机器人ETF', '516160': '新能源ETF', '515880': '通信算力ETF',
+    '512660': '军工ETF', '512170': '医疗ETF', '159928': '消费ETF',
+    '512800': '银行ETF', '512880': '证券ETF', '512400': '有色金属ETF',
+    '515220': '煤炭能源ETF', '511090': '30年国债ETF', '511260': '10年国债ETF',
+    '511360': '短融ETF', '518880': '黄金ETF', 'HSI': '恒生指数',
+    'SPX': '标普500', 'NDX': '纳斯达克100', 'DJIA': '道琼斯', 'SOX': '费城半导体', 'N225': '日经225',
+  };
+
+  function humanizeCodes(text) {
+    const s = String(text || '');
+    if (!s) return '';
+    return s.replace(/\b(\d{6}|HSI|SPX|NDX|DJIA|SOX|N225)\b/g, (m) => CODE_NAME_MAP[m] || m);
+  }
+
   function loadLocalPins() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_PINS_LOCAL) || '[]');
@@ -280,10 +300,10 @@
     if (els.radarFocusBody) els.radarFocusBody.hidden = !state.focusOpen;
     if (els.radarFocusToggle) els.radarFocusToggle.setAttribute('aria-expanded', String(state.focusOpen));
     if (els.radarFocusHeadline) {
-      els.radarFocusHeadline.textContent = tf?.headline || '风险门检测中';
+      els.radarFocusHeadline.textContent = humanizeCodes(tf?.headline || '风险门检测中');
     }
     if (els.radarFocusAttitude) {
-      els.radarFocusAttitude.textContent = tf?.attitude || (tf?.bullets?.[0]?.text || '加载信号后自动生成 30 秒极简定性。');
+      els.radarFocusAttitude.textContent = humanizeCodes(tf?.attitude || (tf?.bullets?.[0]?.text || '加载信号后自动生成 30 秒极简定性。'));
     }
     if (els.radarFocusActions) {
       const actions = Array.isArray(tf?.actions) && tf.actions.length > 0
@@ -294,12 +314,12 @@
       } else {
         els.radarFocusActions.innerHTML = actions
           .slice(0, 5)
-          .map((a) => `<li><span class="rf-tier t-${escapeHtml(a.tier || 'watch')}">${escapeHtml(a.label || '观察')}</span><span>${escapeHtml(a.text)}</span></li>`)
+          .map((a) => `<li><span class="rf-tier t-${escapeHtml(a.tier || 'watch')}">${escapeHtml(a.label || '观察')}</span><span>${escapeHtml(humanizeCodes(a.text))}</span></li>`)
           .join('');
       }
     }
     if (els.radarFocusGaps) {
-      els.radarFocusGaps.textContent = tf?.gateGaps || 'PE/PB 估值分位暂缺公开直连，需人工核验。';
+      els.radarFocusGaps.textContent = humanizeCodes(tf?.gateGaps || 'PE/PB 估值分位暂缺公开直连，需人工核验。');
     }
   }
 
@@ -394,7 +414,7 @@
         return `
           <div class="radar-pulse-item tabular">
             <div class="rpi-top">
-              <strong>${escapeHtml(it.index || it.code)}</strong>
+              <strong>${escapeHtml(it.index || CODE_NAME_MAP[it.code] || it.code)}</strong>
               <span class="rpi-tag ${tagCls}">${escapeHtml(it.pulse_tag || '平稳')}</span>
             </div>
             <div class="rpi-sub">${escapeHtml(it.code)} · ${it.shares_yi !== null ? `${Number(it.shares_yi).toFixed(0)}亿份` : '--'}</div>
@@ -552,7 +572,8 @@
         const pv = Number(sig.premium_pct);
         const pCls = sig.premium_status === 'high' ? 'prem-high' : sig.premium_status === 'mid' ? 'prem-mid' : 'prem-normal';
         const pTxt = sig.premium_status === 'high' ? '高溢价·暂停追高' : sig.premium_status === 'mid' ? '轻度溢价' : '溢价正常';
-        premHtml = `<span class="radar-3d-chip ${pCls}">${escapeHtml(sig.premium_etf_code || '')} 溢价 ${pv >= 0 ? '+' : ''}${pv.toFixed(2)}% · ${pTxt}</span>`;
+        const premName = CODE_NAME_MAP[sig.premium_etf_code] || sig.premium_etf_code || '';
+        premHtml = `<span class="radar-3d-chip ${pCls}">${escapeHtml(premName)} 溢价 ${pv >= 0 ? '+' : ''}${pv.toFixed(2)}% · ${pTxt}</span>`;
       } else {
         premHtml = `<span class="radar-3d-chip prem-unknown">溢价待核验</span>`;
       }

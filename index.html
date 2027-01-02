@@ -34,11 +34,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=25" />
+  <link rel="manifest" href="./manifest.webmanifest?v=26" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=25" />
+  <link rel="stylesheet" href="./styles.css?v=26" />
 </head>
 <body>
   <div class="app-shell">
@@ -767,24 +767,8 @@
 
       <div id="feeds-toast" class="feeds-toast" hidden></div>
 
-      <!-- SUB-VIEW A (DEFAULT): PUBLIC AI 精选简报 -->
+      <!-- SUB-VIEW A (DEFAULT): PUBLIC AI 精选简报 (v26: inline actions inside content cards) -->
       <div id="feeds-digests-view" class="feeds-subview">
-        <section class="panel digests-toolbar">
-          <div class="digests-toolbar-text">
-            <h2>AI 精选简报</h2>
-            <p class="panel-sub">公开可读 · 默认 1 分钟核心结论，点击展开完整要点</p>
-          </div>
-          <div class="digests-toolbar-actions">
-            <button id="feeds-gen-digest-btn" class="chip-btn accent-chip" type="button">✨ 立即生成今日速览</button>
-            <button id="feeds-digests-refresh-btn" class="icon-btn square" type="button" title="刷新简报列表" aria-label="刷新简报列表">
-              <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
-            </button>
-          </div>
-        </section>
-
         <section class="digests-list" id="feeds-digests-list" aria-label="AI 精选简报列表"></section>
       </div>
 
@@ -1353,7 +1337,7 @@
       <div class="pwa-modal-head">
         <div>
           <h2 id="settings-modal-title">设置</h2>
-          <p id="settings-version-label">AI Assistant · v25</p>
+          <p id="settings-version-label">AI Assistant · v26</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
@@ -1778,6 +1762,10 @@
               <input type="checkbox" id="aic-attach-data" />
               <span>附带我的数据</span>
             </label>
+            <label class="aic-ctx-pill" id="aic-web-pill" title="按需开启 Google 联网搜索（默认关，不耗搜索配额）">
+              <input type="checkbox" id="aic-web-search" />
+              <span>🌐 联网搜索</span>
+            </label>
             <div class="aic-ctx-scopes" id="aic-ctx-scopes" hidden>
               <button type="button" class="aic-scope-btn active" data-ctx-scope="portfolio">仅持仓</button>
               <button type="button" class="aic-scope-btn" data-ctx-scope="radar">仅雷达</button>
@@ -1814,13 +1802,13 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=25"></script>
-  <script src="./core.js?v=25"></script>
-  <script src="./calendar.js?v=25"></script>
-  <script src="./markets.js?v=25"></script>
-  <script src="./signals.js?v=25"></script>
-  <script src="./feeds.js?v=25"></script>
-  <script src="./vault.js?v=25"></script>
-  <script src="./ai-chat.js?v=25"></script>
+  <script src="./pwa.js?v=26"></script>
+  <script src="./core.js?v=26"></script>
+  <script src="./calendar.js?v=26"></script>
+  <script src="./markets.js?v=26"></script>
+  <script src="./signals.js?v=26"></script>
+  <script src="./feeds.js?v=26"></script>
+  <script src="./vault.js?v=26"></script>
+  <script src="./ai-chat.js?v=26"></script>
 </body>
 </html>

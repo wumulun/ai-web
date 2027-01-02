@@ -6947,3 +6947,134 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
   html.kb-open .aic-welcome { padding: 8px 4px; gap: 6px; }
   html.kb-open .aic-welcome-icon { display: none; }
 }
+
+/* ==========================================================================
+   v26: Web Search Grounding Sources, Top Safe-Area Polish & Digest Inline Actions
+   ========================================================================== */
+
+/* AI Chat Reference Sources Links */
+.aic-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 94%;
+  margin-top: 2px;
+}
+.aic-sources-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  margin-right: 2px;
+}
+.aic-source-link {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--md-surface-container-high);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-primary);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aic-source-link:active { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+
+/* Digest Inline Action Buttons (replaces separate top toolbar card) */
+.digest-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.digest-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.digest-inline-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.digest-inline-btn.is-accent {
+  border-color: transparent;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.digest-inline-btn:disabled { opacity: 0.6; }
+.digest-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 14px;
+  text-align: center;
+}
+.digest-empty-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+}
+
+/* Top Safe-Area Clearance (PWA standalone / notch / status bar + feedback badge) */
+.global-toast {
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+}
+.topbar-feedback-btn {
+  margin-right: 4px;
+}
+.fb-badge {
+  top: -3px;
+  right: -4px;
+  border: 2px solid var(--md-surface);
+}
+
+@media (max-width: 768px) {
+  .app-shell {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  }
+  .topbar {
+    padding: 6px 2px 2px;
+    overflow: visible;
+  }
+  .brand-group {
+    overflow: visible;
+    gap: 7px;
+  }
+  .brand-title-wrap {
+    overflow: hidden;
+    min-width: 0;
+    flex: 1;
+  }
+  .fb-badge {
+    top: -3px;
+    right: -4px;
+  }
+  .pwa-modal-sheet,
+  .aic-sheet {
+    max-height: calc(var(--vv-height, 100dvh) - env(safe-area-inset-top, 0px) - 18px);
+  }
+  .aic-sheet {
+    height: min(88dvh, calc(var(--vv-height, 100dvh) - env(safe-area-inset-top, 0px) - 16px));
+  }
+  .digest-card-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .digest-head-right {
+    margin-left: auto;
+  }
+}

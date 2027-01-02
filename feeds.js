@@ -430,12 +430,19 @@
     if (els['feeds-digest-count']) els['feeds-digest-count'].textContent = String(state.digests.length);
     if (!els['feeds-digests-list']) return;
     if (state.digests.length === 0) {
-      els['feeds-digests-list'].innerHTML = '<div class="feeds-empty">暂无简报，点击上方「立即生成今日速览」或等待每日自动汇总</div>';
+      els['feeds-digests-list'].innerHTML = `
+        <article class="panel digest-card digest-empty-card">
+          <p class="digest-empty-text">暂无简报，可点击下方按钮立即汇总今日速览，或等待每日自动更新。</p>
+          <div class="digest-inline-actions">
+            <button type="button" class="chip-btn" data-refresh-digests>刷新</button>
+            <button type="button" class="chip-btn accent-chip" data-gen-digest>✨ 更新简报</button>
+          </div>
+        </article>`;
       return;
     }
     const unlocked = isCloudUnlocked();
     els['feeds-digests-list'].innerHTML = state.digests
-      .map((d) => {
+      .map((d, digestIdx) => {
         const isDeep = d.kind === 'deep';
         const kindLabel = isDeep ? 'AI 深度专题' : '每日自动速览';
         const modelLabel = d.model === 'rule-fallback'
@@ -475,6 +482,12 @@
           })
           .join('');
         const expanded = state.expandedDigests && state.expandedDigests.has(d.id);
+        const inlineActions = digestIdx === 0
+          ? `<div class="digest-inline-actions">
+              <button type="button" class="digest-inline-btn" data-refresh-digests title="刷新简报列表">刷新</button>
+              <button type="button" class="digest-inline-btn is-accent" data-gen-digest title="立即汇总今日 AI 精选简报">✨ 更新</button>
+            </div>`
+          : '';
         return `
           <article class="panel digest-card ${isDeep ? 'is-deep' : ''}" data-digest-id="${escapeHtml(d.id)}">
             <div class="digest-card-head">
@@ -483,7 +496,10 @@
                 <span class="digest-kind ${isDeep ? 'is-deep' : ''}">${kindLabel}</span>
                 <span class="digest-model">${escapeHtml(modelLabel)}</span>
               </div>
-              ${unlocked ? `<button type="button" class="event-del" data-del-digest="${escapeHtml(d.id)}" aria-label="删除简报">×</button>` : ''}
+              <div class="digest-head-right">
+                ${inlineActions}
+                ${unlocked ? `<button type="button" class="event-del" data-del-digest="${escapeHtml(d.id)}" aria-label="删除简报">×</button>` : ''}
+              </div>
             </div>
             <h3 class="digest-title">${escapeHtml(d.title)}</h3>
             ${d.tldr ? `<div class="digest-tldr">${escapeHtml(d.tldr)}</div>` : ''}
@@ -1002,6 +1018,15 @@
     }
     if (els['feeds-digests-list']) {
       els['feeds-digests-list'].addEventListener('click', async (e) => {
+        if (e.target.closest('[data-refresh-digests]')) {
+          showToast('正在刷新简报列表…');
+          await loadDigests(false, { force: true });
+          return;
+        }
+        if (e.target.closest('[data-gen-digest]')) {
+          await handleGenerateDigest();
+          return;
+        }
         const expBtn = e.target.closest('[data-toggle-digest]');
         if (expBtn) {
           if (!state.expandedDigests) state.expandedDigests = new Set();
