@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v35';
+  const APP_VERSION = 'v36';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -971,7 +971,7 @@
           return;
         }
         const target = e.target;
-        if (target.closest('canvas, #rk-stage, input[type="range"], select, textarea, .aic-picker, .aic-image-add, .aic-cap-image-add')) {
+        if (target.closest('canvas, #rk-stage, input[type="range"], select, textarea, .aic-picker, .aic-inline-camera, .aic-image-add, .aic-cap-image-add')) {
           eligible = false;
           return;
         }

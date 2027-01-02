@@ -1276,6 +1276,17 @@
 }
 .aic-picker-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .aic-picker-report { width: 100%; min-width: 0; font-size: 16px; }
+.aic-inline-camera {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+}
+.aic-camera-preview { flex: 1 1 auto; min-height: 0; border-radius: 12px; overflow: hidden; background: #15181d; }
+.aic-camera-preview video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.aic-inline-camera .aic-picker-actions { flex: 0 0 auto; }
+.aic-sheet.is-camera-active > :is(.aic-picker, .aic-subbar, .aic-chat-panel, .aic-capture-panel) { display: none; }
 .aic-image-list { list-style: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
 .aic-image-list li { position: relative; width: 68px; height: 52px; }
 .aic-image-list img { width: 100%; height: 100%; border: 1px solid var(--md-outline-variant); object-fit: cover; border-radius: 10px; }
@@ -1444,7 +1455,18 @@
   }
 
   .ai-chat-modal.is-keyboard-compact .aic-subbar,
-  .ai-chat-modal.is-keyboard-compact .aic-welcome-icon { display: none; }
+  .ai-chat-modal.is-keyboard-compact .aic-welcome-icon,
+  .ai-chat-modal.is-keyboard-top-fallback .aic-subbar { display: none; }
+
+  /* Android standalone with no measurable keyboard: keep the field in reach. */
+  .ai-chat-modal.is-keyboard-top-fallback .aic-composer {
+    order: -1;
+    border-top: 0;
+    border-bottom: 1px solid var(--md-outline-variant);
+    padding: 2px 0 8px;
+  }
+  .ai-chat-modal.is-keyboard-top-fallback .aic-input-shell textarea { max-height: 64px; }
+  .ai-chat-modal.is-keyboard-top-fallback .aic-image-list li { height: 32px; width: 48px; }
   .ai-chat-modal.is-keyboard-compact .aic-input-shell textarea { max-height: 64px; }
   .ai-chat-modal.is-keyboard-compact .aic-image-list li { height: 36px; width: 50px; }
 

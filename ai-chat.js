@@ -45,6 +45,8 @@
       'aic-image-add', 'aic-image-list', 'aic-image-note',
       'aic-picker', 'aic-photo-input', 'aic-camera-input', 'aic-picker-hint',
       'aic-picker-diagnostic', 'aic-picker-close', 'aic-picker-report',
+      'aic-inline-camera', 'aic-inline-camera-open', 'aic-inline-camera-status', 'aic-inline-camera-preview',
+      'aic-inline-camera-video', 'aic-inline-camera-back', 'aic-inline-camera-shot',
       'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
       'aic-cap-image-add', 'aic-cap-image-list', 'aic-cap-image-note',
       // Settings AI Dual Switches
@@ -327,6 +329,7 @@
 
   async function openModal(defaultMode = 'chat') {
     if (!els.aiChatModal) return;
+    closePicker();
     state.mode = defaultMode === 'capture' ? 'capture' : 'chat';
     renderModalAuth();
     state.open = true;
@@ -342,6 +345,7 @@
   function closeModal(fromPopState = false) {
     if (!els.aiChatModal || els.aiChatModal.hidden) return;
     state.open = false;
+    resetKeyboardFallback();
     closePicker();
     window.AiCore.modalStack.close('ai-chat', { fromPopState });
   }
@@ -349,11 +353,20 @@
   // Layout viewport resize needs no offset. Only subtract the part of the
   // layout viewport that is still covered after the browser's own resize/pan.
   let viewportRaf = 0;
+  let keyboardFocusHeight = 0;
+  let keyboardFallbackTimer = 0;
+  let keyboardFallbackArmed = false;
+  let keyboardWasMeasured = false;
 
-  function syncChatViewport() {
-    viewportRaf = 0;
-    const modal = els.aiChatModal;
-    if (!modal || modal.hidden) return;
+  function resetKeyboardFallback() {
+    clearTimeout(keyboardFallbackTimer);
+    keyboardFocusHeight = 0;
+    keyboardFallbackArmed = false;
+    keyboardWasMeasured = false;
+    els.aiChatModal?.classList.remove('is-keyboard-top-fallback');
+  }
+
+  function chatViewport() {
     const vv = window.visualViewport;
     const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
     const useVisual = vv && Math.abs((vv.scale || 1) - 1) < 0.02 && vv.height > 0;
@@ -364,8 +377,18 @@
     const keyboardTop = keyboard?.height > 0 && keyboard.top > top && keyboard.bottom >= layoutHeight - 2
       ? keyboard.top : layoutHeight;
     const bottom = Math.max(top, Math.min(layoutHeight, visualBottom, keyboardTop));
-    const height = bottom - top;
-    const overlap = Math.max(0, layoutHeight - bottom);
+    return { top, height: bottom - top, overlap: Math.max(0, layoutHeight - bottom) };
+  }
+
+  function syncChatViewport() {
+    viewportRaf = 0;
+    const modal = els.aiChatModal;
+    if (!modal || modal.hidden) return;
+    const { top, height, overlap } = chatViewport();
+    const focused = document.activeElement === els.aicInput;
+    if (focused && (overlap >= 64 || keyboardFocusHeight - height >= 80)) keyboardWasMeasured = true;
+    const useTopFallback = keyboardFallbackArmed && window.innerWidth <= 768 && focused && !keyboardWasMeasured;
+    modal.classList.toggle('is-keyboard-top-fallback', useTopFallback);
     modal.style.setProperty('--aic-visible-top', `${top}px`);
     modal.style.setProperty('--aic-covered-bottom', `${overlap}px`);
     modal.style.setProperty('--aic-visible-height', `${height}px`);
@@ -383,6 +406,17 @@
     navigator.virtualKeyboard?.addEventListener('geometrychange', scheduleChatViewport);
     els.aiChatModal?.addEventListener('focusin', scheduleChatViewport);
     els.aiChatModal?.addEventListener('focusout', scheduleChatViewport);
+    els.aicInput?.addEventListener('focusin', () => {
+      resetKeyboardFallback();
+      const isAndroidStandalone = /Android/i.test(navigator.userAgent || '') && window.PwaHelper?.isStandalone?.();
+      if (!isAndroidStandalone || window.innerWidth > 768) return;
+      keyboardFocusHeight = chatViewport().height;
+      keyboardFallbackTimer = setTimeout(() => {
+        keyboardFallbackArmed = true;
+        scheduleChatViewport();
+      }, 350);
+    });
+    els.aicInput?.addEventListener('focusout', resetKeyboardFallback);
   }
 
   const pickerEvents = [];
@@ -400,6 +434,7 @@
   }
 
   function closePicker() {
+    closeInlineCamera();
     pickerMode = '';
     activePick = null;
     els.aicPicker.hidden = true;
@@ -418,6 +453,7 @@
   function syncPickerInputs() {
     if (!pickerMode) return;
     const disabled = pickerShouldDisable(pickerMode, true);
+    els.aicInlineCameraOpen.disabled = disabled;
     els.aicPhotoInput.disabled = disabled;
     els.aicCameraInput.disabled = disabled;
   }
@@ -454,7 +490,9 @@
       const attempt = activePick?.source === source ? activePick.attempt : undefined;
       recordPicker(pickerMode, 'native_cancel', { source, attempt });
       activePick = null;
-      els.aicPickerHint.textContent = '未选择图片，可以重试。';
+      els.aicPickerHint.textContent = source === 'camera'
+        ? '没有收到照片。如果系统相机没打开，请试试「应用内拍照」。'
+        : '未选择图片，可以重试。';
     });
     input.addEventListener('change', async () => {
       const mode = pickerMode;
@@ -471,6 +509,124 @@
       if (added) closePicker();
       else els.aicPickerHint.textContent = '这张图片未能添加。可换一张 JPG/PNG，或复制诊断。';
     });
+  }
+
+  let inlineCamera = null;
+  const cameraHelp = '可用系统相机先拍照，再返回这里选照片；也可以用浏览器标签页打开应用。';
+
+  function stopCameraStream(stream) {
+    stream?.getTracks().forEach((track) => track.stop());
+  }
+
+  function releaseInlinePreview() {
+    const video = els.aicInlineCameraVideo;
+    stopCameraStream(video.srcObject);
+    video.srcObject = null;
+    els.aicInlineCameraPreview.hidden = true;
+    els.aicInlineCameraShot.disabled = true;
+  }
+
+  function closeInlineCamera({ returnToPicker = false } = {}) {
+    if (!inlineCamera) return;
+    clearTimeout(inlineCamera.timer);
+    inlineCamera = null;
+    releaseInlinePreview();
+    els.aicInlineCamera.hidden = true;
+    els.aicInlineCamera.parentElement.classList.remove('is-camera-active');
+    if (returnToPicker && pickerMode) els.aicInlineCameraOpen.focus({ preventScroll: true });
+  }
+
+  function failInlineCamera(attempt, code, message) {
+    if (inlineCamera !== attempt) return;
+    clearTimeout(attempt.timer);
+    attempt.failed = true;
+    releaseInlinePreview();
+    recordPicker(attempt.mode, 'camera_failed', { code });
+    els.aicInlineCameraStatus.textContent = `${message} ${cameraHelp}`;
+  }
+
+  function updateCameraReadiness() {
+    const video = els.aicInlineCameraVideo;
+    if (!inlineCamera || inlineCamera.failed || inlineCamera.taking || !video.srcObject || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+    clearTimeout(inlineCamera.timer);
+    if (!inlineCamera.ready) recordPicker(inlineCamera.mode, 'camera_ready');
+    inlineCamera.ready = true;
+    els.aicInlineCameraShot.disabled = false;
+    els.aicInlineCameraStatus.textContent = '预览只在本机显示。拍下后先添加到草稿，不会自动上传。';
+  }
+
+  async function openInlineCamera() {
+    if (!pickerMode || inlineCamera || !isUnlocked() || pickerShouldDisable(pickerMode, true)) return;
+    const mode = pickerMode;
+    const attempt = { mode, timer: 0, ready: false, taking: false, failed: false };
+    inlineCamera = attempt;
+    recordPicker(mode, 'camera_request');
+    els.aicInlineCamera.hidden = false;
+    els.aicInlineCamera.parentElement.classList.add('is-camera-active');
+    els.aicInlineCameraStatus.textContent = '正在请求相机权限…';
+    const media = navigator.mediaDevices;
+    if (!window.isSecureContext || typeof media?.getUserMedia !== 'function') {
+      failInlineCamera(attempt, 'unavailable', '当前打开方式不支持应用内拍照。');
+      return;
+    }
+    // An OS permission prompt may remain pending. Let the UI recover, and stop any late stream.
+    attempt.timer = setTimeout(() => failInlineCamera(attempt, 'timeout', '未能及时打开相机，请检查相机权限。'), 20000);
+    try {
+      const stream = await media.getUserMedia({ audio: false, video: {
+        facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1600 },
+      } });
+      if (inlineCamera !== attempt || attempt.failed || !isUnlocked() || document.hidden) {
+        stopCameraStream(stream);
+        if (inlineCamera === attempt && !attempt.failed) closeInlineCamera();
+        return;
+      }
+      const video = els.aicInlineCameraVideo;
+      stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+        failInlineCamera(attempt, 'ended', '相机预览已中断。');
+      }, { once: true }));
+      video.srcObject = stream;
+      els.aicInlineCameraPreview.hidden = false;
+      await video.play();
+      if (inlineCamera === attempt) updateCameraReadiness();
+    } catch (err) {
+      if (inlineCamera !== attempt || attempt.failed) return;
+      if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') {
+        failInlineCamera(attempt, 'permission', '当前应用未获得相机权限，请检查浏览器和系统的相机权限。');
+      } else if (err?.name === 'NotFoundError') {
+        failInlineCamera(attempt, 'not_found', '没有找到可用相机。');
+      } else {
+        failInlineCamera(attempt, 'start', '相机未能启动，可能正在被其他应用使用。');
+      }
+    }
+  }
+
+  async function takeInlinePhoto() {
+    const attempt = inlineCamera;
+    const video = els.aicInlineCameraVideo;
+    if (!attempt?.ready || attempt.failed || attempt.taking || els.aicInlineCameraShot.disabled || !isUnlocked()) return;
+    attempt.taking = true;
+    els.aicInlineCameraShot.disabled = true;
+    const canvas = document.createElement('canvas');
+    try {
+      const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
+      releaseInlinePreview();
+      els.aicInlineCameraStatus.textContent = '正在添加照片…';
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+      if (inlineCamera !== attempt || !isUnlocked()) return;
+      if (!blob) throw new Error('Photo encoding failed');
+      recordPicker(attempt.mode, 'camera_frame');
+      const added = await (attempt.mode === 'chat' ? addChatImages([blob]) : addCaptureImages([blob]));
+      if (inlineCamera !== attempt) return;
+      if (added) closePicker();
+      else failInlineCamera(attempt, 'prepare', '照片未能添加。');
+    } catch (_) {
+      failInlineCamera(attempt, 'frame', '没能保存相机画面。');
+    } finally {
+      canvas.width = canvas.height = 1;
+    }
   }
 
   async function copyPickerDiagnostics() {
@@ -1313,6 +1469,15 @@
       opener.focus({ preventScroll: true });
     });
     els.aicPickerDiagnostic.addEventListener('click', copyPickerDiagnostics);
+    els.aicInlineCameraOpen.addEventListener('click', openInlineCamera);
+    els.aicInlineCameraBack.addEventListener('click', () => closeInlineCamera({ returnToPicker: true }));
+    els.aicInlineCameraShot.addEventListener('click', takeInlinePhoto);
+    els.aicInlineCameraVideo.addEventListener('loadeddata', updateCameraReadiness);
+    els.aicInlineCameraVideo.addEventListener('playing', updateCameraReadiness);
+    window.addEventListener('pagehide', () => closeInlineCamera());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && els.aicInlineCameraVideo.srcObject) closeInlineCamera();
+    });
     bindNativePicker(els.aicPhotoInput, 'photo');
     bindNativePicker(els.aicCameraInput, 'camera');
     els.aicImageList.addEventListener('click', (e) => {
@@ -1478,6 +1643,7 @@
       if (state.open) renderModalAuth();
       if (!isUnlocked()) {
         state.abortCtrl?.abort();
+        resetKeyboardFallback();
         closePicker();
         pickerEvents.length = 0;
         clearChatImages();
