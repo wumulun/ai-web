@@ -11,7 +11,10 @@
   const STORAGE_API_URL = 'aiweb_vault_api_url_v1';
   const STORAGE_TOKEN_LOCAL = 'aiweb_vault_token_local_v1';
   const STORAGE_TOKEN_SESSION = 'aiweb_vault_token_session_v1';
+  const STORAGE_PINS_LOCAL = 'aiweb_radar_pins_v1';
+  const STORAGE_FOCUS_OPEN = 'aiweb_radar_focus_open_v1';
   const DEFAULT_API_URL = 'https://43.134.213.133';
+  const MAX_PINS = 8;
 
   const HORIZON_CLS = {
     long: 'hz-long',
@@ -38,19 +41,34 @@
     error: 5,
   };
 
+  function loadLocalPins() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_PINS_LOCAL) || '[]');
+      return Array.isArray(raw) ? raw.slice(0, MAX_PINS) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalPins(pins) {
+    try { localStorage.setItem(STORAGE_PINS_LOCAL, JSON.stringify((pins || []).slice(0, MAX_PINS))); } catch (_) {}
+  }
+
   const state = {
     initialized: false,
-    mode: 'board', // 'board' | 'radar'
+    mode: 'radar', // 'radar' (default) | 'board'
     loadedPublic: false,
     loadedCustom: false,
     isLoading: false,
     isRefreshing: false,
     customDrawerOpen: false,
+    focusOpen: localStorage.getItem(STORAGE_FOCUS_OPEN) !== '0',
     apiUrl: DEFAULT_API_URL,
     token: '',
     publicSignals: [],
     customSignals: [],
     customWatchlist: [],
+    pinnedAssets: loadLocalPins(), // [{ asset_id, pullback_pct }]
     groups: [],
     macro: null,
     etfPulse: null,
@@ -59,6 +77,18 @@
     lastRefreshedAt: '',
     typeFilter: 'all', // all | opportunity | left_watch | risk | neutral
     groupFilter: 'all',
+    // Standalone BOLL K-Line modal state
+    rkAsset: null,
+    rkTf: 'daily',
+    rkShowBoll: true,
+    rkBars: [],
+    rkBoll: null,
+    rkHoverIdx: -1,
+    rkGeom: null,
+    rkHistoryPushed: false,
+    rkReqSeq: 0,
+    pinHistoryPushed: false,
+    rulesHistoryPushed: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -68,9 +98,11 @@
     const ids = [
       'markets-mode-board', 'markets-mode-radar', 'markets-board-view', 'markets-radar-view',
       'radar-active-count', 'radar-quick-meta',
-      'radar-focus-headline', 'radar-focus-bullets',
+      'radar-focus-toggle', 'radar-focus-body', 'radar-focus-headline',
+      'radar-focus-attitude', 'radar-focus-actions', 'radar-focus-gaps',
       'radar-gate-pill', 'radar-gate-summary',
       'radar-vix-chip', 'radar-hs300-chip', 'radar-spx-chip', 'radar-updated-chip',
+      'radar-pinned-count', 'radar-pinned-grid', 'btn-radar-manage-pins',
       'radar-pulse-badge', 'radar-pulse-summary', 'radar-pulse-date', 'radar-pulse-grid',
       'btn-radar-rules', 'btn-radar-custom', 'radar-custom-count', 'btn-radar-refresh',
       'radar-toast', 'radar-custom-drawer', 'radar-custom-hint', 'btn-radar-goto-vault',
@@ -79,6 +111,13 @@
       'radar-type-tabs', 'radar-group-chips', 'radar-cards-list',
       'cnt-st-all', 'cnt-st-opportunity', 'cnt-st-left_watch', 'cnt-st-risk', 'cnt-st-neutral',
       'radar-rules-modal', 'radar-rules-backdrop', 'radar-rules-close', 'radar-rules-subtitle', 'radar-rules-body',
+      // Standalone BOLL K-Line modal
+      'radar-kline-modal', 'rk-backdrop', 'rk-close', 'rk-title', 'rk-code', 'rk-subtitle',
+      'rk-tf-daily', 'rk-tf-weekly', 'rk-boll-toggle',
+      'rk-m-pctb', 'rk-m-bw', 'rk-m-bands', 'rk-m-vol',
+      'rk-stage', 'radar-kline-canvas', 'rk-status', 'rk-tooltip',
+      // Pin manager modal
+      'radar-pin-modal', 'rpin-backdrop', 'rpin-close', 'rpin-list', 'rpin-selected-hint', 'rpin-save-btn',
     ];
     ids.forEach((id) => {
       const key = id.replace(/[-_]([a-z])/g, (_, c) => c.toUpperCase());
@@ -227,27 +266,79 @@
       if (!state.loadedPublic) loadPublicSignals();
       else renderAll();
       if (state.token && !state.loadedCustom) loadCustomWatchlist();
-    } else if (window.MarketApp && typeof window.MarketApp.redraw === 'function') {
-      requestAnimationFrame(() => window.MarketApp.redraw());
+    } else if (window.MarketApp) {
+      if (typeof window.MarketApp.activateBoard === 'function') window.MarketApp.activateBoard();
+      else if (typeof window.MarketApp.redraw === 'function') requestAnimationFrame(() => window.MarketApp.redraw());
     }
   }
 
   function renderTodayFocus() {
     const tf = state.todayFocus;
+    if (els.radarFocusBody) els.radarFocusBody.hidden = !state.focusOpen;
+    if (els.radarFocusToggle) els.radarFocusToggle.setAttribute('aria-expanded', String(state.focusOpen));
     if (els.radarFocusHeadline) {
       els.radarFocusHeadline.textContent = tf?.headline || '风险门检测中';
     }
-    if (els.radarFocusBullets) {
-      const bullets = Array.isArray(tf?.bullets) ? tf.bullets : [];
-      if (bullets.length === 0) {
-        els.radarFocusBullets.innerHTML = '<li>暂无重点异动，维持常规观察</li>';
+    if (els.radarFocusAttitude) {
+      els.radarFocusAttitude.textContent = tf?.attitude || (tf?.bullets?.[0]?.text || '加载信号后自动生成 30 秒极简定性。');
+    }
+    if (els.radarFocusActions) {
+      const actions = Array.isArray(tf?.actions) && tf.actions.length > 0
+        ? tf.actions
+        : (Array.isArray(tf?.bullets) ? tf.bullets.map((b) => ({ tier: b.kind === 'opp' ? 'focus' : b.kind === 'risk' ? 'hold' : 'watch', label: b.kind === 'opp' ? '重点关注' : b.kind === 'risk' ? '暂不行动' : '可以观察', text: b.text })) : []);
+      if (actions.length === 0) {
+        els.radarFocusActions.innerHTML = '<li><span class="rf-tier t-watch">可以观察</span><span>暂无重点异动，维持常规观察</span></li>';
       } else {
-        els.radarFocusBullets.innerHTML = bullets
-          .slice(0, 3)
-          .map((b) => `<li class="rf-${escapeHtml(b.kind || 'neutral')}">${escapeHtml(b.text)}</li>`)
+        els.radarFocusActions.innerHTML = actions
+          .slice(0, 5)
+          .map((a) => `<li><span class="rf-tier t-${escapeHtml(a.tier || 'watch')}">${escapeHtml(a.label || '观察')}</span><span>${escapeHtml(a.text)}</span></li>`)
           .join('');
       }
     }
+    if (els.radarFocusGaps) {
+      els.radarFocusGaps.textContent = tf?.gateGaps || 'PE/PB 估值分位暂缺公开直连，需人工核验。';
+    }
+  }
+
+  function renderPinnedSection() {
+    if (!els.radarPinnedGrid) return;
+    const all = getAllSignals();
+    const sigMap = new Map(all.map((s) => [s.asset_id, s]));
+    const activePins = state.pinnedAssets.filter((p) => p && p.asset_id);
+    if (els.radarPinnedCount) els.radarPinnedCount.textContent = `${activePins.length}/${MAX_PINS}`;
+    if (activePins.length === 0) {
+      els.radarPinnedGrid.innerHTML = '<div class="radar-pinned-empty">点击右上角「管理置顶」勾选最多 8 只核心标的，可设回调观察阈值。</div>';
+      return;
+    }
+    els.radarPinnedGrid.innerHTML = activePins
+      .map((pin) => {
+        const sig = sigMap.get(pin.asset_id);
+        if (!sig) return '';
+        const dd = sig.drawdown_20d_pct !== null && sig.drawdown_20d_pct !== undefined && Number.isFinite(Number(sig.drawdown_20d_pct))
+          ? Number(sig.drawdown_20d_pct)
+          : null;
+        const thr = Number(pin.pullback_pct) > 0 ? Number(pin.pullback_pct) : 0;
+        const triggered = thr > 0 && dd !== null && dd <= -thr;
+        const chg = Number(sig.change_pct);
+        const chgCls = !Number.isFinite(chg) || chg === 0 ? 'is-flat' : chg > 0 ? 'is-up' : 'is-down';
+        return `
+          <button type="button" class="radar-pin-tile ${triggered ? 'is-triggered' : ''}" data-open-kline="${escapeHtml(sig.asset_id)}">
+            <div class="rpt-top">
+              <strong>${escapeHtml(sig.name)}</strong>
+              <span class="rpt-chg tabular ${chgCls}">${Number.isFinite(chg) ? `${chg > 0 ? '+' : ''}${chg.toFixed(2)}%` : '--'}</span>
+            </div>
+            <div class="rpt-mid tabular">
+              <span>${fmtPrice(sig.close_price)}</span>
+              <span>%B ${fmtPctBText(sig.daily_pct_b)}</span>
+            </div>
+            <div class="rpt-bot tabular">
+              <span>20日回撤 ${dd !== null ? `${dd.toFixed(1)}%` : '--'}</span>
+              ${triggered ? `<span class="rpt-alert-badge">触发回调观察(-${thr}%)</span>` : thr > 0 ? `<span class="rpt-thr">阈值 -${thr}%</span>` : ''}
+            </div>
+          </button>
+        `;
+      })
+      .join('') || '<div class="radar-pinned-empty">正在等待信号数据加载...</div>';
   }
 
   function renderEtfPulse() {
@@ -638,10 +729,12 @@
   function renderAll() {
     renderTodayFocus();
     renderMacroBanner();
+    renderPinnedSection();
     renderEtfPulse();
     renderCountsAndFilters();
     renderCards();
     renderCustomDrawer();
+    window.AiCore?.refreshCockpit?.();
   }
 
   async function loadPublicSignals() {
@@ -773,6 +866,416 @@
     if (els.radarRulesModal) els.radarRulesModal.hidden = true;
   }
 
+  // =========================================================================
+  // Core Pinned Watchlist Manager Modal
+  // =========================================================================
+
+  function renderPinModalList() {
+    if (!els.rpinList) return;
+    const all = getAllSignals();
+    const pinMap = new Map(state.pinnedAssets.map((p) => [p.asset_id, p]));
+    const selectedCount = state.pinnedAssets.filter((p) => p && p.asset_id).length;
+    if (els.rpinSelectedHint) els.rpinSelectedHint.textContent = `已选 ${selectedCount} / ${MAX_PINS}`;
+    els.rpinList.innerHTML = all
+      .map((sig) => {
+        const curPin = pinMap.get(sig.asset_id);
+        const checked = Boolean(curPin);
+        const thr = curPin && Number(curPin.pullback_pct) > 0 ? String(curPin.pullback_pct) : '';
+        return `
+          <div class="rpin-row ${checked ? 'is-checked' : ''}" data-pin-row="${escapeHtml(sig.asset_id)}">
+            <label class="rpin-check">
+              <input type="checkbox" data-pin-chk="${escapeHtml(sig.asset_id)}" ${checked ? 'checked' : ''} />
+              <span class="rpin-name"><strong>${escapeHtml(sig.name)}</strong><small>${escapeHtml(sig.display_code || sig.code)}</small></span>
+            </label>
+            <input class="rpin-thr-input tabular" type="number" min="0" max="50" step="0.5" placeholder="回调%" value="${escapeHtml(thr)}" data-pin-thr="${escapeHtml(sig.asset_id)}" aria-label="回调观察阈值百分比" />
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openPinModal() {
+    if (!els.radarPinModal) return;
+    renderPinModalList();
+    els.radarPinModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (!state.pinHistoryPushed) {
+      try { history.pushState({ aiwebModal: 'radar-pin' }, ''); state.pinHistoryPushed = true; } catch (_) {}
+    }
+  }
+
+  function closePinModal(fromPopState = false) {
+    if (!els.radarPinModal || els.radarPinModal.hidden) return;
+    els.radarPinModal.hidden = true;
+    document.body.style.overflow = '';
+    if (state.pinHistoryPushed && !fromPopState) {
+      state.pinHistoryPushed = false;
+      try { if (history.state && history.state.aiwebModal === 'radar-pin') history.back(); } catch (_) {}
+    } else if (fromPopState) {
+      state.pinHistoryPushed = false;
+    }
+  }
+
+  async function savePinnedAssetsFromModal() {
+    if (!els.rpinList) return;
+    const nextPins = [];
+    els.rpinList.querySelectorAll('[data-pin-chk]:checked').forEach((chk) => {
+      const id = chk.dataset.pinChk;
+      const thrEl = els.rpinList.querySelector(`[data-pin-thr="${id}"]`);
+      const thrVal = Number(thrEl?.value || 0);
+      nextPins.push({ asset_id: id, pullback_pct: Number.isFinite(thrVal) && thrVal > 0 ? Math.min(50, thrVal) : 0 });
+    });
+    if (nextPins.length > MAX_PINS) {
+      showToast(`最多只能置顶 ${MAX_PINS} 只核心标的`, true);
+      return;
+    }
+    state.pinnedAssets = nextPins;
+    saveLocalPins(nextPins);
+    if (window.VaultApp?.saveSettingsPatch) {
+      await window.VaultApp.saveSettingsPatch({ pinned_radar_assets: nextPins }).catch(() => {});
+    }
+    renderPinnedSection();
+    closePinModal(false);
+    showToast(`已保存 ${nextPins.length} 只核心置顶标的`);
+  }
+
+  // =========================================================================
+  // Standalone BOLL(20,2) K-Line Overlay Modal (preserves exact scroll position)
+  // =========================================================================
+
+  function computeBollSeries(bars, period = 20, mult = 2) {
+    const n = bars.length;
+    const upper = new Array(n).fill(null);
+    const mid = new Array(n).fill(null);
+    const lower = new Array(n).fill(null);
+    const pctB = new Array(n).fill(null);
+    const bw = new Array(n).fill(null);
+    for (let i = period - 1; i < n; i++) {
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += bars[j].close;
+      const ma = sum / period;
+      let variance = 0;
+      for (let j = i - period + 1; j <= i; j++) {
+        const d = bars[j].close - ma;
+        variance += d * d;
+      }
+      const sd = Math.sqrt(variance / period);
+      const u = ma + mult * sd;
+      const l = ma - mult * sd;
+      mid[i] = ma;
+      upper[i] = u;
+      lower[i] = l;
+      pctB[i] = u > l ? (bars[i].close - l) / (u - l) : 0.5;
+      bw[i] = ma > 0 ? ((u - l) / ma) * 100 : 0;
+    }
+    return { upper, mid, lower, pctB, bw };
+  }
+
+  function updateRkMetrics() {
+    const bars = state.rkBars || [];
+    const boll = state.rkBoll;
+    const n = bars.length;
+    if (n === 0 || !boll) {
+      if (els.rkMPctb) els.rkMPctb.textContent = '--';
+      if (els.rkMBw) els.rkMBw.textContent = '--';
+      if (els.rkMBands) els.rkMBands.textContent = '--';
+      if (els.rkMVol) els.rkMVol.textContent = '--';
+      return;
+    }
+    const last = n - 1;
+    const pB = boll.pctB[last];
+    const bW = boll.bw[last];
+    if (els.rkMPctb) els.rkMPctb.textContent = pB !== null ? `${(pB * 100).toFixed(1)}%` : '--';
+    if (els.rkMBw) els.rkMBw.textContent = bW !== null ? `${bW.toFixed(2)}%` : '--';
+    if (els.rkMBands) {
+      els.rkMBands.textContent = boll.upper[last] !== null
+        ? `${fmtPrice(boll.upper[last])}/${fmtPrice(boll.mid[last])}/${fmtPrice(boll.lower[last])}`
+        : '--';
+    }
+    let vSum = 0;
+    let vCnt = 0;
+    for (let j = Math.max(0, last - 20); j < last; j++) {
+      if (bars[j].volume > 0) { vSum += bars[j].volume; vCnt++; }
+    }
+    const vr = vCnt > 0 && bars[last].volume > 0 ? bars[last].volume / (vSum / vCnt) : null;
+    if (els.rkMVol) els.rkMVol.textContent = vr !== null ? `${vr.toFixed(2)}×` : '--';
+  }
+
+  function drawRkChart() {
+    const canvas = els.radarKlineCanvas;
+    const stage = els.rkStage;
+    const bars = state.rkBars || [];
+    if (!canvas || !stage || bars.length === 0) return;
+
+    const rect = stage.getBoundingClientRect();
+    const W = Math.max(260, Math.floor(rect.width));
+    const H = Math.max(200, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${H}px`;
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const cs = getComputedStyle(document.documentElement);
+    const upColor = cs.getPropertyValue('--up').trim() || '#ef4444';
+    const downColor = cs.getPropertyValue('--down').trim() || '#10b981';
+    const accentColor = cs.getPropertyValue('--md-primary').trim() || '#60a5fa';
+    const textMuted = cs.getPropertyValue('--md-on-surface-variant').trim() || '#94a3b8';
+    const textMain = cs.getPropertyValue('--md-on-surface').trim() || '#e2e8f0';
+    const gridColor = cs.getPropertyValue('--grid-line').trim() || 'rgba(148,163,184,0.12)';
+
+    const viewBars = bars.slice(-70);
+    const offsetIdx = bars.length - viewBars.length;
+    const n = viewBars.length;
+    const pad = { top: 14, right: 56, bottom: 24, left: 8 };
+    const plotW = W - pad.left - pad.right;
+    const totalH = H - pad.top - pad.bottom;
+    const priceH = totalH * 0.78;
+    const volTop = pad.top + priceH + 8;
+    const volH = totalH - priceH - 8;
+
+    let minP = Infinity;
+    let maxP = -Infinity;
+    const boll = state.rkShowBoll ? state.rkBoll : null;
+    for (let i = 0; i < n; i++) {
+      const b = viewBars[i];
+      if (b.low < minP) minP = b.low;
+      if (b.high > maxP) maxP = b.high;
+      if (boll) {
+        const gi = offsetIdx + i;
+        if (boll.upper[gi] !== null && boll.upper[gi] > maxP) maxP = boll.upper[gi];
+        if (boll.lower[gi] !== null && boll.lower[gi] < minP) minP = boll.lower[gi];
+      }
+    }
+    if (!Number.isFinite(minP) || maxP <= minP) { minP = 0; maxP = 1; }
+    const padP = (maxP - minP) * 0.08;
+    minP -= padP;
+    maxP += padP;
+
+    const mapX = (i) => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+    const mapY = (p) => pad.top + ((maxP - p) / (maxP - minP)) * priceH;
+    state.rkGeom = { pad, plotW, n, offsetIdx, viewBars };
+
+    // Grid & Y labels
+    ctx.font = '10.5px ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (let g = 0; g <= 4; g++) {
+      const ratio = g / 4;
+      const y = pad.top + ratio * priceH;
+      const val = maxP - ratio * (maxP - minP);
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(W - pad.right, y);
+      ctx.stroke();
+      ctx.fillStyle = textMuted;
+      ctx.fillText(fmtPrice(val), W - pad.right + 5, y);
+    }
+
+    // X labels
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const ticks = Math.min(4, n);
+    for (let t = 0; t < ticks; t++) {
+      const idx = ticks === 1 ? 0 : Math.round((t / (ticks - 1)) * (n - 1));
+      const x = mapX(idx);
+      ctx.fillStyle = textMuted;
+      ctx.fillText((viewBars[idx].date || '').slice(5), Math.max(pad.left + 18, Math.min(W - pad.right - 18, x)), H - pad.bottom + 7);
+    }
+
+    // Volume bars
+    const maxVol = Math.max(1e-9, ...viewBars.map((b) => b.volume || 0));
+    const barW = Math.max(1.5, Math.min(8, (plotW / n) * 0.65));
+    viewBars.forEach((b, i) => {
+      if (!b.volume) return;
+      const h = Math.max(1, (b.volume / maxVol) * (volH - 1));
+      ctx.fillStyle = b.close >= b.open ? upColor : downColor;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(mapX(i) - barW / 2, volTop + volH - h, barW, h);
+    });
+    ctx.globalAlpha = 1;
+
+    // BOLL channel & bands
+    if (boll) {
+      let firstIdx = -1;
+      for (let i = 0; i < n; i++) {
+        if (boll.upper[offsetIdx + i] !== null) { firstIdx = i; break; }
+      }
+      if (firstIdx >= 0) {
+        ctx.save();
+        ctx.beginPath();
+        for (let i = firstIdx; i < n; i++) {
+          const x = mapX(i);
+          const y = mapY(boll.upper[offsetIdx + i]);
+          if (i === firstIdx) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        for (let i = n - 1; i >= firstIdx; i--) {
+          ctx.lineTo(mapX(i), mapY(boll.lower[offsetIdx + i]));
+        }
+        ctx.closePath();
+        ctx.fillStyle = accentColor;
+        ctx.globalAlpha = 0.09;
+        ctx.fill();
+        ctx.restore();
+
+        const drawBand = (arr, color, width, dash = []) => {
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          if (dash.length) ctx.setLineDash(dash);
+          ctx.beginPath();
+          let started = false;
+          for (let i = firstIdx; i < n; i++) {
+            const v = arr[offsetIdx + i];
+            if (v === null) continue;
+            const x = mapX(i);
+            const y = mapY(v);
+            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawBand(boll.upper, '#f59e0b', 1.25, [4, 3]);
+        drawBand(boll.mid, accentColor, 1.5);
+        drawBand(boll.lower, '#14b8a6', 1.25, [4, 3]);
+      }
+    }
+
+    // Candlesticks
+    const cW = Math.max(2, Math.min(9, (plotW / n) * 0.66));
+    viewBars.forEach((b, i) => {
+      const x = mapX(i);
+      const col = b.close >= b.open ? upColor : downColor;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x, mapY(b.high));
+      ctx.lineTo(x, mapY(b.low));
+      ctx.stroke();
+      const top = Math.min(mapY(b.open), mapY(b.close));
+      const h = Math.max(1.5, Math.abs(mapY(b.close) - mapY(b.open)));
+      ctx.fillStyle = col;
+      ctx.fillRect(x - cW / 2, top, cW, h);
+    });
+
+    // Crosshair
+    if (state.rkHoverIdx >= 0 && state.rkHoverIdx < n) {
+      const b = viewBars[state.rkHoverIdx];
+      const cx = mapX(state.rkHoverIdx);
+      const cy = mapY(b.close);
+      ctx.save();
+      ctx.strokeStyle = textMain;
+      ctx.globalAlpha = 0.35;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(cx, pad.top);
+      ctx.lineTo(cx, volTop + volH);
+      ctx.moveTo(pad.left, cy);
+      ctx.lineTo(W - pad.right, cy);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function handleRkPointer(clientX) {
+    if (!state.rkGeom || !els.rkStage || !els.rkTooltip) return;
+    const rect = els.rkStage.getBoundingClientRect();
+    const { pad, plotW, n, offsetIdx, viewBars } = state.rkGeom;
+    const ratio = (clientX - rect.left - pad.left) / plotW;
+    if (ratio < -0.02 || ratio > 1.02) {
+      state.rkHoverIdx = -1;
+      els.rkTooltip.hidden = true;
+      drawRkChart();
+      return;
+    }
+    const idx = Math.max(0, Math.min(n - 1, Math.round(ratio * (n - 1))));
+    state.rkHoverIdx = idx;
+    drawRkChart();
+    const b = viewBars[idx];
+    const gi = offsetIdx + idx;
+    const bo = state.rkBoll;
+    const hasB = bo && bo.upper[gi] !== null;
+    els.rkTooltip.innerHTML =
+      `<strong>${escapeHtml(b.date)}</strong>` +
+      `<span>开 ${fmtPrice(b.open)} · 收 ${fmtPrice(b.close)}</span>` +
+      `<span>高 ${fmtPrice(b.high)} · 低 ${fmtPrice(b.low)}</span>` +
+      (hasB ? `<span>%B ${(bo.pctB[gi] * 100).toFixed(1)}% · BW ${bo.bw[gi].toFixed(2)}%</span>` : '');
+    els.rkTooltip.hidden = false;
+    els.rkTooltip.style.left = ratio < 0.5 ? 'auto' : '10px';
+    els.rkTooltip.style.right = ratio < 0.5 ? '62px' : 'auto';
+  }
+
+  async function loadRkKline(tf) {
+    if (!state.rkAsset) return;
+    state.rkTf = tf === 'weekly' ? 'weekly' : 'daily';
+    if (els.rkTfDaily) els.rkTfDaily.classList.toggle('active', state.rkTf === 'daily');
+    if (els.rkTfWeekly) els.rkTfWeekly.classList.toggle('active', state.rkTf === 'weekly');
+    if (els.rkStatus) {
+      els.rkStatus.hidden = false;
+      els.rkStatus.textContent = '正在加载 K线...';
+    }
+    const seq = ++state.rkReqSeq;
+    try {
+      const data = await apiFetch(`/api/signals/kline/${encodeURIComponent(state.rkAsset.asset_id)}?tf=${state.rkTf}`);
+      if (seq !== state.rkReqSeq) return;
+      state.rkBars = Array.isArray(data.bars) ? data.bars : [];
+      state.rkBoll = computeBollSeries(state.rkBars, 20, 2);
+      state.rkHoverIdx = -1;
+      if (els.rkTooltip) els.rkTooltip.hidden = true;
+      if (els.rkStatus) els.rkStatus.hidden = state.rkBars.length > 0;
+      if (state.rkBars.length === 0 && els.rkStatus) els.rkStatus.textContent = '暂无足够 K线数据';
+      if (els.rkSubtitle) {
+        els.rkSubtitle.textContent = `${state.rkTf === 'weekly' ? '周K' : '日K'} · ${data.bar_status === 'intraday' ? '未收盘观察' : '完整收盘口径'} · ${state.rkBars.length} 根样本`;
+      }
+      updateRkMetrics();
+      requestAnimationFrame(drawRkChart);
+    } catch (err) {
+      if (seq !== state.rkReqSeq) return;
+      if (els.rkStatus) {
+        els.rkStatus.hidden = false;
+        els.rkStatus.textContent = `加载失败：${err.message}`;
+      }
+    }
+  }
+
+  function openKlineModal(sig) {
+    if (!sig || !els.radarKlineModal) return;
+    state.rkAsset = sig;
+    state.rkShowBoll = true;
+    if (els.rkTitle) els.rkTitle.textContent = sig.name;
+    if (els.rkCode) els.rkCode.textContent = sig.display_code || sig.code;
+    if (els.rkSubtitle) els.rkSubtitle.textContent = `${sig.signal_label || '区间运行'} · BOLL(20, 2)`;
+    if (els.rkBollToggle) {
+      els.rkBollToggle.classList.add('accent-chip');
+      els.rkBollToggle.setAttribute('aria-pressed', 'true');
+    }
+    els.radarKlineModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (!state.rkHistoryPushed) {
+      try { history.pushState({ aiwebModal: 'radar-kline' }, ''); state.rkHistoryPushed = true; } catch (_) {}
+    }
+    loadRkKline('daily');
+  }
+
+  function closeKlineModal(fromPopState = false) {
+    if (!els.radarKlineModal || els.radarKlineModal.hidden) return;
+    els.radarKlineModal.hidden = true;
+    document.body.style.overflow = '';
+    if (els.rkTooltip) els.rkTooltip.hidden = true;
+    if (state.rkHistoryPushed && !fromPopState) {
+      state.rkHistoryPushed = false;
+      try { if (history.state && history.state.aiwebModal === 'radar-kline') history.back(); } catch (_) {}
+    } else if (fromPopState) {
+      state.rkHistoryPushed = false;
+    }
+  }
+
   function bindEvents() {
     if (els.marketsModeBoard) els.marketsModeBoard.addEventListener('click', () => setMode('board'));
     if (els.marketsModeRadar) els.marketsModeRadar.addEventListener('click', () => setMode('radar'));
@@ -780,6 +1283,79 @@
     if (els.btnRadarRules) els.btnRadarRules.addEventListener('click', openRulesModal);
     if (els.radarRulesClose) els.radarRulesClose.addEventListener('click', closeRulesModal);
     if (els.radarRulesBackdrop) els.radarRulesBackdrop.addEventListener('click', closeRulesModal);
+
+    if (els.radarFocusToggle) {
+      els.radarFocusToggle.addEventListener('click', () => {
+        state.focusOpen = !state.focusOpen;
+        localStorage.setItem(STORAGE_FOCUS_OPEN, state.focusOpen ? '1' : '0');
+        renderTodayFocus();
+      });
+    }
+
+    if (els.btnRadarManagePins) els.btnRadarManagePins.addEventListener('click', openPinModal);
+    if (els.rpinClose) els.rpinClose.addEventListener('click', () => closePinModal(false));
+    if (els.rpinBackdrop) els.rpinBackdrop.addEventListener('click', () => closePinModal(false));
+    if (els.rpinSaveBtn) els.rpinSaveBtn.addEventListener('click', savePinnedAssetsFromModal);
+    if (els.rpinList) {
+      els.rpinList.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-pin-chk]');
+        if (!chk) return;
+        const checked = els.rpinList.querySelectorAll('[data-pin-chk]:checked');
+        if (checked.length > MAX_PINS) {
+          chk.checked = false;
+          showToast(`最多选择 ${MAX_PINS} 只核心置顶标的`, true);
+          return;
+        }
+        const row = chk.closest('.rpin-row');
+        if (row) row.classList.toggle('is-checked', chk.checked);
+        if (els.rpinSelectedHint) els.rpinSelectedHint.textContent = `已选 ${checked.length} / ${MAX_PINS}`;
+      });
+    }
+    if (els.radarPinnedGrid) {
+      els.radarPinnedGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-kline]');
+        if (!btn) return;
+        const sig = getAllSignals().find((s) => s.asset_id === btn.dataset.openKline);
+        if (sig) openKlineModal(sig);
+      });
+    }
+
+    // Standalone BOLL K-Line modal controls
+    if (els.rkClose) els.rkClose.addEventListener('click', () => closeKlineModal(false));
+    if (els.rkBackdrop) els.rkBackdrop.addEventListener('click', () => closeKlineModal(false));
+    if (els.rkTfDaily) els.rkTfDaily.addEventListener('click', () => loadRkKline('daily'));
+    if (els.rkTfWeekly) els.rkTfWeekly.addEventListener('click', () => loadRkKline('weekly'));
+    if (els.rkBollToggle) {
+      els.rkBollToggle.addEventListener('click', () => {
+        state.rkShowBoll = !state.rkShowBoll;
+        els.rkBollToggle.classList.toggle('accent-chip', state.rkShowBoll);
+        els.rkBollToggle.setAttribute('aria-pressed', String(state.rkShowBoll));
+        drawRkChart();
+      });
+    }
+    if (els.rkStage) {
+      els.rkStage.addEventListener('mousemove', (e) => handleRkPointer(e.clientX));
+      els.rkStage.addEventListener('mouseleave', () => {
+        state.rkHoverIdx = -1;
+        if (els.rkTooltip) els.rkTooltip.hidden = true;
+        drawRkChart();
+      });
+      els.rkStage.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) handleRkPointer(e.touches[0].clientX);
+      }, { passive: true });
+      els.rkStage.addEventListener('touchend', () => {
+        state.rkHoverIdx = -1;
+        if (els.rkTooltip) els.rkTooltip.hidden = true;
+        drawRkChart();
+      });
+    }
+    window.addEventListener('popstate', () => {
+      if (els.radarKlineModal && !els.radarKlineModal.hidden) closeKlineModal(true);
+      if (els.radarPinModal && !els.radarPinModal.hidden) closePinModal(true);
+    });
+    window.addEventListener('resize', () => {
+      if (els.radarKlineModal && !els.radarKlineModal.hidden) drawRkChart();
+    });
 
     if (els.btnRadarCustom) {
       els.btnRadarCustom.addEventListener('click', () => {
@@ -830,10 +1406,7 @@
         if (kBtn) {
           const assetId = kBtn.dataset.openKline;
           const sig = getAllSignals().find((s) => s.asset_id === assetId);
-          if (sig && window.MarketApp && typeof window.MarketApp.openRadarAsset === 'function') {
-            setMode('board');
-            window.MarketApp.openRadarAsset(sig, 'daily');
-          }
+          if (sig) openKlineModal(sig);
         }
       });
     }
@@ -856,9 +1429,20 @@
       }
     });
 
+    window.addEventListener('aiweb:vault-snapshot-loaded', (ev) => {
+      const pins = ev?.detail?.settings?.pinned_radar_assets;
+      if (Array.isArray(pins)) {
+        state.pinnedAssets = pins.slice(0, MAX_PINS);
+        saveLocalPins(state.pinnedAssets);
+        renderPinnedSection();
+      }
+    });
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els.radarRulesModal && !els.radarRulesModal.hidden) {
-        closeRulesModal();
+      if (e.key === 'Escape') {
+        if (els.radarKlineModal && !els.radarKlineModal.hidden) closeKlineModal(false);
+        else if (els.radarPinModal && !els.radarPinModal.hidden) closePinModal(false);
+        else if (els.radarRulesModal && !els.radarRulesModal.hidden) closeRulesModal();
       }
     });
   }
@@ -891,8 +1475,22 @@
     if (!state.loadedPublic && !state.isLoading) loadPublicSignals();
   }
 
+  function getSummary() {
+    if (!state.loadedPublic) return null;
+    const all = getAllSignals();
+    return {
+      oppCount: all.filter((s) => s.signal_type === 'opportunity').length,
+      riskCount: all.filter((s) => s.signal_type === 'risk' || s.signal_type === 'risk_high').length,
+      blocked: Boolean(state.macro?.gate_blocked),
+      headline: state.todayFocus?.headline || state.macro?.gate_summary || '',
+    };
+  }
+
   window.SignalRadarApp = {
     setMode,
+    getMode: () => state.mode,
+    getSummary,
+    openKlineModal,
     refresh: handleRefresh,
     loadPublicSignals,
     onMarketsActivated,

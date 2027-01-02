@@ -1978,7 +1978,7 @@
 
   function applyColorScheme(scheme) {
     document.documentElement.setAttribute('data-color-scheme', scheme);
-    els.colorModeLabel.textContent = scheme === 'cn' ? '红涨绿跌' : '绿涨红跌';
+    if (els.colorModeLabel) els.colorModeLabel.textContent = scheme === 'cn' ? '红涨绿跌' : '绿涨红跌';
     localStorage.setItem('mkt_color_scheme', scheme);
     drawDetailChart();
   }
@@ -2082,10 +2082,12 @@
       els.statCountdown.textContent = state.refreshSec > 0 ? `${state.countdown}s 后自动刷新` : '自动刷新已暂停';
     });
 
-    els.btnColorMode.addEventListener('click', () => {
-      const cur = document.documentElement.getAttribute('data-color-scheme');
-      applyColorScheme(cur === 'cn' ? 'intl' : 'cn');
-    });
+    if (els.btnColorMode) {
+      els.btnColorMode.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-color-scheme');
+        applyColorScheme(cur === 'cn' ? 'intl' : 'cn');
+      });
+    }
 
     els.chartStage.addEventListener('mousemove', (e) => handleChartPointer(e.clientX));
     els.chartStage.addEventListener('mouseleave', hideChartHover);
@@ -2121,8 +2123,7 @@
     }, 1000);
   }
 
-  async function activate() {
-    state.isActive = true;
+  async function activateBoard() {
     if (!state.initialized) {
       state.initialized = true;
       applyColorScheme(localStorage.getItem('mkt_color_scheme') || 'cn');
@@ -2142,14 +2143,24 @@
     }
   }
 
+  async function activate() {
+    state.isActive = true;
+    const mode = window.SignalRadarApp?.getMode?.() || 'radar';
+    if (mode === 'board') {
+      await activateBoard();
+    }
+  }
+
   function deactivate() {
     state.isActive = false;
   }
 
   window.MarketApp = {
     activate,
+    activateBoard,
     deactivate,
     redraw: drawDetailChart,
     openRadarAsset,
+    applyColorScheme,
   };
 })();

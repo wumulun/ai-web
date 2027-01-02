@@ -17,6 +17,7 @@
   const STORAGE_LOCAL_READ = 'aiweb_feeds_local_read_v1';
   const STORAGE_HIDDEN_SRC = 'aiweb_feeds_hidden_sources_v1';
   const STORAGE_PIN_PREF = 'aiweb_feeds_pin_v1';
+  const STORAGE_LOW_STIM = 'aiweb_feeds_low_stim_v1';
   const DEFAULT_API_URL = 'https://43.134.213.133';
 
   const CAT_META = {
@@ -34,7 +35,9 @@
     loadedDigests: false,
     isRefreshing: false,
     isGeneratingDigest: false,
-    viewMode: 'stream', // 'stream' | 'digests'
+    viewMode: 'digests', // 'digests' (default) | 'stream'
+    lowStim: localStorage.getItem(STORAGE_LOW_STIM) !== '0',
+    expandAllOnce: false,
     apiUrl: DEFAULT_API_URL,
     token: '',
     publicItems: [],
@@ -66,7 +69,8 @@
       'feeds-mode-stream', 'feeds-mode-digests', 'feeds-digest-count',
       'feeds-stream-view', 'feeds-digests-view',
       'feeds-gen-digest-btn', 'feeds-digests-refresh-btn', 'feeds-digests-list',
-      'feeds-match-count', 'feeds-search', 'feeds-pin-toggle', 'feeds-refresh-btn',
+      'feeds-match-count', 'feeds-search', 'feeds-low-stim-toggle', 'feeds-pin-toggle', 'feeds-refresh-btn',
+      'feeds-calm-footer', 'feeds-calm-sub', 'feeds-expand-all-btn',
       'feeds-auth-pill', 'feeds-meta-bar', 'feeds-toast',
       'feeds-toggle-kw', 'feeds-toggle-rss', 'feeds-kw-count', 'feeds-src-ratio', 'feeds-rss-count',
       'feeds-keywords-drawer', 'feeds-kw-list', 'feeds-kw-form', 'feeds-kw-input', 'feeds-kw-cat', 'feeds-kw-hint',
@@ -344,6 +348,7 @@
       state.digests = Array.isArray(data.digests) ? data.digests : [];
       state.loadedDigests = true;
       renderDigests();
+      window.AiCore?.refreshCockpit?.();
     } catch (err) {
       if (els['feeds-digests-list']) {
         els['feeds-digests-list'].innerHTML = `<div class="feeds-empty is-error">加载简报失败：${escapeHtml(err.message || '网络异常')}</div>`;
@@ -634,7 +639,40 @@
       return;
     }
 
-    els['feeds-list'].innerHTML = filtered
+    const totalFiltered = filtered.length;
+    let displayList = filtered;
+    const applyLowStimCap =
+      state.lowStim &&
+      !state.expandAllOnce &&
+      !q &&
+      !kwFilterLower &&
+      (state.category === 'all' || state.category === 'matched');
+    if (applyLowStimCap) {
+      const matchedFirst = [
+        ...filtered.filter((it) => it._hits.length > 0),
+        ...filtered.filter((it) => it._hits.length === 0),
+      ];
+      displayList = matchedFirst.slice(0, 10);
+    }
+
+    if (els['feeds-calm-footer']) {
+      const showCalm = state.lowStim && totalFiltered > 0 && state.category !== 'bookmarks';
+      els['feeds-calm-footer'].hidden = !showCalm;
+      if (showCalm) {
+        const remaining = totalFiltered - displayList.length;
+        if (els['feeds-calm-sub']) {
+          els['feeds-calm-sub'].textContent = remaining > 0
+            ? `已为你精选 Top ${displayList.length} 条高匹配条目，折叠了其余 ${remaining} 条`
+            : `已全部展示当前 ${totalFiltered} 条核心条目`;
+        }
+        if (els['feeds-expand-all-btn']) {
+          els['feeds-expand-all-btn'].hidden = remaining <= 0;
+          els['feeds-expand-all-btn'].textContent = `展开查看全部资讯（还有 ${remaining} 条）`;
+        }
+      }
+    }
+
+    els['feeds-list'].innerHTML = displayList
       .map((it) => {
         const meta = it.is_custom ? { label: 'RSS', cls: 'fcat-custom' } : (CAT_META[it.category] || CAT_META.other);
         const isBm = Boolean(state.bookmarksMap[it.id]);
@@ -670,6 +708,9 @@
     renderDigests();
     if (els['feeds-pin-toggle']) {
       els['feeds-pin-toggle'].classList.toggle('active', state.pinMatched);
+    }
+    if (els['feeds-low-stim-toggle']) {
+      els['feeds-low-stim-toggle'].classList.toggle('active', state.lowStim);
     }
   }
 
@@ -877,15 +918,26 @@
 
     if (els['feeds-mode-stream']) {
       els['feeds-mode-stream'].addEventListener('click', () => {
-        state.viewMode = 'stream';
-        renderModeView();
+        setViewMode('stream');
       });
     }
     if (els['feeds-mode-digests']) {
       els['feeds-mode-digests'].addEventListener('click', () => {
-        state.viewMode = 'digests';
-        renderModeView();
-        if (!state.loadedDigests) loadDigests(true);
+        setViewMode('digests');
+      });
+    }
+    if (els['feeds-low-stim-toggle']) {
+      els['feeds-low-stim-toggle'].addEventListener('click', () => {
+        state.lowStim = !state.lowStim;
+        state.expandAllOnce = false;
+        localStorage.setItem(STORAGE_LOW_STIM, state.lowStim ? '1' : '0');
+        renderAll();
+      });
+    }
+    if (els['feeds-expand-all-btn']) {
+      els['feeds-expand-all-btn'].addEventListener('click', () => {
+        state.expandAllOnce = true;
+        renderList();
       });
     }
     if (els['feeds-gen-digest-btn']) {
@@ -1233,6 +1285,17 @@
     }
   }
 
+  function setViewMode(mode) {
+    state.viewMode = mode === 'stream' ? 'stream' : 'digests';
+    renderModeView();
+    if (state.viewMode === 'stream') {
+      if (!state.loadedPublic) loadPublicFeeds(true);
+      if (isCloudUnlocked() && !state.loadedPersonal) loadPersonalFeeds();
+    } else if (!state.loadedDigests) {
+      loadDigests(true);
+    }
+  }
+
   function activate() {
     if (!state.initialized) {
       cacheEls();
@@ -1243,18 +1306,24 @@
     state.apiUrl = resolveApiUrl();
     state.token = readToken();
     updateAuthChrome();
-    if (!state.loadedPublic) {
+    if (!state.loadedDigests) {
+      loadDigests(true);
+    }
+    if (state.viewMode === 'stream' && !state.loadedPublic) {
       loadPublicFeeds(true);
     }
-    if (!state.loadedDigests) {
-      loadDigests(false);
-    }
-    if (isCloudUnlocked() && !state.loadedPersonal) {
+    if (isCloudUnlocked() && !state.loadedPersonal && state.viewMode === 'stream') {
       loadPersonalFeeds();
     } else {
       renderAll();
     }
   }
 
-  window.FeedsApp = { activate, reloadAuth };
+  window.FeedsApp = {
+    activate,
+    reloadAuth,
+    setViewMode,
+    getViewMode: () => state.viewMode,
+    getLatestDigest: () => (state.digests && state.digests[0]) || null,
+  };
 })();

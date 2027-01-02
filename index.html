@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-palette="titanium" data-color-scheme="cn">
+<html lang="zh-CN" data-theme="dark" data-palette="titanium" data-color-scheme="cn" data-quiet="0">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AI Assistant · 全球行情与实时情报</title>
-  <meta name="description" content="AI Assistant — 全球核心股指、投资信号雷达、多源实时情报、通用日历工具与个人私密记录空间。" />
+  <title>AI Assistant · 减负型个人决策驾驶舱</title>
+  <meta name="description" content="AI Assistant — 今日驾驶舱、通用工具、投资信号雷达、AI 精选简报与个人私密记录空间。" />
 
-  <!-- Early Theme & Premium Palette Init (prevents FOUC) -->
+  <!-- Early Theme, Palette & Quiet Mode Init (prevents FOUC) -->
   <script>
     (function () {
       try {
@@ -16,6 +16,13 @@
         var savedPal = localStorage.getItem('aiweb_palette_v2');
         if (savedPal && /^(titanium|champagne|dusk|celadon|mono)$/.test(savedPal)) {
           document.documentElement.setAttribute('data-palette', savedPal);
+        }
+        if (localStorage.getItem('aiweb_quiet_mode_v1') === '1') {
+          document.documentElement.setAttribute('data-quiet', '1');
+        }
+        var savedScheme = localStorage.getItem('mkt_color_scheme');
+        if (savedScheme === 'intl' || savedScheme === 'cn') {
+          document.documentElement.setAttribute('data-color-scheme', savedScheme);
         }
       } catch (_) {}
     })();
@@ -31,74 +38,64 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=20" />
+  <link rel="stylesheet" href="./styles.css?v=21" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Global App Header & Primary Tab Navigation -->
     <header class="topbar">
-      <div class="topbar-row-main">
-        <div class="brand-group">
-          <img class="brand-icon-img" src="./icons/icon.svg?v=14" alt="" width="36" height="36" />
-          <div>
+      <div class="topbar-row-main" id="topbar-row-main">
+        <div class="brand-group" id="brand-group">
+          <img class="brand-icon-img" src="./icons/icon.svg?v=14" alt="" width="34" height="34" />
+          <div class="brand-title-wrap">
             <h1 class="brand-title">AI Assistant</h1>
-            <p class="brand-subtitle">全球行情 · 实时情报 · 通用工具 · 个人私密空间</p>
+            <p class="brand-subtitle">今日驾驶舱 · 信号雷达 · AI 简报 · 个人记录</p>
           </div>
+          <button id="btn-feedback" class="topbar-feedback-btn" type="button" title="反馈问题或建议（自动附带当前页签与视口）" aria-label="打开反馈收件箱">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              <line x1="9" y1="9" x2="15" y2="9" />
+              <line x1="9" y1="13" x2="13" y2="13" />
+            </svg>
+            <span class="fb-btn-text">反馈</span>
+            <span class="fb-badge" id="feedback-open-badge" hidden>0</span>
+          </button>
         </div>
 
         <div class="toolbar-actions">
           <div class="live-clock tabular" id="global-clock" title="当前北京时间">--:--:--</div>
-          <button id="btn-install-app" class="chip-btn accent-chip install-btn" type="button" title="安装到手机或电脑桌面" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            <span>安装 App</span>
-          </button>
-          <button id="btn-color-mode" class="chip-btn" type="button" title="切换涨跌配色习惯">
-            <span class="color-indicator"></span>
-            <span id="color-mode-label">红涨绿跌</span>
-          </button>
-          <div class="palette-picker" id="palette-picker">
-            <button id="btn-palette" class="icon-btn square palette-trigger" type="button" title="切换高端主题色盘" aria-label="切换主题色盘" aria-expanded="false" aria-haspopup="true">
-              <span class="palette-dot-current" aria-hidden="true"></span>
-            </button>
-            <div class="palette-popover" id="palette-popover" role="menu" aria-label="选择主题色盘" hidden>
-              <button class="palette-opt active" data-palette="titanium" role="menuitemradio" aria-checked="true" type="button">
-                <i class="pal-swatch sw-titanium"></i><span>钛空灰蓝</span>
-              </button>
-              <button class="palette-opt" data-palette="champagne" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-champagne"></i><span>香槟黑金</span>
-              </button>
-              <button class="palette-opt" data-palette="dusk" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-dusk"></i><span>暗夜暮紫</span>
-              </button>
-              <button class="palette-opt" data-palette="celadon" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-celadon"></i><span>松烟青瓷</span>
-              </button>
-              <button class="palette-opt" data-palette="mono" role="menuitemradio" aria-checked="false" type="button">
-                <i class="pal-swatch sw-mono"></i><span>极简黑白</span>
-              </button>
-            </div>
+          <div class="sync-queue-pill" id="sync-queue-pill" hidden>
+            <span class="sync-queue-dot" aria-hidden="true"></span>
+            <span class="tabular">待同步 <strong id="sync-queue-count">0</strong></span>
+            <button id="btn-sync-now" type="button">立即同步</button>
           </div>
-          <button id="btn-theme" class="icon-btn square" type="button" title="切换深色/浅色主题" aria-label="切换深色或浅色主题">
-            <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41 1.41M19.07 4.93l-1.41 1.41" />
+          <button id="btn-quiet-mode" class="topbar-icon-btn" type="button" title="开启静默/防紧绷模式" aria-label="切换静默勿扰模式" aria-pressed="false">
+            <svg class="quiet-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
-            <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            <svg class="quiet-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              <path d="M18.63 13A17.89 17.89 0 0 1 18 8" />
+              <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14" />
+              <path d="M18 8a6 6 0 0 0-9.33-5" />
+              <line x1="2" y1="2" x2="22" y2="22" />
+            </svg>
+          </button>
+          <button id="btn-settings" class="topbar-icon-btn" type="button" title="外观、主题、安装指引与同步设置" aria-label="打开外观与设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Primary Page Tabs (4 Balanced Tabs: 行情 | 情报 | 工具 | 记录) -->
+      <!-- Primary Page Tabs (行情 | 情报 | 工具 | 记录; Default = 工具) -->
       <nav class="primary-tabs" role="tablist" aria-label="主功能页签">
-        <button class="primary-tab active" id="tab-markets" data-tab="markets" role="tab" aria-selected="true" aria-controls="view-markets">
+        <button class="primary-tab" id="tab-markets" data-tab="markets" role="tab" aria-selected="false" aria-controls="view-markets">
           <span class="nav-pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
               <polyline points="16 7 22 7 22 13" />
             </svg>
@@ -107,7 +104,7 @@
         </button>
         <button class="primary-tab" id="tab-feeds" data-tab="feeds" role="tab" aria-selected="false" aria-controls="view-feeds">
           <span class="nav-pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
               <path d="M10 6h8" />
               <path d="M10 10h8" />
@@ -116,9 +113,9 @@
           </span>
           <span class="nav-label">情报</span>
         </button>
-        <button class="primary-tab" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="false" aria-controls="view-calendar">
+        <button class="primary-tab active" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="true" aria-controls="view-calendar">
           <span class="nav-pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1.8" />
               <rect x="14" y="3" width="7" height="7" rx="1.8" />
               <rect x="3" y="14" width="7" height="7" rx="1.8" />
@@ -129,7 +126,7 @@
         </button>
         <button class="primary-tab" id="tab-vault" data-tab="vault" role="tab" aria-selected="false" aria-controls="view-vault">
           <span class="nav-pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="11" width="18" height="11" rx="3" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
@@ -139,374 +136,295 @@
       </nav>
     </header>
 
-    <!-- Dismissible PWA Install Hint Banner -->
-    <div class="pwa-install-banner" id="pwa-install-banner" hidden>
-      <div class="pwa-banner-left">
-        <img src="./icons/icon.svg?v=14" alt="" width="28" height="28" />
-        <span id="pwa-banner-text">可安装到手机主屏幕，像原生 App 一样全屏快速打开</span>
-      </div>
-      <div class="pwa-banner-actions">
-        <button id="pwa-banner-action" class="chip-btn accent-chip" type="button">查看安装方法</button>
-        <button id="pwa-banner-close" class="icon-btn square" type="button" title="暂时隐藏提示" aria-label="关闭安装提示">×</button>
-      </div>
-    </div>
+    <div id="global-toast" class="global-toast" hidden role="status" aria-live="polite"></div>
 
     <!-- ===================================================================
-         VIEW 1: TOOLS WORKSPACE (DEFAULT ACTIVE — Calendar & Future Tools)
+         VIEW 1: TOOLS WORKSPACE (DEFAULT LANDING — Today Cockpit + 3 Tools)
          =================================================================== -->
-    <main id="view-calendar" class="tab-view" role="tabpanel" aria-labelledby="tab-calendar" hidden>
-      <div class="tools-subbar" aria-label="实用工具切换">
-        <div class="tools-subtabs">
-          <button class="tool-subtab active" data-tool="calendar" type="button">通用日历</button>
+    <main id="view-calendar" class="tab-view active" role="tabpanel" aria-labelledby="tab-calendar">
+      <!-- Today 2×2 Lightweight Decision Cockpit -->
+      <section class="today-cockpit" id="today-cockpit" aria-label="今日驾驶舱">
+        <div class="today-cockpit-grid">
+          <button class="cockpit-tile" type="button" data-cockpit-jump="spend">
+            <span class="cockpit-label">今日改善余量</span>
+            <strong class="cockpit-val tabular" id="cockpit-spend-val">点击解锁</strong>
+            <span class="cockpit-sub" id="cockpit-spend-sub">查看免纠结改善额度</span>
+          </button>
+          <button class="cockpit-tile" type="button" data-cockpit-jump="radar">
+            <span class="cockpit-label">信号雷达</span>
+            <strong class="cockpit-val tabular" id="cockpit-radar-val">等待加载</strong>
+            <span class="cockpit-sub" id="cockpit-radar-sub">点击直达信号雷达</span>
+          </button>
+          <button class="cockpit-tile" type="button" data-cockpit-jump="books">
+            <span class="cockpit-label">年度阅读</span>
+            <strong class="cockpit-val tabular" id="cockpit-read-val">年度书单</strong>
+            <span class="cockpit-sub" id="cockpit-read-sub">解锁查看阅读刻度</span>
+          </button>
+          <button class="cockpit-tile" type="button" data-cockpit-jump="digest">
+            <span class="cockpit-label">今日 AI 简报</span>
+            <strong class="cockpit-val" id="cockpit-digest-val">AI 简报</strong>
+            <span class="cockpit-sub" id="cockpit-digest-sub">点击阅读今日速览</span>
+          </button>
         </div>
-        <span class="tool-coming-pill">+ 更多工具（持续拓展）</span>
+      </section>
+
+      <!-- Tools Sub-tabs (3 equal-width buttons) -->
+      <div class="tools-subbar" aria-label="实用工具切换">
+        <div class="tools-subtabs" role="tablist">
+          <button class="tool-subtab active" data-tool="calendar" role="tab" aria-selected="true" type="button">通用日历</button>
+          <button class="tool-subtab" data-tool="rail" role="tab" aria-selected="false" type="button">高铁放松</button>
+          <button class="tool-subtab" data-tool="review" role="tab" aria-selected="false" type="button">周复盘</button>
+        </div>
       </div>
 
-      <div class="calendar-workspace">
-        <!-- Main Calendar Month Grid -->
-        <section class="panel calendar-main-panel">
-          <div class="cal-toolbar">
-            <div class="cal-nav-group">
-              <button id="cal-prev-year" class="icon-btn square" type="button" title="上一年" aria-label="上一年">«</button>
-              <button id="cal-prev-month" class="icon-btn square" type="button" title="上一月" aria-label="上一月">‹</button>
-              <div class="cal-select-group">
-                <select id="cal-year-select" aria-label="选择年份"></select>
-                <select id="cal-month-select" aria-label="选择月份"></select>
+      <!-- Tool Panel A: Pure Gregorian Minimalist Calendar -->
+      <div id="tool-panel-calendar" class="tool-panel">
+        <div class="calendar-workspace">
+          <section class="panel calendar-main-panel">
+            <div class="cal-toolbar">
+              <div class="cal-nav-group">
+                <button id="cal-prev-year" class="icon-btn square" type="button" title="上一年" aria-label="上一年">«</button>
+                <button id="cal-prev-month" class="icon-btn square" type="button" title="上一月" aria-label="上一月">‹</button>
+                <div class="cal-select-group">
+                  <select id="cal-year-select" aria-label="选择年份"></select>
+                  <select id="cal-month-select" aria-label="选择月份"></select>
+                </div>
+                <button id="cal-next-month" class="icon-btn square" type="button" title="下一月" aria-label="下一月">›</button>
+                <button id="cal-next-year" class="icon-btn square" type="button" title="下一年" aria-label="下一年">»</button>
               </div>
-              <button id="cal-next-month" class="icon-btn square" type="button" title="下一月" aria-label="下一月">›</button>
-              <button id="cal-next-year" class="icon-btn square" type="button" title="下一年" aria-label="下一年">»</button>
-            </div>
 
-            <div class="cal-toolbar-right">
-              <button id="cal-invest-toggle" class="chip-btn cal-invest-chip" type="button" aria-pressed="true" title="在日历中标注财报季与年末再平衡关键节点">投研节点</button>
-              <button id="cal-today-btn" class="chip-btn accent-chip" type="button">回到今天</button>
-              <button id="cal-weekstart-btn" class="chip-btn" type="button" title="切换每周起始日">周一起始</button>
-            </div>
-          </div>
-
-          <div class="cal-weekdays" id="cal-weekdays" aria-hidden="true"></div>
-          <div class="cal-grid" id="cal-grid" role="grid" aria-label="月历日期网格"></div>
-
-          <div class="cal-legend">
-            <span class="cal-legend-item"><i class="cal-dot today-dot"></i>今天</span>
-            <span class="cal-legend-item"><i class="cal-dot holiday-dot"></i>节日/节气</span>
-            <span class="cal-legend-item"><i class="cal-dot event-dot"></i>已添加日程</span>
-            <span class="cal-legend-item"><i class="cal-dot invest-dot"></i>投研节点</span>
-            <span class="cal-legend-hint">支持方向键快速切换日期，所有日程保存在本地浏览器</span>
-          </div>
-        </section>
-
-        <!-- Right Sidebar: Day Details, Personal Events & Date Calculator -->
-        <aside class="calendar-sidebar">
-          <!-- Selected Day Info Card -->
-          <section class="panel day-detail-card">
-            <div class="day-hero">
-              <div class="day-big-num tabular" id="cal-detail-day">--</div>
-              <div class="day-meta">
-                <div class="day-full-date" id="cal-detail-full">--</div>
-                <div class="day-lunar" id="cal-detail-lunar">农历加载中...</div>
-                <div class="day-badges" id="cal-detail-badges"></div>
+              <div class="cal-toolbar-right">
+                <button id="cal-invest-toggle" class="chip-btn cal-invest-chip" type="button" aria-pressed="true" title="在日历中标注财报季与年末再平衡关键节点">投研节点</button>
+                <button id="cal-today-btn" class="chip-btn accent-chip" type="button">回到今天</button>
+                <button id="cal-weekstart-btn" class="chip-btn" type="button" title="切换每周起始日">周一起始</button>
               </div>
             </div>
 
-            <div class="day-stats-row tabular">
-              <div class="mini-stat">
-                <span>距离今天</span>
-                <strong id="cal-detail-offset">--</strong>
-              </div>
-              <div class="mini-stat">
-                <span>年度定位</span>
-                <strong id="cal-detail-yearday">--</strong>
-              </div>
-              <div class="mini-stat">
-                <span>星座</span>
-                <strong id="cal-detail-zodiac">--</strong>
-              </div>
-            </div>
+            <div class="cal-weekdays" id="cal-weekdays" aria-hidden="true"></div>
+            <div class="cal-grid cal-grid-minimal" id="cal-grid" role="grid" aria-label="公历月历"></div>
 
-            <div class="year-progress-block">
-              <div class="year-progress-head tabular">
-                <span id="cal-year-progress-label">当年进度</span>
-                <strong id="cal-year-progress-pct">--%</strong>
-              </div>
-              <div class="year-progress-track">
-                <div class="year-progress-fill" id="cal-year-progress-fill" style="width: 0%"></div>
-              </div>
+            <div class="cal-legend">
+              <span class="cal-legend-item"><i class="cal-dot today-dot"></i>今天</span>
+              <span class="cal-legend-item"><i class="cal-dot event-dot"></i>已添加日程</span>
+              <span class="cal-legend-item"><i class="cal-dot invest-dot"></i>投研节点</span>
+              <span class="cal-legend-hint">纯公历极简视图 · 日程保存在本地浏览器</span>
             </div>
           </section>
 
-          <!-- Built-in Annual Investing Review Milestone Card (does not pollute personal events) -->
-          <section class="panel cal-invest-card" id="cal-invest-card" hidden>
-            <div class="cal-invest-head">
-              <span class="cal-invest-badge">投研节点</span>
-              <h3 id="cal-invest-title"></h3>
-            </div>
-            <p class="panel-sub" id="cal-invest-desc"></p>
-            <ul class="cal-invest-checklist" id="cal-invest-list"></ul>
-            <button id="cal-invest-jump" class="chip-btn accent-chip" type="button">打开信号雷达</button>
-          </section>
+          <aside class="calendar-sidebar">
+            <!-- Selected Day Minimal Header Card -->
+            <section class="panel day-detail-card day-detail-minimal">
+              <div class="day-hero">
+                <div class="day-big-num tabular" id="cal-detail-day">--</div>
+                <div class="day-meta">
+                  <div class="day-full-date" id="cal-detail-full">--</div>
+                  <div class="day-offset-line tabular" id="cal-detail-offset">--</div>
+                </div>
+              </div>
+            </section>
 
-          <!-- Schedule / Notes for Selected Date -->
-          <section class="panel events-card">
-            <div class="events-header">
+            <!-- Built-in Annual Investing Review Milestone Card -->
+            <section class="panel cal-invest-card" id="cal-invest-card" hidden>
+              <div class="cal-invest-head">
+                <span class="cal-invest-badge">投研节点</span>
+                <h3 id="cal-invest-title"></h3>
+              </div>
+              <p class="panel-sub" id="cal-invest-desc"></p>
+              <ul class="cal-invest-checklist" id="cal-invest-list"></ul>
+              <button id="cal-invest-jump" class="chip-btn accent-chip" type="button">打开信号雷达</button>
+            </section>
+
+            <!-- Schedule / Notes for Selected Date -->
+            <section class="panel events-card">
+              <div class="events-header">
+                <div>
+                  <h3>当日日程与备忘</h3>
+                  <p class="panel-sub" id="cal-events-subtitle">--</p>
+                </div>
+                <span class="count-tag tabular" id="cal-events-count">0</span>
+              </div>
+
+              <form class="event-form" id="cal-event-form">
+                <input id="cal-event-title" type="text" placeholder="添加日程或提醒事项..." maxlength="60" required />
+                <div class="event-form-row">
+                  <input id="cal-event-time" type="time" aria-label="提醒时间（可选）" />
+                  <select id="cal-event-tag" aria-label="分类标签">
+                    <option value="work">工作</option>
+                    <option value="market">投资</option>
+                    <option value="life">生活</option>
+                    <option value="important">重要</option>
+                  </select>
+                  <button class="chip-btn accent-chip" type="submit">添加</button>
+                </div>
+              </form>
+
+              <ul class="event-list" id="cal-event-list"></ul>
+
+              <div class="upcoming-section" id="cal-upcoming-section" hidden>
+                <div class="upcoming-title">近期日程</div>
+                <div class="upcoming-list" id="cal-upcoming-list"></div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Tool Panel B: High-Speed Rail 3-Hour Offline Relaxation Mode -->
+      <div id="tool-panel-rail" class="tool-panel" hidden>
+        <div class="rail-workspace">
+          <section class="panel rail-timer-card">
+            <div class="rail-card-head">
               <div>
-                <h3>当日日程与备忘</h3>
-                <p class="panel-sub" id="cal-events-subtitle">--</p>
+                <h3>高铁 3 小时放松节奏</h3>
+                <p class="panel-sub">无行情干扰、无刺耳提示 · 按自己的步调安静度过车程</p>
               </div>
-              <span class="count-tag tabular" id="cal-events-count">0</span>
+              <button id="rail-jump-notes" class="chip-btn accent-chip" type="button">打开闪念本 ↗</button>
             </div>
 
-            <form class="event-form" id="cal-event-form">
-              <input id="cal-event-title" type="text" placeholder="添加日程或提醒事项..." maxlength="60" required />
-              <div class="event-form-row">
-                <input id="cal-event-time" type="time" aria-label="提醒时间（可选）" />
-                <select id="cal-event-tag" aria-label="分类标签">
-                  <option value="work">工作</option>
-                  <option value="market">投资</option>
-                  <option value="life">生活</option>
-                  <option value="important">重要</option>
-                </select>
-                <button class="chip-btn accent-chip" type="submit">添加</button>
+            <div class="rail-phases-row" id="rail-phases-row"></div>
+
+            <div class="rail-clock-wrap">
+              <div class="rail-phase-now" id="rail-phase-now">清醒放空</div>
+              <div class="rail-clock tabular" id="rail-clock-display">30:00</div>
+              <div class="rail-progress-track">
+                <div class="rail-progress-fill" id="rail-progress-fill" style="width: 0%"></div>
               </div>
+              <div class="rail-total-hint tabular" id="rail-total-hint">总计 180 分钟 · 点击下方分段可切换</div>
+            </div>
+
+            <div class="rail-controls">
+              <button id="rail-btn-toggle" class="chip-btn accent-chip" type="button">开始</button>
+              <button id="rail-btn-next" class="chip-btn" type="button">下一段</button>
+              <button id="rail-btn-reset" class="chip-btn" type="button">重置</button>
+            </div>
+
+            <details class="rail-config-details">
+              <summary>自定义三段时长（分钟）</summary>
+              <form class="rail-config-form" id="rail-config-form">
+                <label><span>清醒放空</span><input id="rail-min-0" type="number" min="5" max="180" step="5" value="30" /></label>
+                <label><span>阅读</span><input id="rail-min-1" type="number" min="5" max="240" step="5" value="90" /></label>
+                <label><span>单线程思考</span><input id="rail-min-2" type="number" min="5" max="180" step="5" value="60" /></label>
+                <button class="chip-btn accent-chip" type="submit">保存时长</button>
+              </form>
+            </details>
+          </section>
+
+          <section class="panel rail-checklist-card">
+            <div class="rail-card-head">
+              <div>
+                <h3>通勤收纳清单</h3>
+                <p class="panel-sub" id="rail-check-progress">本地持久化，断网可用</p>
+              </div>
+              <button id="rail-check-reset" class="chip-btn" type="button">一键重置</button>
+            </div>
+
+            <form class="rail-add-form" id="rail-check-form">
+              <input id="rail-check-input" type="text" placeholder="添加物品或准备项（如：充电宝 / 耳机）" maxlength="40" required />
+              <button class="chip-btn accent-chip" type="submit">添加</button>
             </form>
 
-            <ul class="event-list" id="cal-event-list"></ul>
+            <ul class="rail-check-list" id="rail-check-list"></ul>
+          </section>
+        </div>
+      </div>
 
-            <div class="upcoming-section" id="cal-upcoming-section" hidden>
-              <div class="upcoming-title">近期日程</div>
-              <div class="upcoming-list" id="cal-upcoming-list"></div>
+      <!-- Tool Panel C: Weekly 4-Dimension Life Review -->
+      <div id="tool-panel-review" class="tool-panel" hidden>
+        <div class="review-workspace">
+          <section class="panel review-form-card">
+            <div class="review-head">
+              <div>
+                <h3>周末 5 分钟四维复盘</h3>
+                <p class="panel-sub" id="review-sync-hint">支持离线暂存 · 解锁口令后同步 Cloudflare D1</p>
+              </div>
+              <div class="review-week-nav">
+                <button id="review-prev-week" class="icon-btn square" type="button" aria-label="上一周">‹</button>
+                <strong class="tabular" id="review-week-label">----</strong>
+                <button id="review-next-week" class="icon-btn square" type="button" aria-label="下一周">›</button>
+              </div>
             </div>
+
+            <form id="review-form" class="review-form">
+              <div class="review-dims-grid" id="review-dims-grid"></div>
+              <label class="vault-field">
+                <span>本周一句话总结</span>
+                <textarea id="review-summary" rows="2" maxlength="240" placeholder="这周最值得记住的一件事或感受..."></textarea>
+              </label>
+              <label class="vault-field">
+                <span>下周最重要 1 件事</span>
+                <input id="review-next-focus" type="text" maxlength="140" placeholder="只写 1 件，减少心理负担..." />
+              </label>
+              <div class="review-form-foot">
+                <span class="review-saved-tip" id="review-saved-tip"></span>
+                <button id="review-save-btn" class="chip-btn accent-chip" type="submit">保存本周复盘</button>
+              </div>
+            </form>
           </section>
 
-          <!-- Date Difference Calculator -->
-          <section class="panel calc-card">
-            <h3>日期间隔计算</h3>
-            <div class="calc-row">
-              <label for="cal-diff-target">对比日期</label>
-              <input id="cal-diff-target" type="date" />
+          <section class="panel review-trend-card">
+            <div class="review-trend-head">
+              <h3>近 12 周状态色块</h3>
+              <div class="review-trend-legend">
+                <span><i class="rv-dot st-good"></i>良好</span>
+                <span><i class="rv-dot st-steady"></i>持平</span>
+                <span><i class="rv-dot st-adjust"></i>需调整</span>
+              </div>
             </div>
-            <div class="calc-result tabular" id="cal-diff-result">选择对比日期即可计算相隔天数与工作日</div>
+            <div class="review-trend-table" id="review-trend-table"></div>
           </section>
-        </aside>
+        </div>
       </div>
     </main>
 
     <!-- ===================================================================
-         VIEW 2: GLOBAL INDICES & CRYPTO MARKET DASHBOARD
+         VIEW 2: MARKETS (Default: 信号雷达 | 行情看板 lazy-loaded)
          =================================================================== -->
-    <main id="view-markets" class="tab-view active" role="tabpanel" aria-labelledby="tab-markets">
-      <!-- Markets Mode Switcher: Board vs Signal Radar -->
+    <main id="view-markets" class="tab-view" role="tabpanel" aria-labelledby="tab-markets" hidden>
+      <!-- Quiet Mode Calm Placeholder -->
+      <div class="quiet-calm-banner" id="markets-quiet-banner" hidden>
+        <strong>静默勿扰已开启</strong>
+        <span>实时涨跌数字与警示色块已柔和隐藏，安心专注主业与生活。可在右上角铃铛图标关闭静默模式。</span>
+      </div>
+
+      <!-- Markets Mode Switcher: Signal Radar (default) | Market Board -->
       <div class="markets-mode-bar">
         <div class="vault-subtabs markets-mode-tabs" role="tablist" aria-label="行情视图切换">
-          <button class="vault-subtab active" id="markets-mode-board" data-mmode="board" role="tab" aria-selected="true" type="button">行情看板</button>
-          <button class="vault-subtab" id="markets-mode-radar" data-mmode="radar" role="tab" aria-selected="false" type="button">信号雷达 <span class="count-tag" id="radar-active-count">31</span></button>
+          <button class="vault-subtab active" id="markets-mode-radar" data-mmode="radar" role="tab" aria-selected="true" type="button">信号雷达 <span class="count-tag quiet-hide-badge" id="radar-active-count">31</span></button>
+          <button class="vault-subtab" id="markets-mode-board" data-mmode="board" role="tab" aria-selected="false" type="button">行情看板</button>
         </div>
         <div class="markets-mode-right">
-          <span class="radar-quick-meta" id="radar-quick-meta" hidden>BOLL(20,2)</span>
+          <span class="radar-quick-meta" id="radar-quick-meta">BOLL(20,2)</span>
         </div>
       </div>
 
-      <div id="markets-board-view">
-      <!-- Market Session Status & Refresh Bar -->
-      <section class="market-subbar">
-        <div class="status-pills" aria-label="全球市场交易状态">
-          <div class="session-pill" id="cn-session-pill">
-            <span class="dot"></span>
-            <span class="pill-label">A股</span>
-            <span class="pill-state" id="cn-session-text">检测中</span>
-          </div>
-          <div class="session-pill" id="hk-session-pill">
-            <span class="dot"></span>
-            <span class="pill-label">港股</span>
-            <span class="pill-state" id="hk-session-text">检测中</span>
-          </div>
-          <div class="session-pill" id="us-session-pill">
-            <span class="dot"></span>
-            <span class="pill-label">美股</span>
-            <span class="pill-state" id="us-session-text">检测中</span>
-          </div>
-          <div class="session-pill is-live">
-            <span class="dot"></span>
-            <span class="pill-label">加密</span>
-            <span class="pill-state">24/7</span>
-          </div>
-          <div class="source-pill" id="source-pill" title="当前行情数据源">
-            <span class="source-dot"></span>
-            <span id="source-text">待加载</span>
-          </div>
-        </div>
-
-        <div class="refresh-control" title="自动刷新频率">
-          <select id="refresh-interval" aria-label="自动刷新间隔">
-            <option value="15">15秒</option>
-            <option value="30" selected>30秒</option>
-            <option value="60">60秒</option>
-            <option value="0">暂停</option>
-          </select>
-          <button id="btn-refresh" class="icon-btn" type="button" title="立即刷新行情">
-            <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <polyline points="21 3 21 9 15 9" />
-            </svg>
-            <span>刷新</span>
+      <!-- RADAR SUB-VIEW (DEFAULT VISIBLE) -->
+      <div id="markets-radar-view">
+        <!-- 3-Section Collapsible One-Screen Decision Summary -->
+        <section class="panel radar-focus-card" id="radar-today-focus" aria-label="今日一屏摘要">
+          <button class="radar-focus-toggle" id="radar-focus-toggle" type="button" aria-expanded="true">
+            <div class="radar-focus-head">
+              <span class="radar-focus-badge">今日一屏摘要</span>
+              <span class="radar-focus-headline" id="radar-focus-headline">正在汇总...</span>
+            </div>
+            <span class="radar-focus-chevron" aria-hidden="true">▾</span>
           </button>
-        </div>
-      </section>
-
-      <!-- Market Overview Summary Strip (Swipeable Row on Mobile) -->
-      <section class="overview-strip" aria-label="市场核心概览">
-        <div class="stat-tile">
-          <span class="stat-label">沪深两市成交额</span>
-          <strong class="stat-value tabular" id="stat-a-turnover">--</strong>
-          <span class="stat-sub" id="stat-a-turnover-sub">沪市 -- · 深市 --</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-label">全市场涨跌分布</span>
-          <div class="breadth-row">
-            <span class="breadth-up tabular" id="stat-up-count">涨 --</span>
-            <span class="breadth-flat tabular" id="stat-flat-count">平 --</span>
-            <span class="breadth-down tabular" id="stat-down-count">跌 --</span>
-          </div>
-          <div class="breadth-bar" aria-hidden="true">
-            <div class="breadth-seg up" id="breadth-seg-up" style="width: 33%"></div>
-            <div class="breadth-seg flat" id="breadth-seg-flat" style="width: 34%"></div>
-            <div class="breadth-seg down" id="breadth-seg-down" style="width: 33%"></div>
-          </div>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-label">当前领涨标的</span>
-          <strong class="stat-value tabular" id="stat-top-gainer">--</strong>
-          <span class="stat-sub tabular" id="stat-top-gainer-sub">等待行情...</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-label">当前领跌标的</span>
-          <strong class="stat-value tabular" id="stat-top-loser">--</strong>
-          <span class="stat-sub tabular" id="stat-top-loser-sub">等待行情...</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-label">更新时间（北京）</span>
-          <strong class="stat-value tabular" id="stat-updated-at">--:--:--</strong>
-          <span class="stat-sub tabular" id="stat-countdown">自动刷新已就绪</span>
-        </div>
-      </section>
-
-      <!-- Error / Notice Banner -->
-      <div class="notice-banner" id="notice-banner" hidden>
-        <span id="notice-text"></span>
-      </div>
-
-      <!-- Main Layout: Interactive Detail Chart + Collapsible Ranking Panel -->
-      <section class="workspace-hero" aria-label="行情详情与涨跌对比">
-        <article class="panel detail-panel" id="detail-panel">
-          <div class="detail-header">
-            <div class="detail-identity">
-              <div class="detail-title-row">
-                <span class="market-badge cn" id="detail-market-badge">A股</span>
-                <h2 id="detail-name">上证指数</h2>
-                <span class="detail-code tabular" id="detail-code">000001.SH</span>
-              </div>
-              <p class="detail-desc" id="detail-desc">上海证券交易所全部上市股票综合基准</p>
+          <div class="radar-focus-body" id="radar-focus-body">
+            <div class="rf-section">
+              <span class="rf-sec-label">① 当前市场态度</span>
+              <p class="rf-sec-text" id="radar-focus-attitude">加载信号后自动生成 30 秒极简定性...</p>
             </div>
-            <div class="detail-price-box">
-              <div class="detail-price tabular" id="detail-price">--</div>
-              <div class="detail-change-row tabular" id="detail-change-row">
-                <span id="detail-change">--</span>
-                <span class="change-pill" id="detail-pct">--</span>
-              </div>
+            <div class="rf-section">
+              <span class="rf-sec-label">② 分级观察动作</span>
+              <ul class="radar-focus-actions" id="radar-focus-actions"></ul>
+            </div>
+            <div class="rf-section">
+              <span class="rf-sec-label">③ 确认门缺口提示</span>
+              <p class="rf-sec-text rf-gap-text" id="radar-focus-gaps">正在检测连续性、拥挤度与估值核验状态...</p>
             </div>
           </div>
-
-          <div class="chart-controls">
-            <div class="timeframe-tabs" role="tablist" aria-label="走势周期">
-              <button class="tf-btn active" data-tf="1d" id="tf-btn-1d" role="tab" aria-selected="true">分时</button>
-              <button class="tf-btn" data-tf="5d" role="tab" aria-selected="false">5日</button>
-              <button class="tf-btn" data-tf="daily" role="tab" aria-selected="false">日K</button>
-              <button class="tf-btn" data-tf="weekly" role="tab" aria-selected="false">周K</button>
-              <button class="tf-btn" data-tf="monthly" role="tab" aria-selected="false">月K</button>
-            </div>
-            <div class="chart-controls-right">
-              <button id="btn-toggle-boll" class="chip-btn boll-toggle-btn" type="button" title="叠加布林带 BOLL(20, 2)" aria-pressed="false">BOLL(20,2)</button>
-              <div class="chart-legend" id="chart-legend">
-                <span class="legend-item"><i class="swatch line"></i>现价</span>
-                <span class="legend-item"><i class="swatch avg"></i>均价</span>
-                <span class="legend-item"><i class="swatch ref"></i>昨收</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="chart-stage" id="chart-stage">
-            <canvas id="detail-canvas" aria-label="走势图"></canvas>
-            <div class="chart-overlay-msg" id="chart-status">正在加载走势图...</div>
-            <div class="chart-tooltip tabular" id="chart-tooltip" hidden></div>
-          </div>
-
-          <div class="detail-metrics-grid tabular" id="detail-metrics">
-            <div class="metric-cell"><span id="ml-open">今开</span><strong id="m-open">--</strong></div>
-            <div class="metric-cell"><span id="ml-prev">昨收</span><strong id="m-prev">--</strong></div>
-            <div class="metric-cell"><span id="ml-high">最高</span><strong id="m-high">--</strong></div>
-            <div class="metric-cell"><span id="ml-low">最低</span><strong id="m-low">--</strong></div>
-            <div class="metric-cell"><span id="ml-amp">振幅</span><strong id="m-amp">--</strong></div>
-            <div class="metric-cell"><span id="ml-turnover">成交额</span><strong id="m-turnover">--</strong></div>
-          </div>
-        </article>
-
-        <!-- Cross-Market Daily Change Ranking (Collapsible on Mobile) -->
-        <aside class="panel comparison-panel" id="comparison-panel">
-          <button class="panel-header-btn" id="btn-toggle-ranking" type="button" aria-expanded="true">
-            <div class="panel-header-text">
-              <h3>涨跌幅排行对比</h3>
-              <p class="panel-sub" id="comparison-sub">当前筛选范围内资产强弱一览</p>
-            </div>
-            <span class="chevron-icon" aria-hidden="true">▾</span>
-          </button>
-          <div class="comparison-list" id="comparison-list"></div>
-        </aside>
-      </section>
-
-      <!-- Categorized & Collapsible Index Sections -->
-      <section class="cards-section" aria-label="分类指数与虚拟货币行情">
-        <div class="section-bar">
-          <div class="filter-tabs" role="tablist" aria-label="市场分类筛选">
-            <button class="filter-btn active" data-market="all" role="tab" aria-selected="true">全部 <span class="count-tag">27</span></button>
-            <button class="filter-btn" data-market="CN" role="tab" aria-selected="false">A股 <span class="count-tag">8</span></button>
-            <button class="filter-btn" data-market="HK" role="tab" aria-selected="false">港股 <span class="count-tag">4</span></button>
-            <button class="filter-btn" data-market="GLOBAL" role="tab" aria-selected="false">全球指数 <span class="count-tag">9</span></button>
-            <button class="filter-btn" data-market="CRYPTO" role="tab" aria-selected="false">虚拟货币 <span class="count-tag">6</span></button>
-          </div>
-
-          <div class="section-actions">
-            <button id="btn-toggle-all-groups" class="chip-btn" type="button">全部折叠</button>
-            <div class="sort-control">
-              <label for="sort-select">排序</label>
-              <select id="sort-select">
-                <option value="default">默认权重</option>
-                <option value="pct-desc">涨幅降序</option>
-                <option value="pct-asc">跌幅降序</option>
-                <option value="turnover-desc">成交额降序</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div class="market-groups" id="market-groups"></div>
-      </section>
-      </div><!-- /#markets-board-view -->
-
-      <!-- =================================================================
-           RADAR SUB-VIEW: 投资信号雷达 (BOLL 20,2)
-           ================================================================= -->
-      <div id="markets-radar-view" hidden>
-        <!-- Concise Today Focus Summary Card -->
-        <section class="panel radar-focus-card" id="radar-today-focus" aria-label="今日重点关注">
-          <div class="radar-focus-head">
-            <span class="radar-focus-badge">今日重点关注</span>
-            <span class="radar-focus-headline" id="radar-focus-headline">正在汇总...</span>
-          </div>
-          <ul class="radar-focus-bullets" id="radar-focus-bullets">
-            <li>加载信号后自动生成精简重点提示</li>
-          </ul>
         </section>
 
+        <!-- Macro Risk Gate Card (2×2 Compact Grid + 3 Equal-Width Actions on Mobile) -->
         <section class="panel radar-macro-card" id="radar-macro-banner" aria-label="系统性风险门与更新状态">
           <div class="radar-macro-top">
             <div class="radar-macro-status">
@@ -514,14 +432,14 @@
               <strong class="radar-macro-summary" id="radar-gate-summary">正在加载沪深300 / 标普500 / VIX 风险门状态...</strong>
             </div>
             <div class="radar-macro-actions">
-              <button id="btn-radar-rules" class="chip-btn" type="button">策略说明 / 筛选规则</button>
-              <button id="btn-radar-custom" class="chip-btn" type="button">自定义监控 <span class="count-tag" id="radar-custom-count">0</span></button>
+              <button id="btn-radar-rules" class="chip-btn" type="button"><span class="lbl-full">策略说明 / 筛选规则</span><span class="lbl-short">规则</span></button>
+              <button id="btn-radar-custom" class="chip-btn" type="button"><span class="lbl-full">自定义监控</span><span class="lbl-short">自选</span> <span class="count-tag" id="radar-custom-count">0</span></button>
               <button id="btn-radar-refresh" class="icon-btn" type="button" title="刷新全部信号">
-                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                   <polyline points="21 3 21 9 15 9" />
                 </svg>
-                <span>刷新信号</span>
+                <span class="lbl-full">刷新信号</span><span class="lbl-short">刷新</span>
               </button>
             </div>
           </div>
@@ -530,6 +448,20 @@
             <span class="radar-meta-chip" id="radar-hs300-chip">沪深300 周%B: --</span>
             <span class="radar-meta-chip" id="radar-spx-chip">标普500 周%B: --</span>
             <span class="radar-meta-chip" id="radar-updated-chip">更新: --</span>
+          </div>
+        </section>
+
+        <!-- My Core Pinned Watchlist Card -->
+        <section class="panel radar-pinned-card" id="radar-pinned-card" aria-label="我的核心观察标的">
+          <div class="radar-pinned-head">
+            <div class="radar-pinned-title">
+              <strong>核心置顶观察</strong>
+              <span class="count-tag" id="radar-pinned-count">0/8</span>
+            </div>
+            <button id="btn-radar-manage-pins" class="chip-btn" type="button">管理置顶</button>
+          </div>
+          <div class="radar-pinned-grid" id="radar-pinned-grid">
+            <div class="radar-pinned-empty">点击右上角「管理置顶」勾选最多 8 只核心标的，可设回调观察阈值。</div>
           </div>
         </section>
 
@@ -548,7 +480,7 @@
 
         <div id="radar-toast" class="feeds-toast" hidden></div>
 
-        <!-- Custom Watchlist Management Drawer (Permission A) -->
+        <!-- Custom Watchlist Management Drawer -->
         <section class="panel radar-custom-drawer" id="radar-custom-drawer" hidden>
           <div class="radar-custom-head">
             <div>
@@ -594,29 +526,215 @@
         </div>
         <p class="radar-disclaimer-line">所有信号均为经典 BOLL(20, 2) 客观指标观察级提示，不构成投资建议，不触发自动交易。</p>
       </div>
+
+      <!-- BOARD SUB-VIEW (LAZY-LOADED WHEN SWITCHED) -->
+      <div id="markets-board-view" hidden>
+        <section class="market-subbar">
+          <div class="status-pills" aria-label="全球市场交易状态">
+            <div class="session-pill" id="cn-session-pill"><span class="dot"></span><span class="pill-label">A股</span><span class="pill-state" id="cn-session-text">检测中</span></div>
+            <div class="session-pill" id="hk-session-pill"><span class="dot"></span><span class="pill-label">港股</span><span class="pill-state" id="hk-session-text">检测中</span></div>
+            <div class="session-pill" id="us-session-pill"><span class="dot"></span><span class="pill-label">美股</span><span class="pill-state" id="us-session-text">检测中</span></div>
+            <div class="session-pill is-live"><span class="dot"></span><span class="pill-label">加密</span><span class="pill-state">24/7</span></div>
+            <div class="source-pill" id="source-pill" title="当前行情数据源"><span class="source-dot"></span><span id="source-text">待加载</span></div>
+          </div>
+
+          <div class="refresh-control" title="自动刷新频率">
+            <select id="refresh-interval" aria-label="自动刷新间隔">
+              <option value="15">15秒</option>
+              <option value="30" selected>30秒</option>
+              <option value="60">60秒</option>
+              <option value="0">暂停</option>
+            </select>
+            <button id="btn-refresh" class="icon-btn" type="button" title="立即刷新行情">
+              <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>刷新</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="overview-strip" aria-label="市场核心概览">
+          <div class="stat-tile">
+            <span class="stat-label">沪深两市成交额</span>
+            <strong class="stat-value tabular" id="stat-a-turnover">--</strong>
+            <span class="stat-sub" id="stat-a-turnover-sub">沪市 -- · 深市 --</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">全市场涨跌分布</span>
+            <div class="breadth-row">
+              <span class="breadth-up tabular" id="stat-up-count">涨 --</span>
+              <span class="breadth-flat tabular" id="stat-flat-count">平 --</span>
+              <span class="breadth-down tabular" id="stat-down-count">跌 --</span>
+            </div>
+            <div class="breadth-bar" aria-hidden="true">
+              <div class="breadth-seg up" id="breadth-seg-up" style="width: 33%"></div>
+              <div class="breadth-seg flat" id="breadth-seg-flat" style="width: 34%"></div>
+              <div class="breadth-seg down" id="breadth-seg-down" style="width: 33%"></div>
+            </div>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">当前领涨标的</span>
+            <strong class="stat-value tabular" id="stat-top-gainer">--</strong>
+            <span class="stat-sub tabular" id="stat-top-gainer-sub">等待行情...</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">当前领跌标的</span>
+            <strong class="stat-value tabular" id="stat-top-loser">--</strong>
+            <span class="stat-sub tabular" id="stat-top-loser-sub">等待行情...</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">更新时间（北京）</span>
+            <strong class="stat-value tabular" id="stat-updated-at">--:--:--</strong>
+            <span class="stat-sub tabular" id="stat-countdown">自动刷新已就绪</span>
+          </div>
+        </section>
+
+        <div class="notice-banner" id="notice-banner" hidden><span id="notice-text"></span></div>
+
+        <section class="workspace-hero" aria-label="行情详情与涨跌对比">
+          <article class="panel detail-panel" id="detail-panel">
+            <div class="detail-header">
+              <div class="detail-identity">
+                <div class="detail-title-row">
+                  <span class="market-badge cn" id="detail-market-badge">A股</span>
+                  <h2 id="detail-name">上证指数</h2>
+                  <span class="detail-code tabular" id="detail-code">000001.SH</span>
+                </div>
+                <p class="detail-desc" id="detail-desc">上海证券交易所全部上市股票综合基准</p>
+              </div>
+              <div class="detail-price-box">
+                <div class="detail-price tabular" id="detail-price">--</div>
+                <div class="detail-change-row tabular" id="detail-change-row">
+                  <span id="detail-change">--</span>
+                  <span class="change-pill" id="detail-pct">--</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-controls">
+              <div class="timeframe-tabs" role="tablist" aria-label="走势周期">
+                <button class="tf-btn active" data-tf="1d" id="tf-btn-1d" role="tab" aria-selected="true">分时</button>
+                <button class="tf-btn" data-tf="5d" role="tab" aria-selected="false">5日</button>
+                <button class="tf-btn" data-tf="daily" role="tab" aria-selected="false">日K</button>
+                <button class="tf-btn" data-tf="weekly" role="tab" aria-selected="false">周K</button>
+                <button class="tf-btn" data-tf="monthly" role="tab" aria-selected="false">月K</button>
+              </div>
+              <div class="chart-controls-right">
+                <button id="btn-toggle-boll" class="chip-btn boll-toggle-btn" type="button" title="叠加布林带 BOLL(20, 2)" aria-pressed="false">BOLL(20,2)</button>
+                <div class="chart-legend" id="chart-legend">
+                  <span class="legend-item"><i class="swatch line"></i>现价</span>
+                  <span class="legend-item"><i class="swatch avg"></i>均价</span>
+                  <span class="legend-item"><i class="swatch ref"></i>昨收</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-stage" id="chart-stage">
+              <canvas id="detail-canvas" aria-label="走势图"></canvas>
+              <div class="chart-overlay-msg" id="chart-status">正在加载走势图...</div>
+              <div class="chart-tooltip tabular" id="chart-tooltip" hidden></div>
+            </div>
+
+            <div class="detail-metrics-grid tabular" id="detail-metrics">
+              <div class="metric-cell"><span id="ml-open">今开</span><strong id="m-open">--</strong></div>
+              <div class="metric-cell"><span id="ml-prev">昨收</span><strong id="m-prev">--</strong></div>
+              <div class="metric-cell"><span id="ml-high">最高</span><strong id="m-high">--</strong></div>
+              <div class="metric-cell"><span id="ml-low">最低</span><strong id="m-low">--</strong></div>
+              <div class="metric-cell"><span id="ml-amp">振幅</span><strong id="m-amp">--</strong></div>
+              <div class="metric-cell"><span id="ml-turnover">成交额</span><strong id="m-turnover">--</strong></div>
+            </div>
+          </article>
+
+          <aside class="panel comparison-panel" id="comparison-panel">
+            <button class="panel-header-btn" id="btn-toggle-ranking" type="button" aria-expanded="true">
+              <div class="panel-header-text">
+                <h3>涨跌幅排行对比</h3>
+                <p class="panel-sub" id="comparison-sub">当前筛选范围内资产强弱一览</p>
+              </div>
+              <span class="chevron-icon" aria-hidden="true">▾</span>
+            </button>
+            <div class="comparison-list" id="comparison-list"></div>
+          </aside>
+        </section>
+
+        <section class="cards-section" aria-label="分类指数与虚拟货币行情">
+          <div class="section-bar">
+            <div class="filter-tabs" role="tablist" aria-label="市场分类筛选">
+              <button class="filter-btn active" data-market="all" role="tab" aria-selected="true">全部 <span class="count-tag">27</span></button>
+              <button class="filter-btn" data-market="CN" role="tab" aria-selected="false">A股 <span class="count-tag">8</span></button>
+              <button class="filter-btn" data-market="HK" role="tab" aria-selected="false">港股 <span class="count-tag">4</span></button>
+              <button class="filter-btn" data-market="GLOBAL" role="tab" aria-selected="false">全球指数 <span class="count-tag">9</span></button>
+              <button class="filter-btn" data-market="CRYPTO" role="tab" aria-selected="false">虚拟货币 <span class="count-tag">6</span></button>
+            </div>
+
+            <div class="section-actions">
+              <button id="btn-toggle-all-groups" class="chip-btn" type="button">全部折叠</button>
+              <div class="sort-control">
+                <label for="sort-select">排序</label>
+                <select id="sort-select">
+                  <option value="default">默认权重</option>
+                  <option value="pct-desc">涨幅降序</option>
+                  <option value="pct-asc">跌幅降序</option>
+                  <option value="turnover-desc">成交额降序</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="market-groups" id="market-groups"></div>
+        </section>
+      </div>
     </main>
 
     <!-- ===================================================================
-         VIEW 3: INTELLIGENCE FEED (实时资讯流 + AI 精选简报 + 信息源管理)
+         VIEW 3: INTELLIGENCE FEED (Default: AI 精选简报 | 实时资讯流)
          =================================================================== -->
     <main id="view-feeds" class="tab-view" role="tabpanel" aria-labelledby="tab-feeds" hidden>
-      <!-- Mode Switcher: Stream vs AI Digests -->
+      <div class="quiet-calm-banner" id="feeds-quiet-banner" hidden>
+        <strong>静默勿扰已开启</strong>
+        <span>情报未读角标与情绪干扰提示已静音，可按需安静阅读精选简报。</span>
+      </div>
+
+      <!-- Mode Switcher: AI Digests (default) | Stream -->
       <div class="feeds-mode-bar">
         <div class="vault-subtabs feeds-mode-tabs" role="tablist" aria-label="情报视图切换">
-          <button class="vault-subtab active" id="feeds-mode-stream" data-fmode="stream" role="tab" aria-selected="true" type="button">实时资讯流</button>
-          <button class="vault-subtab" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-selected="false" type="button">AI 精选简报 <span class="count-tag" id="feeds-digest-count">0</span></button>
+          <button class="vault-subtab active" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-selected="true" type="button">AI 精选简报 <span class="count-tag quiet-hide-badge" id="feeds-digest-count">0</span></button>
+          <button class="vault-subtab" id="feeds-mode-stream" data-fmode="stream" role="tab" aria-selected="false" type="button">实时资讯流</button>
         </div>
         <button id="feeds-auth-pill" class="chip-btn feeds-auth-pill" type="button">去解锁云同步</button>
       </div>
 
       <div id="feeds-toast" class="feeds-toast" hidden></div>
 
-      <!-- SUB-VIEW A: REALTIME STREAM -->
-      <div id="feeds-stream-view" class="feeds-subview">
+      <!-- SUB-VIEW A (DEFAULT): PUBLIC AI 精选简报 -->
+      <div id="feeds-digests-view" class="feeds-subview">
+        <section class="panel digests-toolbar">
+          <div class="digests-toolbar-text">
+            <h2>AI 精选简报</h2>
+            <p class="panel-sub">公开可读 · 默认 1 分钟核心结论，点击展开完整要点</p>
+          </div>
+          <div class="digests-toolbar-actions">
+            <button id="feeds-gen-digest-btn" class="chip-btn accent-chip" type="button">✨ 立即生成今日速览</button>
+            <button id="feeds-digests-refresh-btn" class="icon-btn square" type="button" title="刷新简报列表" aria-label="刷新简报列表">
+              <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="digests-list" id="feeds-digests-list" aria-label="AI 精选简报列表"></section>
+      </div>
+
+      <!-- SUB-VIEW B: REALTIME STREAM (Lazy-loaded when opened) -->
+      <div id="feeds-stream-view" class="feeds-subview" hidden>
         <section class="panel feeds-topbar">
           <div class="filter-tabs" id="feeds-filter-tabs" role="tablist" aria-label="情报分类筛选">
             <button class="filter-btn active" data-fcat="all" role="tab" aria-selected="true" type="button">全部</button>
-            <button class="filter-btn" data-fcat="matched" role="tab" aria-selected="false" type="button">命中兴趣 <span class="count-tag" id="feeds-match-count">0</span></button>
+            <button class="filter-btn" data-fcat="matched" role="tab" aria-selected="false" type="button">命中兴趣 <span class="count-tag quiet-hide-badge" id="feeds-match-count">0</span></button>
             <button class="filter-btn" data-fcat="zhihu" role="tab" aria-selected="false" type="button">知乎</button>
             <button class="filter-btn" data-fcat="invest" role="tab" aria-selected="false" type="button">投资财经</button>
             <button class="filter-btn" data-fcat="ai" role="tab" aria-selected="false" type="button">AI前沿</button>
@@ -628,9 +746,10 @@
           <div class="feeds-controls-row">
             <input id="feeds-search" class="feeds-search-input" type="search" placeholder="搜索标题、来源或关键词..." />
             <div class="feeds-controls-actions">
+              <button id="feeds-low-stim-toggle" class="chip-btn active" type="button" title="默认仅显示 Top 10 高匹配条目，避免无止境刷屏">低刺激模式</button>
               <button id="feeds-pin-toggle" class="chip-btn active" type="button" title="将命中兴趣词条的内容置顶">兴趣置顶</button>
               <button id="feeds-refresh-btn" class="icon-btn" type="button" title="立即刷新情报源">
-                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                   <polyline points="21 3 21 9 15 9" />
                 </svg>
@@ -647,7 +766,6 @@
             <div class="feeds-meta-bar tabular" id="feeds-meta-bar">正在加载情报源…</div>
           </div>
 
-          <!-- Collapsible Interest Keywords Drawer -->
           <div class="feeds-drawer" id="feeds-keywords-drawer" hidden>
             <p class="feeds-drawer-hint" id="feeds-kw-hint"></p>
             <div class="kw-chip-list" id="feeds-kw-list"></div>
@@ -662,16 +780,13 @@
             </form>
           </div>
 
-          <!-- Collapsible Source Manager Drawer (Built-in Toggles + Custom RSS) -->
           <div class="feeds-drawer" id="feeds-rss-drawer" hidden>
             <div class="drawer-section-head">
               <strong>内置信息源开关（点击启用/隐藏）</strong>
               <button id="feeds-reset-sources" class="chip-btn mini-edit-btn" type="button">恢复全部</button>
             </div>
             <div class="builtin-sources-grid" id="feeds-builtin-sources-list"></div>
-
             <div class="feeds-drawer-divider"></div>
-
             <div class="drawer-section-head">
               <strong>自定义 RSS 订阅 <span class="count-tag" id="feeds-rss-count">0</span></strong>
             </div>
@@ -694,46 +809,31 @@
         </section>
 
         <section class="feeds-grid" id="feeds-list" aria-label="情报资讯列表"></section>
-      </div>
 
-      <!-- SUB-VIEW B: PUBLIC AI精选简报 (Workers AI Auto Daily + Deep Dive Push) -->
-      <div id="feeds-digests-view" class="feeds-subview" hidden>
-        <section class="panel digests-toolbar">
-          <div class="digests-toolbar-text">
-            <h2>AI 精选简报</h2>
-            <p class="panel-sub">公开可读 · 每天自动提炼知乎热榜、投资与 AI 焦点，也支持推送深度专题简报</p>
-          </div>
-          <div class="digests-toolbar-actions">
-            <button id="feeds-gen-digest-btn" class="chip-btn accent-chip" type="button">✨ 立即生成今日速览</button>
-            <button id="feeds-digests-refresh-btn" class="icon-btn square" type="button" title="刷新简报列表" aria-label="刷新简报列表">
-              <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
-            </button>
-          </div>
+        <section class="panel feeds-calm-footer" id="feeds-calm-footer" hidden>
+          <strong>今日核心情报已清零 · 可以安心回到主业或休息</strong>
+          <p id="feeds-calm-sub">当前已展示高匹配精选内容</p>
+          <button id="feeds-expand-all-btn" class="chip-btn" type="button">展开查看全部资讯</button>
         </section>
-
-        <section class="digests-list" id="feeds-digests-list" aria-label="AI 精选简报列表"></section>
       </div>
     </main>
 
     <!-- ===================================================================
-         VIEW 4: PERSONAL VAULT (SPENDING QUOTA, BOOKS SYNC, ASSET SHEET)
+         VIEW 4: PERSONAL VAULT (消费 | 书单 | 资产 | 闪念)
          =================================================================== -->
     <main id="view-vault" class="tab-view" role="tabpanel" aria-labelledby="tab-vault" hidden>
-      <!-- Lock Screen (Default until unlocked) -->
+      <!-- Lock Screen -->
       <section class="vault-lock-wrap" id="vault-lock-screen">
         <div class="panel vault-lock-card">
           <div class="vault-lock-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="11" width="18" height="11" rx="2.5" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
               <circle cx="12" cy="16.5" r="1.5" />
             </svg>
           </div>
           <h2>个人私密记录空间</h2>
-          <p class="vault-lock-desc">消费额度、书单同步与个人资产表仅保存在你的私有 Cloudflare D1 数据库中；公开仓库不包含任何个人数据与密码。</p>
+          <p class="vault-lock-desc">消费额度、书单同步、资产风控驾驶舱与思考闪念仅保存在你的私有 Cloudflare D1 数据库中；公开仓库不包含任何个人数据与密码。</p>
 
           <form class="vault-login-form" id="vault-login-form">
             <label class="vault-field">
@@ -759,27 +859,48 @@
 
       <!-- Unlocked Vault Workspace -->
       <section class="vault-workspace" id="vault-workspace" hidden>
-        <!-- Vault Top Control Bar -->
         <div class="vault-topbar">
           <div class="vault-subtabs" role="tablist" aria-label="个人记录子模块">
-            <button class="vault-subtab active" data-subtab="budget" role="tab" aria-selected="true">消费额度</button>
-            <button class="vault-subtab" data-subtab="books" role="tab" aria-selected="false">书单同步</button>
-            <button class="vault-subtab" data-subtab="assets" role="tab" aria-selected="false">个人资产表</button>
+            <button class="vault-subtab active" data-subtab="budget" role="tab" aria-selected="true"><span class="lbl-full">消费额度</span><span class="lbl-short">消费</span></button>
+            <button class="vault-subtab" data-subtab="books" role="tab" aria-selected="false"><span class="lbl-full">书单同步</span><span class="lbl-short">书单</span></button>
+            <button class="vault-subtab" data-subtab="assets" role="tab" aria-selected="false"><span class="lbl-full">个人资产表</span><span class="lbl-short">资产</span></button>
+            <button class="vault-subtab" data-subtab="notes" role="tab" aria-selected="false">闪念</button>
           </div>
 
           <div class="vault-actions">
             <span class="vault-mode-pill" id="vault-mode-badge">本机隐私模式</span>
-            <button id="vault-btn-sync-up" class="chip-btn accent-chip" type="button" hidden>迁移本地数据至云端</button>
-            <button id="vault-btn-mask" class="chip-btn" type="button" title="隐藏或显示真实金额">
-              <span id="vault-mask-label">金额打码</span>
-            </button>
-            <button id="vault-btn-export" class="chip-btn" type="button" title="导出 JSON 备份">导出</button>
+            <button id="vault-btn-sync-up" class="chip-btn accent-chip" type="button" hidden>迁移至云端</button>
+            <button id="vault-btn-mask" class="chip-btn" type="button" title="隐藏或显示真实金额"><span id="vault-mask-label">金额打码</span></button>
+            <button id="vault-btn-export" class="chip-btn" type="button" title="导出 Markdown / JSON 知识快照">导出快照</button>
             <button id="vault-btn-lock" class="chip-btn danger-chip" type="button" title="立即清除会话并锁定">锁定</button>
           </div>
         </div>
 
         <!-- SUB-VIEW A: SPENDING QUOTA -->
         <div class="vault-subview" id="vault-panel-budget">
+          <!-- Positive Daily Improve Quota Card -->
+          <section class="panel vault-card improve-quota-card">
+            <div class="improve-head">
+              <div>
+                <h3>今日改善消费余量</h3>
+                <p class="panel-sub" id="improve-sub">当日免纠结额度（不结转），鼓励合理照顾自己</p>
+              </div>
+              <form class="improve-quota-form" id="improve-quota-form">
+                <input id="improve-quota-input" type="number" min="0" step="10" placeholder="每日额度" aria-label="每日改善额度" />
+                <button class="chip-btn accent-chip" type="submit">保存</button>
+              </form>
+            </div>
+            <div class="improve-metrics tabular">
+              <div><span>今日额度</span><strong id="improve-limit-val">¥50</strong></div>
+              <div><span>今日已用</span><strong id="improve-spent-val">¥0</strong></div>
+              <div class="is-highlight"><span>仍可安心花</span><strong id="improve-left-val">¥50</strong></div>
+              <div><span>本月「爱自己」占比</span><strong id="improve-share-val">0%</strong></div>
+            </div>
+            <div class="vault-progress-track">
+              <div class="vault-progress-fill improve-fill" id="improve-bar-fill" style="width: 0%"></div>
+            </div>
+          </section>
+
           <div class="vault-two-col">
             <section class="panel vault-card">
               <div class="vault-card-head">
@@ -801,12 +922,8 @@
               </div>
 
               <div class="vault-progress-wrap">
-                <div class="vault-progress-head tabular">
-                  <span id="budget-pct-label">等待设置预算</span>
-                </div>
-                <div class="vault-progress-track">
-                  <div class="vault-progress-fill" id="budget-bar-fill" style="width: 0%"></div>
-                </div>
+                <div class="vault-progress-head tabular"><span id="budget-pct-label">等待设置预算</span></div>
+                <div class="vault-progress-track"><div class="vault-progress-fill" id="budget-bar-fill" style="width: 0%"></div></div>
               </div>
 
               <div class="budget-cats-section">
@@ -821,6 +938,7 @@
                 <div class="vault-form-grid-2">
                   <input id="exp-date" type="date" required aria-label="消费日期" />
                   <select id="exp-category" aria-label="消费分类">
+                    <option value="self_care">生活品质 / 爱自己</option>
                     <option value="food">餐饮</option>
                     <option value="transport">交通</option>
                     <option value="shopping">购物</option>
@@ -830,7 +948,7 @@
                   </select>
                 </div>
                 <div class="vault-form-grid-2">
-                  <input id="exp-title" type="text" placeholder="项目名称（如：午餐/地铁/房租）" maxlength="40" required />
+                  <input id="exp-title" type="text" placeholder="项目名称（如：咖啡/午餐/书籍）" maxlength="40" required />
                   <input id="exp-amount" type="number" step="0.01" min="0.01" placeholder="金额（元）" required />
                 </div>
                 <div class="vault-form-submit-row">
@@ -842,10 +960,47 @@
               <ul class="vault-list" id="expense-list"></ul>
             </section>
           </div>
+
+          <!-- Stage Goal Budget Calculator Card -->
+          <section class="panel vault-card stage-goal-card">
+            <div class="rebalance-head">
+              <div>
+                <h3>阶段目标预算试算</h3>
+                <p class="panel-sub">自定义阶段计划，自动计算倒计时与月度预留参考</p>
+              </div>
+              <button id="btn-toggle-stage-goal" class="chip-btn" type="button">编辑目标</button>
+            </div>
+            <div class="stage-goal-summary tabular" id="stage-goal-summary">暂未设定阶段目标，点击「编辑目标」自由配置。</div>
+            <form class="stage-goal-form" id="stage-goal-form" hidden>
+              <input id="sg-name" type="text" placeholder="目标名称（如：旅行/升级设备）" maxlength="32" />
+              <input id="sg-date" type="date" aria-label="目标日期" />
+              <input id="sg-target" type="number" min="0" step="100" placeholder="目标金额（元）" />
+              <input id="sg-saved" type="number" min="0" step="100" placeholder="已备金额（元）" />
+              <button class="chip-btn accent-chip" type="submit">保存试算</button>
+            </form>
+          </section>
         </div>
 
         <!-- SUB-VIEW B: READING LIST SYNC -->
         <div class="vault-subview" id="vault-panel-books" hidden>
+          <!-- Annual Reading Scale Progress Card -->
+          <section class="panel vault-card reading-year-card">
+            <div class="improve-head">
+              <div>
+                <h3 id="reading-year-title">年度阅读刻度</h3>
+                <p class="panel-sub" id="reading-year-sub">自动统计本年度「已读」书目</p>
+              </div>
+              <form class="improve-quota-form" id="reading-goal-form">
+                <input id="reading-goal-input" type="number" min="1" max="365" step="1" placeholder="目标本数" aria-label="年度阅读目标本数" />
+                <button class="chip-btn accent-chip" type="submit">保存</button>
+              </form>
+            </div>
+            <div class="vault-progress-wrap">
+              <div class="vault-progress-head tabular"><span id="reading-year-label">0 / 12 本（0%）</span></div>
+              <div class="vault-progress-track"><div class="vault-progress-fill improve-fill" id="reading-year-fill" style="width: 0%"></div></div>
+            </div>
+          </section>
+
           <div class="vault-kpi-grid books-kpi-grid">
             <div class="vault-kpi"><span>全部书目</span><strong class="vault-kpi-val tabular" id="books-stat-total">0</strong></div>
             <div class="vault-kpi"><span>正在阅读</span><strong class="vault-kpi-val tabular is-accent" id="books-stat-reading">0</strong></div>
@@ -896,8 +1051,9 @@
           </div>
         </div>
 
-        <!-- SUB-VIEW C: REAL ASSET SHEET -->
+        <!-- SUB-VIEW C: PORTFOLIO RISK & TRANSITION COCKPIT -->
         <div class="vault-subview" id="vault-panel-assets" hidden>
+          <!-- Summary & Isolated Emergency Fund -->
           <section class="panel vault-card">
             <div class="vault-kpi-grid">
               <div class="vault-kpi highlight-kpi">
@@ -905,12 +1061,13 @@
                 <strong class="vault-kpi-val big tabular" id="asset-net-worth">--</strong>
               </div>
               <div class="vault-kpi">
-                <span>总资产</span>
-                <strong class="vault-kpi-val tabular" id="asset-total">--</strong>
+                <span>可投资组合</span>
+                <strong class="vault-kpi-val tabular" id="asset-investable">--</strong>
               </div>
               <div class="vault-kpi">
-                <span>总负债</span>
-                <strong class="vault-kpi-val tabular" id="asset-liability">--</strong>
+                <span>总资产 / 总负债</span>
+                <strong class="vault-kpi-val tabular" id="asset-total">--</strong>
+                <span class="kpi-mini-sub tabular" id="asset-liability">负债 ¥0.00</span>
               </div>
             </div>
 
@@ -920,12 +1077,68 @@
             </div>
 
             <div class="fx-bar">
-              <span>折算参考汇率：1 USD =</span>
+              <span>参考汇率：1 USD =</span>
               <input id="fx-usd-input" type="number" step="0.01" min="0.1" aria-label="美元汇率" />
-              <span>CNY · 1 HKD =</span>
+              <span>· 1 HKD =</span>
               <input id="fx-hkd-input" type="number" step="0.01" min="0.1" aria-label="港元汇率" />
-              <span>CNY</span>
               <button id="fx-save-btn" class="chip-btn" type="button">应用</button>
+            </div>
+          </section>
+
+          <!-- Isolated Living Emergency Fund Card -->
+          <section class="panel vault-card emergency-fund-card">
+            <div class="improve-head">
+              <div>
+                <h3>独立生活保障金</h3>
+                <p class="panel-sub">已隔离计算，不计入投资组合与风险预算</p>
+              </div>
+              <form class="improve-quota-form" id="emergency-expense-form">
+                <input id="monthly-fixed-input" type="number" min="0" step="500" placeholder="月固定支出(元)" aria-label="月固定支出" />
+                <button class="chip-btn accent-chip" type="submit">保存</button>
+              </form>
+            </div>
+            <div class="emergency-metrics tabular">
+              <div><span>保障金余额</span><strong id="em-amount-val">¥0.00</strong></div>
+              <div><span>月固定支出基准</span><strong id="em-fixed-val">未设置</strong></div>
+              <div class="is-highlight"><span>可覆盖月数</span><strong id="em-months-val">--</strong></div>
+            </div>
+          </section>
+
+          <!-- Two Core Risk Redlines -->
+          <section class="panel vault-card risk-redlines-card">
+            <div class="rebalance-head">
+              <div>
+                <h3>两道核心风险红线</h3>
+                <p class="panel-sub">参数完全由你自定义，仅作客观风险观测提示</p>
+              </div>
+              <button id="btn-toggle-risk-params" class="chip-btn" type="button">设置红线参数</button>
+            </div>
+
+            <form class="risk-params-form" id="risk-params-form" hidden>
+              <label><span>分析本金基准（元）</span><input id="rp-principal" type="number" min="0" step="1000" placeholder="0 = 按当前可投资计算" /></label>
+              <label><span>最大亏损容忍（%）</span><input id="rp-max-loss" type="number" min="1" max="80" step="1" value="20" /></label>
+              <button class="chip-btn accent-chip" type="submit">保存参数</button>
+            </form>
+
+            <div class="redlines-grid">
+              <div class="redline-box">
+                <div class="redline-top">
+                  <strong>① 本金安全垫</strong>
+                  <span class="redline-status" id="rl-principal-status">未设基准</span>
+                </div>
+                <div class="redline-val tabular" id="rl-principal-val">--</div>
+                <div class="vault-progress-track"><div class="vault-progress-fill" id="rl-principal-fill" style="width: 0%"></div></div>
+                <p class="redline-sub" id="rl-principal-sub">填入「分析本金基准」后自动计算相对盈亏与剩余容忍空间。</p>
+              </div>
+
+              <div class="redline-box">
+                <div class="redline-top">
+                  <strong>② 关联敞口合并监控</strong>
+                  <span class="redline-status" id="rl-tech-status">正常</span>
+                </div>
+                <div class="redline-val tabular" id="rl-tech-val">科技关联 0%</div>
+                <div class="risk-tags-list tabular" id="rl-tags-list"></div>
+              </div>
             </div>
           </section>
 
@@ -933,13 +1146,13 @@
           <section class="panel vault-card asset-rebalance-card" id="asset-rebalance-card">
             <div class="rebalance-head">
               <div>
-                <h3>目标配置与再平衡</h3>
-                <p class="panel-sub">按五大非负债资产折算人民币计算偏离度（观察级参考，不触发交易）</p>
+                <h3>目标配置与过渡进度</h3>
+                <p class="panel-sub">按可投资五大非负债资产计算偏离度（已排除生活保障金，观察级参考）</p>
               </div>
               <div class="rebalance-actions">
                 <button id="btn-tpl-balanced" class="chip-btn" type="button">稳健均衡</button>
                 <button id="btn-tpl-classic" class="chip-btn" type="button">股债金配置</button>
-                <button id="btn-toggle-targets-form" class="chip-btn accent-chip" type="button">设置目标比例</button>
+                <button id="btn-toggle-targets-form" class="chip-btn accent-chip" type="button">设置目标</button>
               </div>
             </div>
 
@@ -960,11 +1173,30 @@
             <div class="rebalance-list" id="asset-rebalance-list"></div>
           </section>
 
+          <!-- Steady Yield to Life Calculator -->
+          <section class="panel vault-card yield-life-card">
+            <div class="improve-head">
+              <div>
+                <h3>稳健收益反哺生活（静态测算）</h3>
+                <p class="panel-sub">按「稳健理财/固收 + 纯债底仓」折算，静态测算、非收益保证</p>
+              </div>
+              <form class="improve-quota-form" id="yield-rate-form">
+                <input id="steady-yield-input" type="number" min="0" max="20" step="0.5" value="5" aria-label="稳健参考年化百分比" />
+                <button class="chip-btn accent-chip" type="submit">应用%</button>
+              </form>
+            </div>
+            <div class="emergency-metrics tabular">
+              <div><span>稳健底仓规模</span><strong id="yl-base-val">¥0.00</strong></div>
+              <div><span>年参考反哺额</span><strong id="yl-year-val">¥0.00</strong></div>
+              <div class="is-highlight"><span>月参考反哺额</span><strong id="yl-month-val">¥0.00</strong></div>
+            </div>
+          </section>
+
           <div class="vault-two-col">
             <section class="panel vault-card">
               <h3>录入资产 / 负债账户</h3>
               <form class="vault-inline-form" id="asset-form">
-                <input id="asset-name" type="text" placeholder="账户名称（如：招行活期 / 沪深300ETF / BTC钱包 / 信用卡）" maxlength="50" required />
+                <input id="asset-name" type="text" placeholder="账户名称（如：活期存款 / 宽基ETF / 信用卡）" maxlength="50" required />
                 <div class="vault-form-grid-2">
                   <select id="asset-category" aria-label="资产类别">
                     <option value="cash">活期现金</option>
@@ -981,35 +1213,283 @@
                   </select>
                 </div>
                 <div class="vault-form-grid-2">
+                  <select id="asset-risk-tag" aria-label="关联敞口标签">
+                    <option value="other">风险标签：其他</option>
+                    <option value="tech_corr">科技关联</option>
+                    <option value="dividend_core">红利核心</option>
+                    <option value="pure_bond">纯债底仓</option>
+                    <option value="overseas_broad">海外宽基</option>
+                    <option value="gold_watch">黄金观察</option>
+                  </select>
                   <input id="asset-amount" type="number" step="0.01" min="0" placeholder="真实金额 *" required />
+                </div>
+                <label class="vault-checkbox">
+                  <input id="asset-is-emergency" type="checkbox" />
+                  <span>设为「独立生活保障金」（不计入投资组合与风险预算）</span>
+                </label>
+                <div class="vault-form-submit-row">
+                  <input id="asset-note" type="text" placeholder="备注（如：存放平台/到期日，可选）" maxlength="80" />
                   <button class="chip-btn accent-chip" type="submit">保存账户</button>
                 </div>
-                <input id="asset-note" type="text" placeholder="备注（如：存放平台/到期日，可选）" maxlength="80" />
               </form>
             </section>
 
             <section class="panel vault-card">
-              <h3>资产明细（点击「改」快速更新余额）</h3>
+              <h3>资产明细（点击「改」编辑金额与标签）</h3>
               <ul class="vault-list" id="assets-list"></ul>
             </section>
           </div>
+        </div>
+
+        <!-- SUB-VIEW D: 闪念 (4-Dimension Quick Notes) -->
+        <div class="vault-subview" id="vault-panel-notes" hidden>
+          <section class="panel vault-card">
+            <h3>记录一句话闪念</h3>
+            <form class="notes-form" id="notes-form">
+              <div class="notes-dim-pills" id="notes-dim-select" role="radiogroup" aria-label="闪念维度">
+                <button type="button" class="dim-pill active" data-ndim="growth_ai">发展&amp;AI</button>
+                <button type="button" class="dim-pill" data-ndim="wealth">财富</button>
+                <button type="button" class="dim-pill" data-ndim="health">健康</button>
+                <button type="button" class="dim-pill" data-ndim="relationship">亲密关系</button>
+              </div>
+              <textarea id="notes-content" rows="2" maxlength="500" placeholder="趁灵感还没散去，记下这一刻的想法..." required></textarea>
+              <div class="notes-form-foot">
+                <span class="panel-sub" id="notes-sync-hint">支持离线暂存 · 纳入 Markdown 导出包</span>
+                <button class="chip-btn accent-chip" type="submit">记下闪念</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel vault-card">
+            <div class="notes-filter-bar">
+              <div class="filter-tabs" id="notes-filter-tabs">
+                <button type="button" class="filter-btn active" data-nfilter="all">全部</button>
+                <button type="button" class="filter-btn" data-nfilter="growth_ai">发展&amp;AI</button>
+                <button type="button" class="filter-btn" data-nfilter="wealth">财富</button>
+                <button type="button" class="filter-btn" data-nfilter="health">健康</button>
+                <button type="button" class="filter-btn" data-nfilter="relationship">亲密关系</button>
+              </div>
+            </div>
+            <div class="notes-list" id="notes-list"></div>
+          </section>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <p>日历日程仅保存在您的本地浏览器中；市场与加密行情直连公开数据源（东方财富、腾讯财经、Binance / OKX），仅供参考，不构成投资建议。</p>
+      <p>日历与高铁清单保存在本地浏览器；公开行情与简报仅供参考，不构成投资建议。</p>
       <p class="footer-meta">PWA 应用 · 托管于 GitHub Pages · <a href="https://github.com/wumulun/ai-web" target="_blank" rel="noopener noreferrer">wumulun/ai-web</a></p>
     </footer>
   </div>
 
-  <!-- PWA Installation Guide Modal -->
+  <!-- =====================================================================
+       BOTTOM-SHEET MODALS (All feature uniform grab handle on mobile)
+       ===================================================================== -->
+
+  <!-- 1. Unified Settings Modal (⚙) -->
+  <div class="pwa-modal settings-modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+    <div class="pwa-modal-backdrop" id="settings-backdrop"></div>
+    <div class="pwa-modal-sheet settings-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="pwa-modal-head">
+        <div>
+          <h2 id="settings-modal-title">外观与设置</h2>
+          <p id="settings-version-label">AI Assistant · v21</p>
+        </div>
+        <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
+      </div>
+      <div class="settings-body">
+        <div class="settings-section">
+          <h4>主题色盘</h4>
+          <div class="settings-palette-grid" id="settings-palette-grid" role="radiogroup">
+            <button class="settings-pal-btn" data-palette="titanium" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-titanium"></i><span>钛空灰蓝</span></button>
+            <button class="settings-pal-btn" data-palette="champagne" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-champagne"></i><span>香槟黑金</span></button>
+            <button class="settings-pal-btn" data-palette="dusk" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-dusk"></i><span>暗夜暮紫</span></button>
+            <button class="settings-pal-btn" data-palette="celadon" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-celadon"></i><span>松烟青瓷</span></button>
+            <button class="settings-pal-btn" data-palette="mono" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-mono"></i><span>极简黑白</span></button>
+          </div>
+        </div>
+        <div class="settings-rows">
+          <button id="settings-theme-toggle" class="settings-row-btn" type="button">
+            <span>深浅外观</span>
+            <strong id="settings-theme-label">深色模式</strong>
+          </button>
+          <button id="settings-color-toggle" class="settings-row-btn" type="button">
+            <span>涨跌配色习惯</span>
+            <strong id="settings-color-label">红涨绿跌</strong>
+          </button>
+          <button id="settings-pwa-btn" class="settings-row-btn" type="button">
+            <span>安装到桌面 (PWA)</span>
+            <strong>查看指引 ↗</strong>
+          </button>
+        </div>
+        <div class="settings-sync-box">
+          <span id="settings-sync-status">全部记录已同步</span>
+          <button id="settings-sync-btn" class="chip-btn accent-chip" type="button" disabled>立即同步</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Top-Left【反馈】Inbox Bottom Sheet -->
+  <div class="pwa-modal feedback-modal" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" hidden>
+    <div class="pwa-modal-backdrop" id="feedback-backdrop"></div>
+    <div class="pwa-modal-sheet feedback-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="pwa-modal-head">
+        <div>
+          <h2 id="feedback-modal-title">反馈收件箱</h2>
+          <p id="feedback-mode-hint">记录问题或体验建议，方便后续批量修复</p>
+        </div>
+        <button id="feedback-close" class="icon-btn square" type="button" aria-label="关闭反馈">×</button>
+      </div>
+      <form class="fb-form" id="feedback-form">
+        <div class="fb-cat-group" id="feedback-cat-group" role="radiogroup">
+          <button type="button" class="fb-cat-btn active" data-fb-cat="bug">Bug</button>
+          <button type="button" class="fb-cat-btn" data-fb-cat="ux">体验优化</button>
+          <button type="button" class="fb-cat-btn" data-fb-cat="idea">新想法</button>
+        </div>
+        <textarea id="feedback-content" rows="2" maxlength="600" placeholder="简单描述遇到的现象或想优化的点..." required></textarea>
+        <div class="fb-form-foot">
+          <span class="fb-ctx-preview" id="feedback-context-preview">自动附带上下文</span>
+          <button id="feedback-submit-btn" class="chip-btn accent-chip" type="submit">提交反馈</button>
+        </div>
+      </form>
+      <div class="fb-filter-tabs" id="feedback-filter-tabs">
+        <button type="button" class="filter-btn active" data-fb-filter="all">全部</button>
+        <button type="button" class="filter-btn" data-fb-filter="open">待修复</button>
+        <button type="button" class="filter-btn" data-fb-filter="done">已修复</button>
+        <button type="button" class="filter-btn" data-fb-filter="deferred">暂缓</button>
+      </div>
+      <div class="fb-list" id="feedback-list"></div>
+    </div>
+  </div>
+
+  <!-- 3. Standalone BOLL(20,2) K-Line Overlay Modal -->
+  <div class="pwa-modal radar-kline-modal" id="radar-kline-modal" role="dialog" aria-modal="true" aria-labelledby="rk-title" hidden>
+    <div class="pwa-modal-backdrop" id="rk-backdrop"></div>
+    <div class="pwa-modal-sheet rk-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="rk-head">
+        <div>
+          <div class="rk-title-row">
+            <h2 id="rk-title">--</h2>
+            <span class="rk-code tabular" id="rk-code">--</span>
+          </div>
+          <p id="rk-subtitle">--</p>
+        </div>
+        <button id="rk-close" class="icon-btn square" type="button" aria-label="关闭 K线弹窗">×</button>
+      </div>
+      <div class="rk-controls">
+        <div class="rk-tf-group">
+          <button id="rk-tf-daily" class="chip-btn active" data-rktf="daily" type="button">日K</button>
+          <button id="rk-tf-weekly" class="chip-btn" data-rktf="weekly" type="button">周K</button>
+        </div>
+        <button id="rk-boll-toggle" class="chip-btn accent-chip" type="button" aria-pressed="true">BOLL(20,2)</button>
+      </div>
+      <div class="rk-metrics tabular" id="rk-metrics">
+        <div><span>%B</span><strong id="rk-m-pctb">--</strong></div>
+        <div><span>BW</span><strong id="rk-m-bw">--</strong></div>
+        <div><span>上/中/下轨</span><strong id="rk-m-bands">--</strong></div>
+        <div><span>量比</span><strong id="rk-m-vol">--</strong></div>
+      </div>
+      <div class="rk-stage" id="rk-stage">
+        <canvas id="radar-kline-canvas" aria-label="BOLL K线图"></canvas>
+        <div class="rk-status" id="rk-status">正在加载 K线...</div>
+        <div class="rk-tooltip tabular" id="rk-tooltip" hidden></div>
+      </div>
+      <p class="rk-hint">手指滑动或鼠标悬停可查看逐日 OHLC 与布林数值；侧滑返回直接回到原卡片位置。</p>
+    </div>
+  </div>
+
+  <!-- 4. Core Pinned Assets Manager Modal -->
+  <div class="pwa-modal radar-pin-modal" id="radar-pin-modal" role="dialog" aria-modal="true" aria-labelledby="rpin-title" hidden>
+    <div class="pwa-modal-backdrop" id="rpin-backdrop"></div>
+    <div class="pwa-modal-sheet rpin-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="pwa-modal-head">
+        <div>
+          <h2 id="rpin-title">管理核心置顶标的（最多 8 只）</h2>
+          <p>可选设置「回调观察阈值 %」（相对近 20 根完整日K收盘高点回撤）</p>
+        </div>
+        <button id="rpin-close" class="icon-btn square" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="rpin-list" id="rpin-list"></div>
+      <div class="rpin-foot">
+        <span id="rpin-selected-hint" class="tabular">已选 0 / 8</span>
+        <button id="rpin-save-btn" class="chip-btn accent-chip" type="button">保存置顶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Vault Knowledge Snapshot Export Modal -->
+  <div class="pwa-modal vault-export-modal" id="vault-export-modal" role="dialog" aria-modal="true" aria-labelledby="vexp-title" hidden>
+    <div class="pwa-modal-backdrop" id="vexp-backdrop"></div>
+    <div class="pwa-modal-sheet vexp-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="pwa-modal-head">
+        <div>
+          <h2 id="vexp-title">导出个人知识快照</h2>
+          <p>可下载为 Markdown 复盘包（便于归档私有 Git 仓库）或完整 JSON 备份</p>
+        </div>
+        <button id="vexp-close" class="icon-btn square" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="vexp-range-row" id="vexp-range-row">
+        <button type="button" class="chip-btn" data-exp-range="week">本周</button>
+        <button type="button" class="chip-btn active" data-exp-range="month">本月</button>
+        <button type="button" class="chip-btn" data-exp-range="all">全部</button>
+      </div>
+      <div class="vexp-actions">
+        <button id="vexp-btn-md" class="pwa-primary-btn" type="button">下载 Markdown 复盘包 (.md)</button>
+        <button id="vexp-btn-json" class="chip-btn vexp-json-btn" type="button">下载 JSON 备份 (.json)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Edit Asset Modal (Replaces window.prompt) -->
+  <div class="pwa-modal asset-edit-modal" id="asset-edit-modal" role="dialog" aria-modal="true" aria-labelledby="aedit-title" hidden>
+    <div class="pwa-modal-backdrop" id="aedit-backdrop"></div>
+    <div class="pwa-modal-sheet aedit-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="pwa-modal-head">
+        <div>
+          <h2 id="aedit-title">更新资产账户</h2>
+          <p id="aedit-subtitle">--</p>
+        </div>
+        <button id="aedit-close" class="icon-btn square" type="button" aria-label="关闭">×</button>
+      </div>
+      <form class="vault-inline-form" id="asset-edit-form">
+        <input id="aedit-id" type="hidden" />
+        <label class="vault-field"><span>当前余额</span><input id="aedit-amount" type="number" step="0.01" min="0" required /></label>
+        <label class="vault-field">
+          <span>关联敞口标签</span>
+          <select id="aedit-risk-tag">
+            <option value="other">其他</option>
+            <option value="tech_corr">科技关联</option>
+            <option value="dividend_core">红利核心</option>
+            <option value="pure_bond">纯债底仓</option>
+            <option value="overseas_broad">海外宽基</option>
+            <option value="gold_watch">黄金观察</option>
+          </select>
+        </label>
+        <label class="vault-checkbox">
+          <input id="aedit-is-emergency" type="checkbox" />
+          <span>设为「独立生活保障金」</span>
+        </label>
+        <label class="vault-field"><span>备注</span><input id="aedit-note" type="text" maxlength="80" /></label>
+        <button class="pwa-primary-btn" type="submit">保存更新</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. PWA Installation Guide Modal -->
   <div class="pwa-modal" id="pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title" hidden>
     <div class="pwa-modal-backdrop" id="pwa-modal-backdrop"></div>
     <div class="pwa-modal-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="pwa-modal-head">
         <div class="pwa-modal-app">
-          <img src="./icons/icon.svg?v=14" alt="" width="44" height="44" />
+          <img src="./icons/icon.svg?v=14" alt="" width="40" height="40" />
           <div>
             <h2 id="pwa-modal-title">安装到桌面（PWA 全屏模式）</h2>
             <p>支持 iOS / Android / 电脑桌面，无浏览器地址栏全屏体验</p>
@@ -1022,9 +1502,7 @@
         检测到你当前处于微信 / 飞书等内置浏览器中，请先点击右上角「···」选择<strong>“在 Safari / 系统浏览器中打开”</strong>，再按下方步骤添加到主屏幕。
       </div>
 
-      <button id="pwa-native-install-btn" class="pwa-primary-btn" type="button" hidden>
-        一键安装到桌面
-      </button>
+      <button id="pwa-native-install-btn" class="pwa-primary-btn" type="button" hidden>一键安装到桌面</button>
 
       <div class="pwa-guide-tabs" role="tablist">
         <button class="pwa-guide-tab active" data-os="ios" role="tab" aria-selected="true">iOS (Safari)</button>
@@ -1035,30 +1513,31 @@
       <div class="pwa-guide-body">
         <ol class="pwa-guide-panel" data-os="ios">
           <li><strong>使用 Safari 打开本页面</strong>（iOS 仅 Safari 支持直接添加到主屏幕全屏运行）。</li>
-          <li>点击底部工具栏正中央的<strong>「分享」按钮 ⬆️</strong>（方框带向上箭头图标）。</li>
-          <li>在弹出菜单中向上滑动，点击<strong>「添加到主屏幕」➕</strong>。</li>
-          <li>点击右上角<strong>「添加」</strong>即可在桌面看到 <strong>AI Assistant</strong> 图标，点击后全屏打开并自动适配刘海与灵动岛安全区。</li>
+          <li>点击底部工具栏正中央的<strong>「分享」按钮 ⬆️</strong>。</li>
+          <li>在弹出菜单中点击<strong>「添加到主屏幕」➕</strong>。</li>
+          <li>点击右上角<strong>「添加」</strong>即可全屏打开。</li>
         </ol>
 
         <ol class="pwa-guide-panel" data-os="android" hidden>
           <li>使用 <strong>Chrome / Edge / 系统浏览器</strong> 打开本页面。</li>
-          <li>如果上方出现<strong>「一键安装到桌面」</strong>按钮，直接点击即可完成安装。</li>
-          <li>或者点击浏览器右上角<strong>「⋮」菜单</strong>，选择<strong>「安装应用」</strong>或<strong>「添加到主屏幕」</strong>。</li>
-          <li>确认后桌面会生成独立 App 图标，支持全屏无地址栏浏览。</li>
+          <li>若上方出现<strong>「一键安装到桌面」</strong>按钮直接点击即可。</li>
+          <li>或点击浏览器右上角<strong>「⋮」菜单</strong> → <strong>「安装应用」</strong>。</li>
+          <li>确认后桌面会生成独立 App 图标。</li>
         </ol>
 
         <ol class="pwa-guide-panel" data-os="desktop" hidden>
-          <li><strong>Chrome / Edge</strong>：点击浏览器地址栏最右侧的<strong>「安装」图标（带向下箭头的屏幕）</strong>，或在右上角菜单中选择「安装 AI Assistant」。</li>
-          <li><strong>macOS Safari</strong>：点击顶部菜单栏的<strong>「文件」→「添加到程序坞…」</strong>，即可像原生桌面应用一样在 Dock 栏独立窗口运行。</li>
+          <li><strong>Chrome / Edge</strong>：点击地址栏右侧的<strong>「安装」图标</strong>即可。</li>
+          <li><strong>macOS Safari</strong>：顶部菜单<strong>「文件」→「添加到程序坞…」</strong>。</li>
         </ol>
       </div>
     </div>
   </div>
 
-  <!-- Investment Signal Radar Strategy Rules Modal / Bottom Sheet -->
+  <!-- 8. Investment Signal Radar Strategy Rules Modal -->
   <div class="pwa-modal radar-rules-modal" id="radar-rules-modal" role="dialog" aria-modal="true" aria-labelledby="radar-rules-title" hidden>
     <div class="pwa-modal-backdrop" id="radar-rules-backdrop"></div>
     <div class="pwa-modal-sheet radar-rules-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="pwa-modal-head">
         <div>
           <h2 id="radar-rules-title">策略说明 / 筛选规则</h2>
@@ -1070,10 +1549,11 @@
     </div>
   </div>
 
-  <!-- In-App Feed Article Reader Modal / Bottom Sheet -->
+  <!-- 9. In-App Feed Article Reader Modal -->
   <div class="pwa-modal feed-reader-modal" id="feed-reader-modal" role="dialog" aria-modal="true" aria-labelledby="feed-reader-title" hidden>
     <div class="pwa-modal-backdrop" id="feed-reader-backdrop"></div>
     <div class="pwa-modal-sheet feed-reader-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="feed-reader-topbar">
         <button id="feed-reader-back" class="chip-btn feed-reader-back-btn" type="button" aria-label="返回情报列表">← 返回情报</button>
         <span class="feed-src-pill fcat-other" id="feed-reader-src">情报原文</span>
@@ -1093,11 +1573,12 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=16"></script>
-  <script src="./calendar.js?v=20"></script>
-  <script src="./markets.js?v=20"></script>
-  <script src="./signals.js?v=20"></script>
-  <script src="./feeds.js?v=20"></script>
-  <script src="./vault.js?v=20"></script>
+  <script src="./pwa.js?v=21"></script>
+  <script src="./core.js?v=21"></script>
+  <script src="./calendar.js?v=21"></script>
+  <script src="./markets.js?v=21"></script>
+  <script src="./signals.js?v=21"></script>
+  <script src="./feeds.js?v=21"></script>
+  <script src="./vault.js?v=21"></script>
 </body>
 </html>

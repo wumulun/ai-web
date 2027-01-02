@@ -1,5 +1,9 @@
 /* ==========================================================================
-   Universal Calendar & App Shell Navigation (Default Tab)
+   AI Assistant — Tools Workspace & App Shell Navigation (v21)
+   - Default landing tab: 工具 (Today 2×2 Cockpit + 3 Sub-tools)
+   - Sub-tool 1: Pure Gregorian Minimalist Calendar (no lunar/zodiac/diff calc)
+   - Sub-tool 2: 高铁放松 (3h gentle rhythm timer + customizable checklist)
+   - Sub-tool 3: 周复盘 (4-dimension weekly review + 12-week trend matrix)
    ========================================================================== */
 
 (() => {
@@ -7,181 +11,19 @@
 
   const STORAGE_EVENTS_KEY = 'aiweb_cal_events_v1';
   const STORAGE_WEEKSTART_KEY = 'aiweb_cal_weekstart';
-
-  const LUNAR_DAYS = [
-    '', '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
-    '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
-    '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十',
-  ];
-
-  const SOLAR_HOLIDAYS = {
-    '01-01': '元旦',
-    '02-14': '情人节',
-    '03-08': '妇女节',
-    '04-01': '愚人节',
-    '05-01': '劳动节',
-    '05-04': '青年节',
-    '06-01': '儿童节',
-    '07-01': '建党节',
-    '08-01': '建军节',
-    '09-10': '教师节',
-    '10-01': '国庆节',
-    '10-31': '万圣夜',
-    '12-24': '平安夜',
-    '12-25': '圣诞节',
-  };
-
-  const LUNAR_HOLIDAYS = {
-    '正月-初一': '春节',
-    '正月-十五': '元宵节',
-    '二月-初二': '龙抬头',
-    '五月-初五': '端午节',
-    '七月-初七': '七夕节',
-    '七月-十五': '中元节',
-    '八月-十五': '中秋节',
-    '九月-初九': '重阳节',
-    '腊月-初八': '腊八节',
-    '腊月-廿三': '小年',
-  };
-
-  // 24 Solar Terms approximate algorithm (accurate for 1901–2099)
-  const SOLAR_TERMS = [
-    '小寒', '大寒', '立春', '雨水', '惊蛰', '春分',
-    '清明', '谷雨', '立夏', '小满', '芒种', '夏至',
-    '小暑', '大暑', '立秋', '处暑', '白露', '秋分',
-    '寒露', '霜降', '立冬', '小雪', '大雪', '冬至',
-  ];
-  const SOLAR_TERM_INFO = [
-    0, 21208, 42467, 63836, 85337, 107014, 128867, 150921,
-    173149, 195551, 218072, 240693, 263343, 285989, 308563, 331033,
-    353350, 375494, 397447, 419210, 440795, 462224, 483532, 504758,
-  ];
-  const termCache = {};
-
-  function getSolarTermsForYear(year) {
-    if (termCache[year]) return termCache[year];
-    const map = {};
-    const baseMs = Date.UTC(1900, 0, 6, 2, 5);
-    for (let i = 0; i < 24; i++) {
-      const ms = 31556925974.7 * (year - 1900) + SOLAR_TERM_INFO[i] * 60000 + baseMs;
-      const d = new Date(ms);
-      const m = d.getUTCMonth() + 1;
-      const day = d.getUTCDate();
-      map[`${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`] = SOLAR_TERMS[i];
-    }
-    termCache[year] = map;
-    return map;
-  }
-
-  // Native Chinese Lunar formatter via Intl
-  let lunarFormatter = null;
-  try {
-    lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  } catch (_) {
-    lunarFormatter = null;
-  }
-
-  const lunarCache = {};
-  function getLunarInfo(date) {
-    const key = formatDateKey(date);
-    if (lunarCache[key]) return lunarCache[key];
-
-    const fallback = { yearLabel: '', monthLabel: '', dayLabel: '', short: '', full: '' };
-    if (!lunarFormatter) return fallback;
-
-    try {
-      const parts = Object.fromEntries(lunarFormatter.formatToParts(date).map((p) => [p.type, p.value]));
-      const yearName = parts.yearName || '';
-      const monthRaw = parts.month || '';
-      const dayNum = parseInt(parts.day, 10);
-      const monthLabel = monthRaw === '一月' ? '正月' : monthRaw === '十二月' ? '腊月' : monthRaw;
-      const dayLabel = Number.isFinite(dayNum) && LUNAR_DAYS[dayNum] ? LUNAR_DAYS[dayNum] : parts.day || '';
-
-      // Check 除夕 (if tomorrow is 正月初一)
-      let festival = LUNAR_HOLIDAYS[`${monthLabel}-${dayLabel}`] || '';
-      if (!festival && monthLabel === '腊月' && (dayNum === 29 || dayNum === 30)) {
-        const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
-        const nextParts = Object.fromEntries(lunarFormatter.formatToParts(next).map((p) => [p.type, p.value]));
-        const nextMonth = nextParts.month === '一月' ? '正月' : nextParts.month;
-        if (nextMonth === '正月' && parseInt(nextParts.day, 10) === 1) {
-          festival = '除夕';
-        }
-      }
-
-      const info = {
-        yearLabel: yearName ? `${yearName}年` : '',
-        monthLabel,
-        dayLabel,
-        festival,
-        short: dayLabel === '初一' ? monthLabel : dayLabel,
-        full: `农历 ${yearName ? yearName + '年 ' : ''}${monthLabel}${dayLabel}`,
-      };
-      lunarCache[key] = info;
-      return info;
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  function getZodiac(month, day) {
-    const signs = ['摩羯座', '水瓶座', '双鱼座', '白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座'];
-    const cutoffs = [20, 19, 21, 20, 21, 22, 23, 23, 23, 24, 23, 22];
-    return day < cutoffs[month - 1] ? signs[month - 1] : signs[month];
-  }
-
-  function formatDateKey(date) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
-  function parseDateKey(key) {
-    const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d);
-  }
-
-  function getTodayDate() {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  }
-
-  function getDayOfYear(date) {
-    const start = new Date(date.getFullYear(), 0, 1);
-    return Math.floor((date - start) / 86400000) + 1;
-  }
-
-  function getDaysInYear(year) {
-    return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
-  }
-
-  function getIsoWeek(date) {
-    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-    const dayNum = d.getUTCDay() || 7;
-    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
-  }
-
-  const TAG_LABELS = {
-    work: '工作',
-    market: '投资',
-    life: '生活',
-    important: '重要',
-  };
-
-  const WEEKDAY_NAMES_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-
   const STORAGE_INVEST_NODES_KEY = 'aiweb_cal_invest_nodes_v1';
+  const STORAGE_PALETTE_KEY = 'aiweb_palette_v2';
+  const STORAGE_RAIL_CHECKLIST = 'aiweb_rail_checklist_v1';
+  const STORAGE_RAIL_TIMER = 'aiweb_rail_timer_v1';
+  const STORAGE_LOCAL_REVIEWS = 'aiweb_local_reviews_v1';
+
+  const TAG_LABELS = { work: '工作', market: '投资', life: '生活', important: '重要' };
+  const WEEKDAY_NAMES_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
   const INVEST_MILESTONES = {
     '05-04': {
       title: '年报 + 一季报后体检窗口',
-      desc: 'A股年报与一季报已全部披露完毕，适合集中核验核心持仓质量与信号雷达。',
+      desc: 'A股年报与一季报已披露完毕，适合集中核验核心持仓质量与信号雷达。',
       items: [
         '核验长期关注宽基与红利 ETF 的股息率、ROE 与估值分位',
         '排查重仓标的财务底线：经营现金流、负债率、商誉占比',
@@ -196,7 +38,7 @@
       items: [
         '对比中期关注行业 ETF 的盈利增速与周线乖离率',
         '检查高分红标的是否出现现金流下滑或一次性派息风险',
-        '核查跨境 ETF（513100/513500 等）溢价率是否过高',
+        '核查跨境 ETF 溢价率是否过高',
       ],
       ctaLabel: '打开信号雷达',
       ctaTab: 'markets',
@@ -225,34 +67,135 @@
     },
   };
 
-  // State
+  const DEFAULT_RAIL_CHECKLIST = [
+    { id: 'rc1', text: '身份证 / 护照 / 充电线', done: false },
+    { id: 'rc2', text: '耳机（降噪）与充电宝', done: false },
+    { id: 'rc3', text: '纸质书或离线阅读材料', done: false },
+    { id: 'rc4', text: '水杯 / 眼罩 / 颈枕', done: false },
+    { id: 'rc5', text: '出发前确认静音勿扰模式', done: false },
+  ];
+
+  const REVIEW_DIMS = [
+    { key: 'health_status', label: '健康' },
+    { key: 'wealth_status', label: '财富' },
+    { key: 'growth_status', label: '发展&AI' },
+    { key: 'relation_status', label: '亲密关系' },
+  ];
+
+  const REVIEW_STATUSES = [
+    { key: 'good', label: '良好' },
+    { key: 'steady', label: '持平' },
+    { key: 'adjust', label: '需调整' },
+  ];
+
+  function formatDateKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function parseDateKey(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function getTodayDate() {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  function getIsoWeekKey(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+    return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
+  function shiftWeekKey(weekKey, deltaWeeks) {
+    const m = /^(\d{4})-W(\d{2})$/.exec(weekKey);
+    if (!m) return getIsoWeekKey(getTodayDate());
+    const year = Number(m[1]);
+    const wk = Number(m[2]);
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const dow = jan4.getUTCDay() || 7;
+    const monday = new Date(jan4.getTime() + ((wk - 1) * 7 - (dow - 1) + deltaWeeks * 7) * 86400000);
+    return getIsoWeekKey(new Date(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate()));
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   const today = getTodayDate();
+
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
   const calState = {
     viewYear: today.getFullYear(),
-    viewMonth: today.getMonth(), // 0-11
+    viewMonth: today.getMonth(),
     selectedKey: formatDateKey(today),
     weekStartsMonday: localStorage.getItem(STORAGE_WEEKSTART_KEY) !== 'sun',
     showInvestNodes: localStorage.getItem(STORAGE_INVEST_NODES_KEY) !== '0',
-    events: loadEvents(),
+    events: loadJson(STORAGE_EVENTS_KEY, {}),
     activeTab: 'calendar',
+    activeTool: 'calendar', // 'calendar' | 'rail' | 'review'
   };
 
-  function loadEvents() {
-    try {
-      const raw = localStorage.getItem(STORAGE_EVENTS_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (_) {
-      return {};
-    }
-  }
+  const railState = {
+    checklist: (() => {
+      const saved = loadJson(STORAGE_RAIL_CHECKLIST, null);
+      return Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_RAIL_CHECKLIST.map((x) => ({ ...x }));
+    })(),
+    phases: (() => {
+      const saved = loadJson(STORAGE_RAIL_TIMER, null);
+      if (saved && Array.isArray(saved.minutes) && saved.minutes.length === 3) {
+        return [
+          { name: '清醒放空', minutes: Math.max(5, Number(saved.minutes[0]) || 30) },
+          { name: '阅读', minutes: Math.max(5, Number(saved.minutes[1]) || 90) },
+          { name: '单线程思考', minutes: Math.max(5, Number(saved.minutes[2]) || 60) },
+        ];
+      }
+      return [
+        { name: '清醒放空', minutes: 30 },
+        { name: '阅读', minutes: 90 },
+        { name: '单线程思考', minutes: 60 },
+      ];
+    })(),
+    activeIdx: 0,
+    remainingSec: 30 * 60,
+    running: false,
+    tickId: null,
+  };
 
-  function saveEvents() {
-    try {
-      localStorage.setItem(STORAGE_EVENTS_KEY, JSON.stringify(calState.events));
-    } catch (_) {
-      // Ignore storage quota errors
-    }
-  }
+  const reviewState = {
+    weekKey: getIsoWeekKey(today),
+    reviews: loadJson(STORAGE_LOCAL_REVIEWS, []),
+    draft: {
+      health_status: 'steady',
+      wealth_status: 'steady',
+      growth_status: 'steady',
+      relation_status: 'steady',
+      summary: '',
+      next_focus: '',
+    },
+  };
 
   const $ = (id) => document.getElementById(id);
 
@@ -266,12 +209,9 @@
     viewMarkets: $('view-markets'),
     viewFeeds: $('view-feeds'),
     viewVault: $('view-vault'),
-    btnColorMode: $('btn-color-mode'),
-    btnTheme: $('btn-theme'),
-    btnPalette: $('btn-palette'),
-    palettePopover: $('palette-popover'),
-    themeIconSun: $('theme-icon-sun'),
-    themeIconMoon: $('theme-icon-moon'),
+    toolPanelCalendar: $('tool-panel-calendar'),
+    toolPanelRail: $('tool-panel-rail'),
+    toolPanelReview: $('tool-panel-review'),
     yearSelect: $('cal-year-select'),
     monthSelect: $('cal-month-select'),
     prevYear: $('cal-prev-year'),
@@ -290,14 +230,7 @@
     grid: $('cal-grid'),
     detailDay: $('cal-detail-day'),
     detailFull: $('cal-detail-full'),
-    detailLunar: $('cal-detail-lunar'),
-    detailBadges: $('cal-detail-badges'),
     detailOffset: $('cal-detail-offset'),
-    detailYearday: $('cal-detail-yearday'),
-    detailZodiac: $('cal-detail-zodiac'),
-    yearProgressLabel: $('cal-year-progress-label'),
-    yearProgressPct: $('cal-year-progress-pct'),
-    yearProgressFill: $('cal-year-progress-fill'),
     eventsSubtitle: $('cal-events-subtitle'),
     eventsCount: $('cal-events-count'),
     eventForm: $('cal-event-form'),
@@ -307,12 +240,40 @@
     eventList: $('cal-event-list'),
     upcomingSection: $('cal-upcoming-section'),
     upcomingList: $('cal-upcoming-list'),
-    diffTarget: $('cal-diff-target'),
-    diffResult: $('cal-diff-result'),
+    // Rail
+    railPhasesRow: $('rail-phases-row'),
+    railPhaseNow: $('rail-phase-now'),
+    railClockDisplay: $('rail-clock-display'),
+    railProgressFill: $('rail-progress-fill'),
+    railTotalHint: $('rail-total-hint'),
+    railBtnToggle: $('rail-btn-toggle'),
+    railBtnNext: $('rail-btn-next'),
+    railBtnReset: $('rail-btn-reset'),
+    railConfigForm: $('rail-config-form'),
+    railMin0: $('rail-min-0'),
+    railMin1: $('rail-min-1'),
+    railMin2: $('rail-min-2'),
+    railJumpNotes: $('rail-jump-notes'),
+    railCheckForm: $('rail-check-form'),
+    railCheckInput: $('rail-check-input'),
+    railCheckList: $('rail-check-list'),
+    railCheckProgress: $('rail-check-progress'),
+    railCheckReset: $('rail-check-reset'),
+    // Review
+    reviewSyncHint: $('review-sync-hint'),
+    reviewPrevWeek: $('review-prev-week'),
+    reviewNextWeek: $('review-next-week'),
+    reviewWeekLabel: $('review-week-label'),
+    reviewForm: $('review-form'),
+    reviewDimsGrid: $('review-dims-grid'),
+    reviewSummary: $('review-summary'),
+    reviewNextFocus: $('review-next-focus'),
+    reviewSavedTip: $('review-saved-tip'),
+    reviewTrendTable: $('review-trend-table'),
   };
 
   // =========================================================================
-  // Top-level Navigation, Theme & Live Clock
+  // Top-level Navigation, Theme, Palette & Clock
   // =========================================================================
 
   function switchTab(tab, updateHash = true) {
@@ -337,7 +298,6 @@
     els.viewMarkets.hidden = target !== 'markets';
     if (els.viewFeeds) els.viewFeeds.hidden = target !== 'feeds';
     if (els.viewVault) els.viewVault.hidden = target !== 'vault';
-    els.btnColorMode.hidden = target !== 'markets';
 
     if (updateHash && window.location.hash !== `#${target}`) {
       history.replaceState(null, '', `#${target}`);
@@ -347,56 +307,53 @@
       if (target === 'markets') window.MarketApp.activate();
       else window.MarketApp.deactivate();
     }
-    if (target === 'markets' && window.SignalRadarApp && typeof window.SignalRadarApp.onMarketsActivated === 'function') {
+    if (target === 'markets' && window.SignalRadarApp?.onMarketsActivated) {
       window.SignalRadarApp.onMarketsActivated();
     }
-    if (window.FeedsApp && target === 'feeds') {
+    if (target === 'feeds' && window.FeedsApp?.activate) {
       window.FeedsApp.activate();
     }
-    if (window.VaultApp && target === 'vault') {
+    if (target === 'vault' && window.VaultApp?.activate) {
       window.VaultApp.activate();
+    }
+    if (target === 'calendar') {
+      window.AiCore?.refreshCockpit?.();
     }
   }
 
-  const STORAGE_PALETTE_KEY = 'aiweb_palette_v2';
+  function switchTool(toolKey) {
+    const target = toolKey === 'rail' || toolKey === 'review' ? toolKey : 'calendar';
+    calState.activeTool = target;
+    document.querySelectorAll('.tools-subtabs .tool-subtab').forEach((btn) => {
+      const act = btn.dataset.tool === target;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-selected', String(act));
+    });
+    if (els.toolPanelCalendar) els.toolPanelCalendar.hidden = target !== 'calendar';
+    if (els.toolPanelRail) els.toolPanelRail.hidden = target !== 'rail';
+    if (els.toolPanelReview) els.toolPanelReview.hidden = target !== 'review';
+    if (target === 'review') renderReviewView();
+    if (target === 'rail') renderRailView();
+  }
 
   function applyTheme(theme, persist = true) {
-    document.documentElement.setAttribute('data-theme', theme);
-    els.themeIconSun.style.display = theme === 'dark' ? 'block' : 'none';
-    els.themeIconMoon.style.display = theme === 'light' ? 'block' : 'none';
-    if (persist) {
-      localStorage.setItem('mkt_theme', theme);
-    }
-    if (window.PwaHelper) {
-      window.PwaHelper.syncThemeColorMeta();
-    }
-    if (window.MarketApp && calState.activeTab === 'markets') {
-      window.MarketApp.redraw();
-    }
+    const valid = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', valid);
+    if (persist) localStorage.setItem('mkt_theme', valid);
+    window.PwaHelper?.syncThemeColorMeta?.();
+    if (window.MarketApp && calState.activeTab === 'markets') window.MarketApp.redraw();
   }
 
   function applyPalette(palette, persist = true) {
     const valid = /^(titanium|champagne|dusk|celadon|mono)$/.test(palette) ? palette : 'titanium';
     document.documentElement.setAttribute('data-palette', valid);
-    if (persist) {
-      localStorage.setItem(STORAGE_PALETTE_KEY, valid);
-    }
-    if (els.palettePopover) {
-      els.palettePopover.querySelectorAll('.palette-opt').forEach((btn) => {
-        const isAct = btn.dataset.palette === valid;
-        btn.classList.toggle('active', isAct);
-        btn.setAttribute('aria-checked', String(isAct));
-      });
-    }
-    if (window.PwaHelper) {
-      window.PwaHelper.syncThemeColorMeta();
-    }
-    if (window.MarketApp && calState.activeTab === 'markets') {
-      window.MarketApp.redraw();
-    }
+    if (persist) localStorage.setItem(STORAGE_PALETTE_KEY, valid);
+    window.PwaHelper?.syncThemeColorMeta?.();
+    if (window.MarketApp && calState.activeTab === 'markets') window.MarketApp.redraw();
   }
 
   function updateGlobalClock() {
+    if (!els.globalClock) return;
     const now = new Date();
     const str = new Intl.DateTimeFormat('zh-CN', {
       timeZone: 'Asia/Shanghai',
@@ -411,7 +368,7 @@
   }
 
   // =========================================================================
-  // Calendar Rendering
+  // Pure Gregorian Minimalist Calendar
   // =========================================================================
 
   function populateSelects() {
@@ -434,10 +391,7 @@
       ? ['一', '二', '三', '四', '五', '六', '日']
       : ['日', '一', '二', '三', '四', '五', '六'];
     els.weekdays.innerHTML = labels
-      .map((l) => {
-        const isWk = l === '六' || l === '日';
-        return `<div class="cal-weekday ${isWk ? 'is-weekend' : ''}">周${l}</div>`;
-      })
+      .map((l) => `<div class="cal-weekday ${l === '六' || l === '日' ? 'is-weekend' : ''}">${l}</div>`)
       .join('');
     els.weekstartBtn.textContent = calState.weekStartsMonday ? '周一起始' : '周日起始';
   }
@@ -447,7 +401,7 @@
     els.monthSelect.value = String(calState.viewMonth);
 
     const firstDay = new Date(calState.viewYear, calState.viewMonth, 1);
-    const startDow = firstDay.getDay(); // 0=Sun..6=Sat
+    const startDow = firstDay.getDay();
     const offset = calState.weekStartsMonday ? (startDow === 0 ? 6 : startDow - 1) : startDow;
 
     const gridStart = new Date(calState.viewYear, calState.viewMonth, 1 - offset);
@@ -462,33 +416,16 @@
       const isToday = key === todayKey;
       const isSelected = key === calState.selectedKey;
       const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-
-      const lunar = getLunarInfo(d);
-      const solarHol = SOLAR_HOLIDAYS[mmdd] || '';
-      const term = getSolarTermsForYear(d.getFullYear())[mmdd] || '';
-
-      let subText = lunar.short;
-      let subCls = '';
-      if (lunar.festival) {
-        subText = lunar.festival;
-        subCls = 'is-festival';
-      } else if (solarHol) {
-        subText = solarHol;
-        subCls = 'is-festival';
-      } else if (term) {
-        subText = term;
-        subCls = 'is-term';
-      }
-
       const dayEvents = calState.events[key] || [];
       const milestone = calState.showInvestNodes ? INVEST_MILESTONES[mmdd] : null;
       const dotsHtml = [
-        ...(milestone ? [`<span class="event-dot-pip pip-invest" title="${milestone.title}"></span>`] : []),
-        ...dayEvents.slice(0, 4).map((ev) => `<span class="event-dot-pip pip-${ev.tag || 'work'}"></span>`),
+        ...(milestone ? [`<span class="event-dot-pip pip-invest" title="${escapeHtml(milestone.title)}"></span>`] : []),
+        ...dayEvents.slice(0, 4).map((ev) => `<span class="event-dot-pip pip-${escapeHtml(ev.tag || 'work')}"></span>`),
       ].join('');
 
       const classes = [
         'cal-cell',
+        'cal-cell-minimal',
         isOutside ? 'is-outside' : '',
         isWeekend ? 'is-weekend' : '',
         isToday ? 'is-today' : '',
@@ -497,18 +434,11 @@
 
       cellsHtml.push(`
         <button class="${classes}" type="button" data-date="${key}" role="gridcell" aria-selected="${isSelected}">
-          <div>
-            <div class="cal-cell-top">
-              <span class="cal-solar tabular">${d.getDate()}</span>
-              ${isToday ? '<span class="cal-today-tag">今</span>' : ''}
-            </div>
-            <div class="cal-cell-sub ${subCls}">${subText}</div>
-          </div>
+          <span class="cal-solar tabular">${d.getDate()}</span>
           <div class="cal-cell-dots">${dotsHtml}</div>
         </button>
       `);
     }
-
     els.grid.innerHTML = cellsHtml.join('');
   }
 
@@ -516,35 +446,14 @@
     const d = parseDateKey(calState.selectedKey);
     const key = calState.selectedKey;
     const mmdd = key.slice(5);
-    const lunar = getLunarInfo(d);
-    const solarHol = SOLAR_HOLIDAYS[mmdd] || '';
-    const term = getSolarTermsForYear(d.getFullYear())[mmdd] || '';
 
     els.detailDay.textContent = String(d.getDate()).padStart(2, '0');
     els.detailFull.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAY_NAMES_CN[d.getDay()]}`;
-    els.detailLunar.textContent = lunar.full || '公历日期';
-
-    const badges = [];
-    if (lunar.festival) badges.push(`<span class="day-badge">${lunar.festival}</span>`);
-    if (solarHol) badges.push(`<span class="day-badge">${solarHol}</span>`);
-    if (term) badges.push(`<span class="day-badge term">${term}</span>`);
-    els.detailBadges.innerHTML = badges.join('');
 
     const diffDays = Math.round((d - today) / 86400000);
-    if (diffDays === 0) els.detailOffset.textContent = '就是今天';
-    else if (diffDays > 0) els.detailOffset.textContent = `${diffDays} 天后`;
-    else els.detailOffset.textContent = `${Math.abs(diffDays)} 天前`;
-
-    const doy = getDayOfYear(d);
-    const totalDays = getDaysInYear(d.getFullYear());
-    const week = getIsoWeek(d);
-    els.detailYearday.textContent = `第 ${doy} 天 · W${week}`;
-    els.detailZodiac.textContent = getZodiac(d.getMonth() + 1, d.getDate());
-
-    const pct = ((doy / totalDays) * 100).toFixed(1);
-    els.yearProgressLabel.textContent = `${d.getFullYear()} 年进度（剩余 ${totalDays - doy} 天）`;
-    els.yearProgressPct.textContent = `${pct}%`;
-    els.yearProgressFill.style.width = `${pct}%`;
+    if (els.detailOffset) {
+      els.detailOffset.textContent = diffDays === 0 ? '今天' : diffDays > 0 ? `${diffDays} 天后` : `${Math.abs(diffDays)} 天前`;
+    }
 
     if (els.investCard) {
       const ms = calState.showInvestNodes ? INVEST_MILESTONES[mmdd] : null;
@@ -561,15 +470,6 @@
     }
 
     renderDayEvents();
-    renderDateDiff();
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
   }
 
   function renderDayEvents() {
@@ -584,10 +484,10 @@
       const sorted = [...list].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
       els.eventList.innerHTML = sorted
         .map((ev) => `
-          <li class="event-item ${ev.done ? 'done' : ''}" data-id="${ev.id}">
+          <li class="event-item ${ev.done ? 'done' : ''}" data-id="${escapeHtml(ev.id)}">
             <div class="event-left">
               <input class="event-check" type="checkbox" ${ev.done ? 'checked' : ''} aria-label="标记完成" />
-              <span class="event-tag-pill tag-${ev.tag || 'work'}">${TAG_LABELS[ev.tag] || '日程'}</span>
+              <span class="event-tag-pill tag-${escapeHtml(ev.tag || 'work')}">${TAG_LABELS[ev.tag] || '日程'}</span>
               ${ev.time ? `<span class="event-time">${escapeHtml(ev.time)}</span>` : ''}
               <span class="event-title" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</span>
             </div>
@@ -597,7 +497,6 @@
         .join('');
     }
 
-    // Upcoming events across all dates >= today
     const todayKey = formatDateKey(today);
     const upcoming = [];
     Object.entries(calState.events).forEach(([dKey, evs]) => {
@@ -614,48 +513,15 @@
       els.upcomingList.innerHTML = upcoming
         .slice(0, 5)
         .map((u) => `
-          <div class="upcoming-row" data-jump="${u.dateKey}">
+          <div class="upcoming-row" data-jump="${escapeHtml(u.dateKey)}">
             <span>${escapeHtml(u.title)}</span>
-            <span class="tabular" style="color:var(--text-muted)">${u.dateKey.slice(5)}</span>
+            <span class="tabular" style="color:var(--text-muted)">${escapeHtml(u.dateKey.slice(5))}</span>
           </div>
         `)
         .join('');
     } else {
       els.upcomingList.innerHTML = '';
       els.upcomingSection.hidden = true;
-    }
-  }
-
-  function renderDateDiff() {
-    const val = els.diffTarget.value;
-    if (!val) {
-      els.diffResult.textContent = '选择对比日期即可计算相隔天数与工作日';
-      return;
-    }
-    const base = parseDateKey(calState.selectedKey);
-    const target = parseDateKey(val);
-    const diff = Math.round((target - base) / 86400000);
-    const abs = Math.abs(diff);
-
-    // Count weekdays (Mon–Fri) between base and target
-    let workdays = 0;
-    const step = diff >= 0 ? 1 : -1;
-    for (let i = 1; i <= abs; i++) {
-      const cur = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i * step);
-      const dow = cur.getDay();
-      if (dow !== 0 && dow !== 6) workdays++;
-    }
-
-    const weeks = Math.floor(abs / 7);
-    const remDays = abs % 7;
-    const direction = diff === 0 ? '同一天' : diff > 0 ? '之后' : '之前';
-
-    if (diff === 0) {
-      els.diffResult.innerHTML = `<strong>${val}</strong> 与选中日期为同一天（相差 0 天）`;
-    } else {
-      els.diffResult.innerHTML =
-        `距 <strong>${calState.selectedKey}</strong> ${direction} <strong>${abs} 天</strong>` +
-        `（约 ${weeks} 周 ${remDays} 天，含 <strong>${workdays}</strong> 个工作日）`;
     }
   }
 
@@ -675,74 +541,234 @@
   }
 
   // =========================================================================
+  // High-Speed Rail 3-Hour Relaxation Mode (高铁放松)
+  // =========================================================================
+
+  function fmtMmSs(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function renderRailTimer() {
+    const cur = railState.phases[railState.activeIdx] || railState.phases[0];
+    const totalSec = cur.minutes * 60;
+    const elapsed = Math.max(0, totalSec - railState.remainingSec);
+    const pct = totalSec > 0 ? Math.min(100, (elapsed / totalSec) * 100) : 0;
+    const totalMin = railState.phases.reduce((a, p) => a + p.minutes, 0);
+
+    if (els.railPhaseNow) els.railPhaseNow.textContent = cur.name;
+    if (els.railClockDisplay) els.railClockDisplay.textContent = fmtMmSs(railState.remainingSec);
+    if (els.railProgressFill) els.railProgressFill.style.width = `${pct.toFixed(1)}%`;
+    if (els.railTotalHint) els.railTotalHint.textContent = `总计 ${totalMin} 分钟 · 点击下方分段可切换`;
+    if (els.railBtnToggle) els.railBtnToggle.textContent = railState.running ? '暂停' : '开始';
+    if (els.railPhasesRow) {
+      els.railPhasesRow.innerHTML = railState.phases
+        .map((p, idx) => `
+          <button type="button" class="rail-phase-btn ${idx === railState.activeIdx ? 'active' : ''}" data-rail-idx="${idx}">
+            <strong>${escapeHtml(p.name)}</strong>
+            <span class="tabular">${p.minutes} 分钟</span>
+          </button>
+        `)
+        .join('');
+    }
+    if (els.railMin0) els.railMin0.value = String(railState.phases[0].minutes);
+    if (els.railMin1) els.railMin1.value = String(railState.phases[1].minutes);
+    if (els.railMin2) els.railMin2.value = String(railState.phases[2].minutes);
+  }
+
+  function stopRailTick() {
+    if (railState.tickId) {
+      clearInterval(railState.tickId);
+      railState.tickId = null;
+    }
+    railState.running = false;
+  }
+
+  function toggleRailTimer() {
+    if (railState.running) {
+      stopRailTick();
+      renderRailTimer();
+      return;
+    }
+    railState.running = true;
+    railState.tickId = setInterval(() => {
+      if (railState.remainingSec > 0) {
+        railState.remainingSec -= 1;
+      } else if (railState.activeIdx < railState.phases.length - 1) {
+        railState.activeIdx += 1;
+        railState.remainingSec = railState.phases[railState.activeIdx].minutes * 60;
+        window.AiCore?.showGlobalToast?.(`已进入：${railState.phases[railState.activeIdx].name}`);
+      } else {
+        stopRailTick();
+        window.AiCore?.showGlobalToast?.('本趟高铁放松节奏已完成，祝旅途顺利');
+      }
+      renderRailTimer();
+    }, 1000);
+    renderRailTimer();
+  }
+
+  function renderRailChecklist() {
+    const doneCount = railState.checklist.filter((c) => c.done).length;
+    if (els.railCheckProgress) {
+      els.railCheckProgress.textContent = `已完成 ${doneCount} / ${railState.checklist.length} · 断网可用`;
+    }
+    if (els.railCheckList) {
+      if (railState.checklist.length === 0) {
+        els.railCheckList.innerHTML = '<li class="event-empty">清单为空，可在上方添加通勤物品</li>';
+      } else {
+        els.railCheckList.innerHTML = railState.checklist
+          .map((c) => `
+            <li class="rail-check-item ${c.done ? 'done' : ''}" data-rc-id="${escapeHtml(c.id)}">
+              <label>
+                <input type="checkbox" ${c.done ? 'checked' : ''} data-rc-toggle="${escapeHtml(c.id)}" />
+                <span>${escapeHtml(c.text)}</span>
+              </label>
+              <button type="button" class="event-del" data-rc-del="${escapeHtml(c.id)}" aria-label="删除项">×</button>
+            </li>
+          `)
+          .join('');
+      }
+    }
+  }
+
+  function renderRailView() {
+    renderRailTimer();
+    renderRailChecklist();
+  }
+
+  // =========================================================================
+  // Weekly 4-Dimension Life Review (周复盘)
+  // =========================================================================
+
+  function loadDraftForWeek(weekKey) {
+    const hit = reviewState.reviews.find((r) => r.week_key === weekKey);
+    reviewState.draft = hit
+      ? {
+          health_status: hit.health_status || 'steady',
+          wealth_status: hit.wealth_status || 'steady',
+          growth_status: hit.growth_status || 'steady',
+          relation_status: hit.relation_status || 'steady',
+          summary: hit.summary || '',
+          next_focus: hit.next_focus || '',
+        }
+      : {
+          health_status: 'steady',
+          wealth_status: 'steady',
+          growth_status: 'steady',
+          relation_status: 'steady',
+          summary: '',
+          next_focus: '',
+        };
+  }
+
+  function renderReviewView() {
+    const unlocked = window.AiCore?.isCloudUnlocked?.() || false;
+    if (els.reviewSyncHint) {
+      els.reviewSyncHint.textContent = unlocked
+        ? '已解锁云端同步 · 保存后写入 Cloudflare D1（支持弱网离线队列）'
+        : '本机保存模式 · 解锁「记录」口令后自动同步 D1 并纳入导出';
+    }
+    if (els.reviewWeekLabel) els.reviewWeekLabel.textContent = reviewState.weekKey;
+    if (els.reviewDimsGrid) {
+      els.reviewDimsGrid.innerHTML = REVIEW_DIMS.map((dim) => `
+        <div class="review-dim-row">
+          <span class="review-dim-label">${dim.label}</span>
+          <div class="review-status-group" role="radiogroup" aria-label="${dim.label}状态">
+            ${REVIEW_STATUSES.map((st) => `
+              <button type="button" class="rv-st-btn st-${st.key} ${reviewState.draft[dim.key] === st.key ? 'active' : ''}" data-rv-dim="${dim.key}" data-rv-val="${st.key}">${st.label}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+    if (els.reviewSummary) els.reviewSummary.value = reviewState.draft.summary || '';
+    if (els.reviewNextFocus) els.reviewNextFocus.value = reviewState.draft.next_focus || '';
+
+    // 12-week trend matrix
+    if (els.reviewTrendTable) {
+      const map = new Map(reviewState.reviews.map((r) => [r.week_key, r]));
+      const weeks = [];
+      const baseWeek = getIsoWeekKey(today);
+      for (let i = 11; i >= 0; i--) weeks.push(shiftWeekKey(baseWeek, -i));
+      const rowsHtml = REVIEW_DIMS.map((dim) => {
+        const cells = weeks.map((wk) => {
+          const rec = map.get(wk);
+          const st = rec ? rec[dim.key] : 'empty';
+          const title = rec ? `${wk} ${dim.label}：${REVIEW_STATUSES.find((x) => x.key === st)?.label || '持平'}` : `${wk} 未记录`;
+          return `<button type="button" class="rv-cell st-${escapeHtml(st)} ${wk === reviewState.weekKey ? 'is-cur' : ''}" data-rv-jump="${wk}" title="${escapeHtml(title)}"></button>`;
+        }).join('');
+        return `<div class="rv-trend-row"><span class="rv-trend-lbl">${dim.label}</span><div class="rv-trend-cells">${cells}</div></div>`;
+      }).join('');
+      const wkLabels = `<div class="rv-trend-row rv-trend-weeks"><span></span><div class="rv-trend-cells">${weeks.map((wk) => `<span>${wk.slice(5)}</span>`).join('')}</div></div>`;
+      els.reviewTrendTable.innerHTML = rowsHtml + wkLabels;
+    }
+  }
+
+  async function saveWeeklyReview(e) {
+    e.preventDefault();
+    reviewState.draft.summary = (els.reviewSummary?.value || '').trim().slice(0, 240);
+    reviewState.draft.next_focus = (els.reviewNextFocus?.value || '').trim().slice(0, 140);
+    const payload = {
+      week_key: reviewState.weekKey,
+      ...reviewState.draft,
+      updated_at: new Date().toISOString(),
+    };
+    const idx = reviewState.reviews.findIndex((r) => r.week_key === payload.week_key);
+    if (idx >= 0) reviewState.reviews[idx] = payload;
+    else reviewState.reviews.unshift(payload);
+    reviewState.reviews.sort((a, b) => b.week_key.localeCompare(a.week_key));
+    saveJson(STORAGE_LOCAL_REVIEWS, reviewState.reviews);
+
+    if (window.AiCore?.isCloudUnlocked?.()) {
+      const res = await window.AiCore.requestOrQueue(
+        `/api/weekly-reviews/${encodeURIComponent(payload.week_key)}`,
+        { method: 'PUT', body: payload },
+        { label: `周复盘 ${payload.week_key}`, dedupeKey: `rv_${payload.week_key}` }
+      ).catch((err) => {
+        window.AiCore?.showGlobalToast?.(err.message || '保存失败', true);
+        return null;
+      });
+      if (els.reviewSavedTip) {
+        els.reviewSavedTip.textContent = res?.queued ? '已暂存待同步队列' : '已保存至云端 D1';
+      }
+    } else if (els.reviewSavedTip) {
+      els.reviewSavedTip.textContent = '已保存至本机浏览器';
+    }
+    renderReviewView();
+    window.AiCore?.showGlobalToast?.(`已保存 ${payload.week_key} 周复盘`);
+  }
+
+  // =========================================================================
   // Event Bindings
   // =========================================================================
 
   function bindEvents() {
     els.tabCalendar.addEventListener('click', () => switchTab('calendar'));
     els.tabMarkets.addEventListener('click', () => switchTab('markets'));
-    if (els.tabFeeds) {
-      els.tabFeeds.addEventListener('click', () => switchTab('feeds'));
-    }
-    if (els.tabVault) {
-      els.tabVault.addEventListener('click', () => switchTab('vault'));
-    }
+    if (els.tabFeeds) els.tabFeeds.addEventListener('click', () => switchTab('feeds'));
+    if (els.tabVault) els.tabVault.addEventListener('click', () => switchTab('vault'));
 
-    els.btnTheme.addEventListener('click', () => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : 'dark', true);
+    document.querySelectorAll('.tools-subtabs .tool-subtab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTool(btn.dataset.tool));
     });
 
-    if (els.btnPalette && els.palettePopover) {
-      els.btnPalette.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const willOpen = els.palettePopover.hidden;
-        els.palettePopover.hidden = !willOpen;
-        els.btnPalette.setAttribute('aria-expanded', String(willOpen));
-      });
-
-      els.palettePopover.addEventListener('click', (e) => {
-        const opt = e.target.closest('.palette-opt');
-        if (!opt) return;
-        applyPalette(opt.dataset.palette, true);
-        els.palettePopover.hidden = true;
-        els.btnPalette.setAttribute('aria-expanded', 'false');
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!els.palettePopover.hidden && !e.target.closest('#palette-picker')) {
-          els.palettePopover.hidden = true;
-          els.btnPalette.setAttribute('aria-expanded', 'false');
-        }
-      });
-    }
-
-    // Follow OS light/dark changes automatically if user has not manually locked theme
     if (window.matchMedia) {
       const mql = window.matchMedia('(prefers-color-scheme: light)');
       const onSysChange = (ev) => {
-        if (!localStorage.getItem('mkt_theme')) {
-          applyTheme(ev.matches ? 'light' : 'dark', false);
-        }
+        if (!localStorage.getItem('mkt_theme')) applyTheme(ev.matches ? 'light' : 'dark', false);
       };
       if (mql.addEventListener) mql.addEventListener('change', onSysChange);
     }
 
+    // Calendar events
     els.prevYear.addEventListener('click', () => shiftMonth(-12));
     els.prevMonth.addEventListener('click', () => shiftMonth(-1));
     els.nextMonth.addEventListener('click', () => shiftMonth(1));
     els.nextYear.addEventListener('click', () => shiftMonth(12));
-
-    els.yearSelect.addEventListener('change', (e) => {
-      calState.viewYear = Number(e.target.value);
-      renderMonthGrid();
-    });
-
-    els.monthSelect.addEventListener('change', (e) => {
-      calState.viewMonth = Number(e.target.value);
-      renderMonthGrid();
-    });
-
+    els.yearSelect.addEventListener('change', (e) => { calState.viewYear = Number(e.target.value); renderMonthGrid(); });
+    els.monthSelect.addEventListener('change', (e) => { calState.viewMonth = Number(e.target.value); renderMonthGrid(); });
     els.todayBtn.addEventListener('click', () => selectDate(getTodayDate()));
 
     if (els.investToggle) {
@@ -757,38 +783,28 @@
         renderSelectedDayPanel();
       });
     }
-
     if (els.investJump) {
       els.investJump.addEventListener('click', () => {
         const dest = els.investJump.dataset.jumpTab || 'markets';
         switchTab(dest);
-        if (dest === 'markets' && window.SignalRadarApp && typeof window.SignalRadarApp.setMode === 'function') {
-          window.SignalRadarApp.setMode('radar');
-        } else if (dest === 'vault' && window.VaultApp && typeof window.VaultApp.openAssets === 'function') {
-          window.VaultApp.openAssets();
-        }
+        if (dest === 'markets') window.SignalRadarApp?.setMode?.('radar');
+        else if (dest === 'vault') window.VaultApp?.openSubTab?.('assets');
       });
     }
-
     els.weekstartBtn.addEventListener('click', () => {
       calState.weekStartsMonday = !calState.weekStartsMonday;
       localStorage.setItem(STORAGE_WEEKSTART_KEY, calState.weekStartsMonday ? 'mon' : 'sun');
       renderWeekdays();
       renderMonthGrid();
     });
-
     els.grid.addEventListener('click', (e) => {
       const cell = e.target.closest('.cal-cell');
-      if (!cell) return;
-      selectDate(parseDateKey(cell.dataset.date));
+      if (cell) selectDate(parseDateKey(cell.dataset.date));
     });
-
-    // Keyboard arrow navigation when on calendar tab and not typing in an input
     window.addEventListener('keydown', (e) => {
-      if (calState.activeTab !== 'calendar') return;
+      if (calState.activeTab !== 'calendar' || calState.activeTool !== 'calendar') return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
       const deltaMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
       if (deltaMap[e.key] !== undefined) {
         e.preventDefault();
@@ -797,8 +813,6 @@
         selectDate(cur);
       }
     });
-
-    // Add event
     els.eventForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const title = els.eventTitle.value.trim();
@@ -812,53 +826,179 @@
         tag: els.eventTag.value || 'work',
         done: false,
       });
-      saveEvents();
+      saveJson(STORAGE_EVENTS_KEY, calState.events);
       els.eventTitle.value = '';
       els.eventTime.value = '';
       renderMonthGrid();
       renderDayEvents();
     });
-
-    // Toggle done / delete event
     els.eventList.addEventListener('click', (e) => {
       const li = e.target.closest('.event-item');
       if (!li) return;
       const id = li.dataset.id;
       const key = calState.selectedKey;
       const list = calState.events[key] || [];
-
       if (e.target.classList.contains('event-del')) {
         calState.events[key] = list.filter((ev) => ev.id !== id);
         if (calState.events[key].length === 0) delete calState.events[key];
-        saveEvents();
+        saveJson(STORAGE_EVENTS_KEY, calState.events);
         renderMonthGrid();
         renderDayEvents();
       } else if (e.target.classList.contains('event-check')) {
         const item = list.find((ev) => ev.id === id);
         if (item) {
           item.done = e.target.checked;
-          saveEvents();
+          saveJson(STORAGE_EVENTS_KEY, calState.events);
           renderDayEvents();
         }
       }
     });
-
-    // Click upcoming item to jump to date
     els.upcomingList.addEventListener('click', (e) => {
       const row = e.target.closest('.upcoming-row');
-      if (!row) return;
-      selectDate(parseDateKey(row.dataset.jump));
+      if (row) selectDate(parseDateKey(row.dataset.jump));
     });
 
-    // Date calculator
-    els.diffTarget.addEventListener('change', renderDateDiff);
+    // Rail events
+    if (els.railPhasesRow) {
+      els.railPhasesRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rail-idx]');
+        if (!btn) return;
+        stopRailTick();
+        railState.activeIdx = Number(btn.dataset.railIdx) || 0;
+        railState.remainingSec = railState.phases[railState.activeIdx].minutes * 60;
+        renderRailTimer();
+      });
+    }
+    if (els.railBtnToggle) els.railBtnToggle.addEventListener('click', toggleRailTimer);
+    if (els.railBtnNext) {
+      els.railBtnNext.addEventListener('click', () => {
+        stopRailTick();
+        railState.activeIdx = (railState.activeIdx + 1) % railState.phases.length;
+        railState.remainingSec = railState.phases[railState.activeIdx].minutes * 60;
+        renderRailTimer();
+      });
+    }
+    if (els.railBtnReset) {
+      els.railBtnReset.addEventListener('click', () => {
+        stopRailTick();
+        railState.activeIdx = 0;
+        railState.remainingSec = railState.phases[0].minutes * 60;
+        renderRailTimer();
+      });
+    }
+    if (els.railConfigForm) {
+      els.railConfigForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        stopRailTick();
+        const m0 = Math.max(5, Math.min(180, Number(els.railMin0?.value) || 30));
+        const m1 = Math.max(5, Math.min(240, Number(els.railMin1?.value) || 90));
+        const m2 = Math.max(5, Math.min(180, Number(els.railMin2?.value) || 60));
+        railState.phases = [
+          { name: '清醒放空', minutes: m0 },
+          { name: '阅读', minutes: m1 },
+          { name: '单线程思考', minutes: m2 },
+        ];
+        saveJson(STORAGE_RAIL_TIMER, { minutes: [m0, m1, m2] });
+        railState.remainingSec = railState.phases[railState.activeIdx].minutes * 60;
+        renderRailTimer();
+        window.AiCore?.showGlobalToast?.('已保存高铁分段时长');
+      });
+    }
+    if (els.railJumpNotes) {
+      els.railJumpNotes.addEventListener('click', () => {
+        switchTab('vault');
+        window.VaultApp?.openSubTab?.('notes');
+      });
+    }
+    if (els.railCheckForm) {
+      els.railCheckForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = (els.railCheckInput?.value || '').trim();
+        if (!text) return;
+        railState.checklist.push({ id: `rc_${Date.now()}`, text, done: false });
+        saveJson(STORAGE_RAIL_CHECKLIST, railState.checklist);
+        if (els.railCheckInput) els.railCheckInput.value = '';
+        renderRailChecklist();
+      });
+    }
+    if (els.railCheckList) {
+      els.railCheckList.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-rc-toggle]');
+        if (!chk) return;
+        const item = railState.checklist.find((x) => x.id === chk.dataset.rcToggle);
+        if (item) {
+          item.done = chk.checked;
+          saveJson(STORAGE_RAIL_CHECKLIST, railState.checklist);
+          renderRailChecklist();
+        }
+      });
+      els.railCheckList.addEventListener('click', (e) => {
+        const del = e.target.closest('[data-rc-del]');
+        if (!del) return;
+        railState.checklist = railState.checklist.filter((x) => x.id !== del.dataset.rcDel);
+        saveJson(STORAGE_RAIL_CHECKLIST, railState.checklist);
+        renderRailChecklist();
+      });
+    }
+    if (els.railCheckReset) {
+      els.railCheckReset.addEventListener('click', () => {
+        railState.checklist = railState.checklist.map((x) => ({ ...x, done: false }));
+        saveJson(STORAGE_RAIL_CHECKLIST, railState.checklist);
+        renderRailChecklist();
+      });
+    }
 
-    // Hash routing
+    // Weekly Review events
+    if (els.reviewPrevWeek) {
+      els.reviewPrevWeek.addEventListener('click', () => {
+        reviewState.weekKey = shiftWeekKey(reviewState.weekKey, -1);
+        loadDraftForWeek(reviewState.weekKey);
+        if (els.reviewSavedTip) els.reviewSavedTip.textContent = '';
+        renderReviewView();
+      });
+    }
+    if (els.reviewNextWeek) {
+      els.reviewNextWeek.addEventListener('click', () => {
+        reviewState.weekKey = shiftWeekKey(reviewState.weekKey, 1);
+        loadDraftForWeek(reviewState.weekKey);
+        if (els.reviewSavedTip) els.reviewSavedTip.textContent = '';
+        renderReviewView();
+      });
+    }
+    if (els.reviewDimsGrid) {
+      els.reviewDimsGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rv-dim]');
+        if (!btn) return;
+        reviewState.draft[btn.dataset.rvDim] = btn.dataset.rvVal;
+        renderReviewView();
+      });
+    }
+    if (els.reviewTrendTable) {
+      els.reviewTrendTable.addEventListener('click', (e) => {
+        const cell = e.target.closest('[data-rv-jump]');
+        if (!cell) return;
+        reviewState.weekKey = cell.dataset.rvJump;
+        loadDraftForWeek(reviewState.weekKey);
+        renderReviewView();
+      });
+    }
+    if (els.reviewForm) els.reviewForm.addEventListener('submit', saveWeeklyReview);
+
+    window.addEventListener('aiweb:vault-snapshot-loaded', (ev) => {
+      if (Array.isArray(ev?.detail?.weeklyReviews)) {
+        reviewState.reviews = ev.detail.weeklyReviews;
+        saveJson(STORAGE_LOCAL_REVIEWS, reviewState.reviews);
+        loadDraftForWeek(reviewState.weekKey);
+        if (calState.activeTool === 'review') renderReviewView();
+      }
+    });
+    window.addEventListener('aiweb:vault-auth-changed', () => {
+      if (calState.activeTool === 'review') renderReviewView();
+    });
+
     window.addEventListener('hashchange', () => {
       const h = window.location.hash.replace('#', '');
-      if (h === 'markets' || h === 'feeds' || h === 'calendar' || h === 'tools' || h === 'vault') {
-        switchTab(h, false);
-      }
+      if (['markets', 'feeds', 'calendar', 'tools', 'vault'].includes(h)) switchTab(h, false);
     });
   }
 
@@ -870,21 +1010,29 @@
     populateSelects();
     renderWeekdays();
     renderMonthGrid();
-
-    // Default calculator target: next year's Jan 1 or 30 days later
-    const nextMonth = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
-    els.diffTarget.value = formatDateKey(nextMonth);
-
     renderSelectedDayPanel();
+    loadDraftForWeek(reviewState.weekKey);
+    renderRailView();
+    renderReviewView();
     bindEvents();
 
     updateGlobalClock();
     setInterval(updateGlobalClock, 1000);
 
-    // Default tab is Markets unless explicitly navigated via hash
+    // Default tab is 工具 (calendar) unless explicitly navigated via hash
     const initialHash = window.location.hash.replace('#', '');
-    switchTab(['markets', 'feeds', 'calendar', 'tools', 'vault'].includes(initialHash) ? initialHash : 'markets', false);
+    switchTab(['markets', 'feeds', 'calendar', 'tools', 'vault'].includes(initialHash) ? initialHash : 'calendar', false);
   }
+
+  window.AppShell = {
+    switchTab,
+    switchTool,
+    applyTheme,
+    applyPalette,
+    getActiveTab: () => calState.activeTab,
+    getActiveSubView: () => calState.activeTool,
+    getLocalReviews: () => reviewState.reviews,
+  };
 
   window.addEventListener('DOMContentLoaded', init);
 })();

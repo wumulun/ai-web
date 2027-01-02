@@ -1,0 +1,916 @@
+/* ==========================================================================
+   AI Assistant Core Shell Module (v21)
+   - Offline-First Unified Sync Queue (localStorage + auto FIFO replay)
+   - Top-left【反馈】Inbox (D1 app_feedback + localStorage fallback + auto context)
+   - Quiet / Anti-Anxiety Mode (静默勿扰)
+   - Unified Settings Modal (⚙: 5 Palettes / Theme / Color Scheme / PWA / Sync)
+   - Nav Re-tap & Topbar Double-tap Smooth Scroll-to-Top
+   - Today 2×2 Cockpit (on 工具 tab)
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  const APP_VERSION = 'v21';
+  const DEFAULT_API_URL = 'https://43.134.213.133';
+  const LEGACY_WORKERS_URL = 'https://ai-web-vault-api.429055295.workers.dev';
+
+  const STORAGE_API_URL = 'aiweb_vault_api_url_v1';
+  const STORAGE_TOKEN_LOCAL = 'aiweb_vault_token_local_v1';
+  const STORAGE_TOKEN_SESSION = 'aiweb_vault_token_session_v1';
+  const STORAGE_SYNC_QUEUE = 'aiweb_sync_queue_v1';
+  const STORAGE_QUIET_MODE = 'aiweb_quiet_mode_v1';
+  const STORAGE_LOCAL_FB = 'aiweb_local_feedback_v1';
+  const STORAGE_LOCAL_DATA = 'aiweb_vault_local_data_v1';
+  const STORAGE_LOCAL_REVIEWS = 'aiweb_local_reviews_v1';
+  const STORAGE_LOCAL_NOTES = 'aiweb_local_notes_v1';
+
+  const FB_CAT_LABELS = { bug: 'Bug', ux: '体验优化', idea: '新想法' };
+  const FB_STATUS_LABELS = { open: '待修复', done: '已修复', deferred: '暂缓' };
+
+  const state = {
+    initialized: false,
+    queue: loadQueue(),
+    isFlushing: false,
+    quiet: localStorage.getItem(STORAGE_QUIET_MODE) === '1',
+    feedbackList: loadLocalFeedback(),
+    fbFilter: 'all', // all | open | done | deferred
+    fbCategory: 'bug',
+    fbHistoryPushed: false,
+    settingsHistoryPushed: false,
+    prefetchedRadar: null,
+    prefetchedDigest: null,
+    isPrefetchingCockpit: false,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const els = {};
+
+  function cacheEls() {
+    const ids = [
+      'global-toast',
+      'topbar-row-main', 'brand-group',
+      'btn-feedback', 'feedback-open-badge',
+      'sync-queue-pill', 'sync-queue-count', 'btn-sync-now',
+      'btn-quiet-mode', 'btn-settings',
+      'markets-quiet-banner', 'feeds-quiet-banner',
+      // Settings Modal
+      'settings-modal', 'settings-backdrop', 'settings-close',
+      'settings-palette-grid', 'settings-theme-toggle', 'settings-theme-label',
+      'settings-color-toggle', 'settings-color-label',
+      'settings-pwa-btn', 'settings-sync-status', 'settings-sync-btn', 'settings-version-label',
+      // Feedback Modal
+      'feedback-modal', 'feedback-backdrop', 'feedback-close',
+      'feedback-form', 'feedback-cat-group', 'feedback-content', 'feedback-context-preview',
+      'feedback-submit-btn', 'feedback-filter-tabs', 'feedback-list', 'feedback-mode-hint',
+      // Today Cockpit
+      'today-cockpit',
+      'cockpit-spend-val', 'cockpit-spend-sub',
+      'cockpit-radar-val', 'cockpit-radar-sub',
+      'cockpit-read-val', 'cockpit-read-sub',
+      'cockpit-digest-val', 'cockpit-digest-sub',
+    ];
+    ids.forEach((id) => {
+      const key = id.replace(/[-_]([a-z])/g, (_, c) => c.toUpperCase());
+      els[key] = $(id);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function resolveApiUrl() {
+    try {
+      const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
+      if (!saved || saved === LEGACY_WORKERS_URL) return DEFAULT_API_URL;
+      return saved;
+    } catch (_) {
+      return DEFAULT_API_URL;
+    }
+  }
+
+  function readToken() {
+    const raw = sessionStorage.getItem(STORAGE_TOKEN_SESSION) || localStorage.getItem(STORAGE_TOKEN_LOCAL);
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.token && (!parsed.expiresAt || parsed.expiresAt > Date.now() + 30000)) {
+        return parsed.token;
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function isCloudUnlocked() {
+    return Boolean(readToken());
+  }
+
+  function showGlobalToast(msg, isError = false) {
+    if (!els.globalToast) return;
+    els.globalToast.textContent = msg;
+    els.globalToast.className = `global-toast ${isError ? 'is-error' : ''}`;
+    els.globalToast.hidden = false;
+    clearTimeout(showGlobalToast._t);
+    showGlobalToast._t = setTimeout(() => {
+      if (els.globalToast) els.globalToast.hidden = true;
+    }, 3000);
+  }
+
+  function formatBeijingShort(iso) {
+    if (!iso) return '--';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16);
+    const bj = new Date(d.getTime() + 8 * 3600 * 1000);
+    return `${String(bj.getUTCMonth() + 1).padStart(2, '0')}-${String(bj.getUTCDate()).padStart(2, '0')} ${String(bj.getUTCHours()).padStart(2, '0')}:${String(bj.getUTCMinutes()).padStart(2, '0')}`;
+  }
+
+  function getCurrentContextLabel() {
+    const tab = window.AppShell?.getActiveTab?.() || 'calendar';
+    if (tab === 'markets') {
+      const mode = window.SignalRadarApp?.getMode?.() || 'radar';
+      return `行情 > ${mode === 'board' ? '行情看板' : '信号雷达'}`;
+    }
+    if (tab === 'feeds') {
+      const mode = window.FeedsApp?.getViewMode?.() || 'digests';
+      return `情报 > ${mode === 'stream' ? '实时资讯流' : 'AI 精选简报'}`;
+    }
+    if (tab === 'vault') {
+      const sub = window.VaultApp?.getSubTab?.() || 'budget';
+      const map = { budget: '消费额度', books: '书单同步', assets: '个人资产表', notes: '闪念' };
+      return `记录 > ${map[sub] || '消费额度'}`;
+    }
+    const tool = window.AppShell?.getActiveSubView?.() || 'calendar';
+    const toolMap = { calendar: '通用日历', rail: '高铁放松', review: '周复盘' };
+    return `工具 > ${toolMap[tool] || '通用日历'}`;
+  }
+
+  // =========================================================================
+  // Offline-First Sync Queue
+  // =========================================================================
+
+  function loadQueue() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_SYNC_QUEUE) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveQueue() {
+    try {
+      localStorage.setItem(STORAGE_SYNC_QUEUE, JSON.stringify(state.queue.slice(-200)));
+    } catch (_) {}
+    renderSyncQueueUI();
+  }
+
+  function renderSyncQueueUI() {
+    const n = state.queue.length;
+    if (els.syncQueuePill) els.syncQueuePill.hidden = n === 0;
+    if (els.syncQueueCount) els.syncQueueCount.textContent = String(n);
+    if (els.settingsSyncStatus) {
+      if (state.isFlushing) els.settingsSyncStatus.textContent = `正在同步 ${n} 条待传记录…`;
+      else if (n === 0) els.settingsSyncStatus.textContent = navigator.onLine ? '全部记录已与云端同步' : '当前离线（新操作将自动暂存队列）';
+      else els.settingsSyncStatus.textContent = `有 ${n} 条离线记录待同步`;
+    }
+    if (els.settingsSyncBtn) {
+      els.settingsSyncBtn.disabled = state.isFlushing || n === 0;
+      els.settingsSyncBtn.textContent = state.isFlushing ? '同步中…' : '立即同步';
+    }
+  }
+
+  function enqueue(entry) {
+    const item = {
+      qid: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      path: entry.path,
+      method: entry.method || 'POST',
+      body: entry.body !== undefined ? entry.body : null,
+      label: entry.label || '记录更新',
+      dedupeKey: entry.dedupeKey || '',
+      createdAt: new Date().toISOString(),
+    };
+    if (item.dedupeKey) {
+      const idx = state.queue.findIndex((q) => q.dedupeKey === item.dedupeKey);
+      if (idx >= 0) {
+        state.queue[idx] = item;
+        saveQueue();
+        return item;
+      }
+    }
+    state.queue.push(item);
+    saveQueue();
+    return item;
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function requestOrQueue(path, options = {}, meta = {}) {
+    const method = (options.method || 'POST').toUpperCase();
+    const token = readToken();
+    const apiUrl = resolveApiUrl();
+    const bodyObj = options.body !== undefined
+      ? (typeof options.body === 'string' ? JSON.parse(options.body) : options.body)
+      : null;
+
+    if (!navigator.onLine) {
+      enqueue({ path, method, body: bodyObj, label: meta.label, dedupeKey: meta.dedupeKey });
+      showGlobalToast(`离线模式：${meta.label || '变更'}已加入待同步队列`);
+      return { ok: true, queued: true };
+    }
+
+    try {
+      const headers = {
+        ...(bodyObj !== null ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      };
+      const res = await fetchWithTimeout(`${apiUrl}${path}`, {
+        method,
+        headers,
+        body: bodyObj !== null ? JSON.stringify(bodyObj) : undefined,
+      }, meta.timeoutMs || 8000);
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('aiweb:auth-expired', { detail: { message: data.error || '会话已过期，请重新解锁' } }));
+        const err = new Error(data.error || '会话已过期');
+        err.status = 401;
+        throw err;
+      }
+      if (!res.ok) {
+        if (res.status >= 500) {
+          enqueue({ path, method, body: bodyObj, label: meta.label, dedupeKey: meta.dedupeKey });
+          showGlobalToast(`云端繁忙：${meta.label || '变更'}已加入待同步队列`);
+          return { ok: true, queued: true };
+        }
+        const err = new Error(data.error || `请求失败 (${res.status})`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } catch (err) {
+      if (err && (err.status === 401 || (err.status >= 400 && err.status < 500))) throw err;
+      enqueue({ path, method, body: bodyObj, label: meta.label, dedupeKey: meta.dedupeKey });
+      showGlobalToast(`弱网暂存：${meta.label || '变更'}已入队，恢复网络自动补传`);
+      return { ok: true, queued: true };
+    }
+  }
+
+  async function flushQueue({ silent = false } = {}) {
+    if (state.isFlushing || state.queue.length === 0) {
+      renderSyncQueueUI();
+      return { synced: 0, remaining: state.queue.length };
+    }
+    if (!navigator.onLine) {
+      if (!silent) showGlobalToast('当前仍处于离线状态，恢复网络后会自动同步', true);
+      renderSyncQueueUI();
+      return { synced: 0, remaining: state.queue.length };
+    }
+    const token = readToken();
+    if (!token) {
+      if (!silent) showGlobalToast('请先前往「记录」页签解锁口令后再同步云端', true);
+      renderSyncQueueUI();
+      return { synced: 0, remaining: state.queue.length };
+    }
+
+    state.isFlushing = true;
+    renderSyncQueueUI();
+    const apiUrl = resolveApiUrl();
+    let synced = 0;
+
+    try {
+      while (state.queue.length > 0) {
+        const head = state.queue[0];
+        try {
+          const res = await fetchWithTimeout(`${apiUrl}${head.path}`, {
+            method: head.method,
+            headers: {
+              ...(head.body !== null ? { 'Content-Type': 'application/json' } : {}),
+              Authorization: `Bearer ${token}`,
+            },
+            body: head.body !== null ? JSON.stringify(head.body) : undefined,
+          }, 10000);
+          if (res.status === 401) {
+            window.dispatchEvent(new CustomEvent('aiweb:auth-expired', { detail: { message: '会话已过期，待同步队列已保留' } }));
+            break;
+          }
+          if (res.ok || (res.status >= 400 && res.status < 500)) {
+            // 4xx on replay (e.g. item already deleted) drops cleanly so queue doesn't stall forever
+            state.queue.shift();
+            if (res.ok) synced++;
+            saveQueue();
+          } else {
+            break;
+          }
+        } catch (_) {
+          break;
+        }
+      }
+    } finally {
+      state.isFlushing = false;
+      renderSyncQueueUI();
+    }
+
+    if (synced > 0) {
+      if (!silent) showGlobalToast(`已静默补传 ${synced} 条离线记录至 D1`);
+      window.dispatchEvent(new CustomEvent('aiweb:sync-flushed', { detail: { synced, remaining: state.queue.length } }));
+    }
+    return { synced, remaining: state.queue.length };
+  }
+
+  // =========================================================================
+  // Quiet / Anti-Anxiety Mode (静默勿扰)
+  // =========================================================================
+
+  function setQuietMode(enabled, persist = true) {
+    state.quiet = Boolean(enabled);
+    document.documentElement.setAttribute('data-quiet', state.quiet ? '1' : '0');
+    if (persist) {
+      try { localStorage.setItem(STORAGE_QUIET_MODE, state.quiet ? '1' : '0'); } catch (_) {}
+    }
+    if (els.btnQuietMode) {
+      els.btnQuietMode.classList.toggle('active', state.quiet);
+      els.btnQuietMode.setAttribute('aria-pressed', String(state.quiet));
+      els.btnQuietMode.title = state.quiet ? '静默勿扰已开启（点击恢复实时行情与角标）' : '开启静默/防紧绷模式';
+    }
+    if (els.marketsQuietBanner) els.marketsQuietBanner.hidden = !state.quiet;
+    if (els.feedsQuietBanner) els.feedsQuietBanner.hidden = !state.quiet;
+    refreshCockpit();
+  }
+
+  // =========================================================================
+  // Unified Settings Modal (⚙)
+  // =========================================================================
+
+  function syncSettingsUI() {
+    const curPal = document.documentElement.getAttribute('data-palette') || 'titanium';
+    if (els.settingsPaletteGrid) {
+      els.settingsPaletteGrid.querySelectorAll('.settings-pal-btn').forEach((btn) => {
+        const act = btn.dataset.palette === curPal;
+        btn.classList.toggle('active', act);
+        btn.setAttribute('aria-checked', String(act));
+      });
+    }
+    const curTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+    if (els.settingsThemeLabel) {
+      els.settingsThemeLabel.textContent = curTheme === 'dark' ? '深色模式（点击切浅色）' : '浅色模式（点击切深色）';
+    }
+    const curScheme = document.documentElement.getAttribute('data-color-scheme') || 'cn';
+    if (els.settingsColorLabel) {
+      els.settingsColorLabel.textContent = curScheme === 'cn' ? '红涨绿跌（点击切换）' : '绿涨红跌（点击切换）';
+    }
+    if (els.settingsPwaBtn) {
+      const standalone = window.PwaHelper?.isStandalone?.() || false;
+      els.settingsPwaBtn.textContent = standalone ? '已作为 App 运行' : '查看桌面安装指引';
+      els.settingsPwaBtn.disabled = standalone;
+    }
+    if (els.settingsVersionLabel) {
+      els.settingsVersionLabel.textContent = `AI Assistant · ${APP_VERSION}`;
+    }
+    renderSyncQueueUI();
+  }
+
+  function openSettingsModal() {
+    if (!els.settingsModal) return;
+    syncSettingsUI();
+    els.settingsModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (!state.settingsHistoryPushed) {
+      try {
+        history.pushState({ aiwebModal: 'settings' }, '');
+        state.settingsHistoryPushed = true;
+      } catch (_) {}
+    }
+  }
+
+  function closeSettingsModal(fromPopState = false) {
+    if (!els.settingsModal || els.settingsModal.hidden) return;
+    els.settingsModal.hidden = true;
+    document.body.style.overflow = '';
+    if (state.settingsHistoryPushed && !fromPopState) {
+      state.settingsHistoryPushed = false;
+      try {
+        if (history.state && history.state.aiwebModal === 'settings') history.back();
+      } catch (_) {}
+    } else if (fromPopState) {
+      state.settingsHistoryPushed = false;
+    }
+  }
+
+  // =========================================================================
+  // Top-left【反馈】Inbox (D1 app_feedback + localStorage fallback)
+  // =========================================================================
+
+  function loadLocalFeedback() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_LOCAL_FB) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalFeedback() {
+    try {
+      localStorage.setItem(STORAGE_LOCAL_FB, JSON.stringify(state.feedbackList.slice(0, 200)));
+    } catch (_) {}
+  }
+
+  function renderFeedbackBadge() {
+    const openCount = state.feedbackList.filter((f) => f.status === 'open').length;
+    if (els.feedbackOpenBadge) {
+      els.feedbackOpenBadge.textContent = String(openCount);
+      els.feedbackOpenBadge.hidden = openCount === 0;
+    }
+  }
+
+  function syncFeedbackFromSnapshot(list) {
+    if (Array.isArray(list)) {
+      state.feedbackList = list;
+      saveLocalFeedback();
+      renderFeedbackBadge();
+      if (els.feedbackModal && !els.feedbackModal.hidden) renderFeedbackList();
+    }
+  }
+
+  function renderFeedbackList() {
+    if (!els.feedbackList) return;
+    const unlocked = isCloudUnlocked();
+    if (els.feedbackModeHint) {
+      els.feedbackModeHint.textContent = unlocked
+        ? '已连接 Cloudflare D1，反馈将实时入库便于批量修复'
+        : '未解锁口令：反馈先暂存本机，解锁「记录」后自动上传 D1';
+    }
+    const filtered = state.feedbackList.filter((f) => state.fbFilter === 'all' || f.status === state.fbFilter);
+    if (filtered.length === 0) {
+      els.feedbackList.innerHTML = '<div class="fb-empty">暂无符合筛选条件的反馈记录</div>';
+      return;
+    }
+    els.feedbackList.innerHTML = filtered
+      .map((f) => `
+        <article class="fb-item st-${escapeHtml(f.status || 'open')}" data-fb-id="${escapeHtml(f.id)}">
+          <div class="fb-item-head">
+            <span class="fb-cat-pill cat-${escapeHtml(f.category || 'bug')}">${escapeHtml(FB_CAT_LABELS[f.category] || 'Bug')}</span>
+            <span class="fb-ctx">${escapeHtml(f.context_view || '通用')} · ${escapeHtml(f.viewport || '')}${f.app_version ? ` · ${escapeHtml(f.app_version)}` : ''}</span>
+            <button type="button" class="event-del" data-del-fb="${escapeHtml(f.id)}" aria-label="删除反馈">×</button>
+          </div>
+          <p class="fb-item-text">${escapeHtml(f.content)}</p>
+          <div class="fb-item-foot">
+            <span class="fb-time tabular">${escapeHtml(formatBeijingShort(f.created_at))}</span>
+            <select class="fb-status-sel st-${escapeHtml(f.status || 'open')}" data-fb-status="${escapeHtml(f.id)}" aria-label="切换反馈状态">
+              <option value="open" ${f.status === 'open' ? 'selected' : ''}>待修复</option>
+              <option value="done" ${f.status === 'done' ? 'selected' : ''}>已修复</option>
+              <option value="deferred" ${f.status === 'deferred' ? 'selected' : ''}>暂缓</option>
+            </select>
+          </div>
+        </article>
+      `)
+      .join('');
+  }
+
+  async function openFeedbackModal() {
+    if (!els.feedbackModal) return;
+    if (els.feedbackContextPreview) {
+      const ctx = getCurrentContextLabel();
+      els.feedbackContextPreview.textContent = `自动附带：${ctx} · ${window.innerWidth}×${window.innerHeight} · ${APP_VERSION}`;
+    }
+    renderFeedbackList();
+    els.feedbackModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (!state.fbHistoryPushed) {
+      try {
+        history.pushState({ aiwebModal: 'feedback' }, '');
+        state.fbHistoryPushed = true;
+      } catch (_) {}
+    }
+    if (isCloudUnlocked() && navigator.onLine) {
+      try {
+        const res = await fetchWithTimeout(`${resolveApiUrl()}/api/feedback`, {
+          headers: { Authorization: `Bearer ${readToken()}` },
+        }, 6000);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.feedback)) {
+            syncFeedbackFromSnapshot(data.feedback);
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  function closeFeedbackModal(fromPopState = false) {
+    if (!els.feedbackModal || els.feedbackModal.hidden) return;
+    els.feedbackModal.hidden = true;
+    document.body.style.overflow = '';
+    if (state.fbHistoryPushed && !fromPopState) {
+      state.fbHistoryPushed = false;
+      try {
+        if (history.state && history.state.aiwebModal === 'feedback') history.back();
+      } catch (_) {}
+    } else if (fromPopState) {
+      state.fbHistoryPushed = false;
+    }
+  }
+
+  async function handleFeedbackSubmit(e) {
+    e.preventDefault();
+    const content = (els.feedbackContent?.value || '').trim();
+    if (!content) return;
+    const nowIso = new Date().toISOString();
+    const item = {
+      id: `fb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      category: state.fbCategory || 'bug',
+      content,
+      status: 'open',
+      context_view: getCurrentContextLabel(),
+      viewport: `${window.innerWidth}×${window.innerHeight}`,
+      app_version: APP_VERSION,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    state.feedbackList.unshift(item);
+    saveLocalFeedback();
+    if (els.feedbackContent) els.feedbackContent.value = '';
+    renderFeedbackBadge();
+    renderFeedbackList();
+
+    if (isCloudUnlocked()) {
+      const res = await requestOrQueue('/api/feedback', { method: 'POST', body: item }, { label: '问题反馈' }).catch(() => null);
+      if (res && !res.queued) showGlobalToast('反馈已写入云端收件箱');
+    } else {
+      showGlobalToast('反馈已暂存本机（解锁后可同步云端）');
+    }
+  }
+
+  async function handleFeedbackStatusChange(id, status) {
+    state.feedbackList = state.feedbackList.map((f) =>
+      f.id === id ? { ...f, status, updated_at: new Date().toISOString() } : f
+    );
+    saveLocalFeedback();
+    renderFeedbackBadge();
+    renderFeedbackList();
+    if (isCloudUnlocked()) {
+      await requestOrQueue(`/api/feedback/${encodeURIComponent(id)}`, { method: 'PUT', body: { status } }, { label: '更新反馈状态', dedupeKey: `fb_put_${id}` }).catch(() => {});
+    }
+  }
+
+  async function handleFeedbackDelete(id) {
+    state.feedbackList = state.feedbackList.filter((f) => f.id !== id);
+    saveLocalFeedback();
+    renderFeedbackBadge();
+    renderFeedbackList();
+    if (isCloudUnlocked()) {
+      await requestOrQueue(`/api/feedback/${encodeURIComponent(id)}`, { method: 'DELETE' }, { label: '删除反馈' }).catch(() => {});
+    }
+  }
+
+  // =========================================================================
+  // Today 2×2 Cockpit (on 工具 Tab)
+  // =========================================================================
+
+  function readLocalCockpitFallback() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_LOCAL_DATA) || '{}');
+      const today = new Date().toISOString().slice(0, 10);
+      const settings = raw.settings || {};
+      const quota = Number(settings.daily_improve_quota) > 0 ? Number(settings.daily_improve_quota) : 50;
+      const spent = (Array.isArray(raw.expenses) ? raw.expenses : [])
+        .filter((e) => e.date === today && e.category === 'self_care')
+        .reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const curYear = String(new Date().getFullYear());
+      const books = Array.isArray(raw.books) ? raw.books : [];
+      const doneThisYear = books.filter((b) => b.status === 'done' && String(b.updated_at || '').startsWith(curYear)).length;
+      const readingGoal = Number(settings.reading_year_goal) > 0 ? Number(settings.reading_year_goal) : 12;
+      return {
+        unlockedOrLocal: (raw.expenses && raw.expenses.length > 0) || (raw.books && raw.books.length > 0) || (raw.assets && raw.assets.length > 0),
+        dailyQuota: quota,
+        todayImproveSpent: spent,
+        doneThisYear,
+        readingGoal,
+      };
+    } catch (_) {
+      return { unlockedOrLocal: false, dailyQuota: 50, todayImproveSpent: 0, doneThisYear: 0, readingGoal: 12 };
+    }
+  }
+
+  function refreshCockpit() {
+    if (!els.todayCockpit) return;
+    const vaultSum = window.VaultApp?.getCockpitSummary?.() || null;
+    const fb = readLocalCockpitFallback();
+
+    // ① Today self-care spending余量
+    if (els.cockpitSpendVal && els.cockpitSpendSub) {
+      if (vaultSum && vaultSum.unlocked) {
+        const rem = Math.max(0, vaultSum.dailyQuota - vaultSum.todayImproveSpent);
+        els.cockpitSpendVal.textContent = vaultSum.masked ? '¥****' : `余 ¥${rem.toFixed(0)}`;
+        els.cockpitSpendSub.textContent = vaultSum.masked
+          ? '免纠结改善额度'
+          : `额度 ¥${vaultSum.dailyQuota} · 已用 ¥${vaultSum.todayImproveSpent.toFixed(0)}`;
+      } else if (fb.unlockedOrLocal) {
+        const rem = Math.max(0, fb.dailyQuota - fb.todayImproveSpent);
+        els.cockpitSpendVal.textContent = `余 ¥${rem.toFixed(0)}`;
+        els.cockpitSpendSub.textContent = `本机 · 今日额度 ¥${fb.dailyQuota}`;
+      } else {
+        els.cockpitSpendVal.textContent = '点击解锁';
+        els.cockpitSpendSub.textContent = '查看今日改善额度余量';
+      }
+    }
+
+    // ② Signal Radar one-liner
+    if (els.cockpitRadarVal && els.cockpitRadarSub) {
+      if (state.quiet) {
+        els.cockpitRadarVal.textContent = '静默模式';
+        els.cockpitRadarSub.textContent = '已隐藏行情提醒与涨跌';
+      } else {
+        const sigSum = window.SignalRadarApp?.getSummary?.() || state.prefetchedRadar;
+        if (sigSum && sigSum.headline) {
+          els.cockpitRadarVal.textContent = sigSum.blocked ? '风险门拦截' : `${sigSum.oppCount} 机会 / ${sigSum.riskCount} 风险`;
+          els.cockpitRadarSub.textContent = sigSum.headline;
+        } else {
+          els.cockpitRadarVal.textContent = '等待加载';
+          els.cockpitRadarSub.textContent = '点击直达信号雷达';
+        }
+      }
+    }
+
+    // ③ Annual reading progress
+    if (els.cockpitReadVal && els.cockpitReadSub) {
+      if (vaultSum && vaultSum.unlocked) {
+        els.cockpitReadVal.textContent = `${vaultSum.doneThisYear} / ${vaultSum.readingGoal} 本`;
+        const pct = vaultSum.readingGoal > 0 ? Math.min(100, Math.round((vaultSum.doneThisYear / vaultSum.readingGoal) * 100)) : 0;
+        els.cockpitReadSub.textContent = `年度阅读完成 ${pct}%`;
+      } else if (fb.unlockedOrLocal) {
+        els.cockpitReadVal.textContent = `${fb.doneThisYear} / ${fb.readingGoal} 本`;
+        els.cockpitReadSub.textContent = '本机书单年度进度';
+      } else {
+        els.cockpitReadVal.textContent = '年度书单';
+        els.cockpitReadSub.textContent = '解锁查看阅读刻度';
+      }
+    }
+
+    // ④ Latest AI Digest TL;DR
+    if (els.cockpitDigestVal && els.cockpitDigestSub) {
+      const dg = window.FeedsApp?.getLatestDigest?.() || state.prefetchedDigest;
+      if (dg && dg.title) {
+        els.cockpitDigestVal.textContent = dg.digest_date ? `${dg.digest_date.slice(5)} 简报` : '最新简报';
+        els.cockpitDigestSub.textContent = dg.tldr || dg.title;
+      } else {
+        els.cockpitDigestVal.textContent = 'AI 简报';
+        els.cockpitDigestSub.textContent = '点击阅读今日速览';
+      }
+    }
+  }
+
+  async function prefetchCockpitPublic() {
+    if (state.isPrefetchingCockpit || !navigator.onLine) return;
+    state.isPrefetchingCockpit = true;
+    const apiUrl = resolveApiUrl();
+    try {
+      const [sigRes, digRes] = await Promise.all([
+        fetchWithTimeout(`${apiUrl}/api/signals/public`, {}, 6000).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetchWithTimeout(`${apiUrl}/api/feeds/digests`, {}, 6000).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      if (sigRes && Array.isArray(sigRes.signals)) {
+        const oppCount = sigRes.signals.filter((s) => s.signal_type === 'opportunity').length;
+        const riskCount = sigRes.signals.filter((s) => s.signal_type === 'risk' || s.signal_type === 'risk_high').length;
+        state.prefetchedRadar = {
+          oppCount,
+          riskCount,
+          blocked: Boolean(sigRes.macro?.gate_blocked),
+          headline: sigRes.todayFocus?.headline || sigRes.macro?.gate_summary || '风险门状态已更新',
+        };
+      }
+      if (digRes && Array.isArray(digRes.digests) && digRes.digests.length > 0) {
+        state.prefetchedDigest = digRes.digests[0];
+      }
+      refreshCockpit();
+    } finally {
+      state.isPrefetchingCockpit = false;
+    }
+  }
+
+  // =========================================================================
+  // Event Bindings & Init
+  // =========================================================================
+
+  function bindEvents() {
+    // Nav re-tap / double-tap scroll to top (capture phase so we check BEFORE switchTab)
+    document.querySelectorAll('.primary-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        if (tabBtn.classList.contains('active') && window.scrollY >= 40) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, true);
+    });
+
+    // Double-tap topbar / brand zone scroll to top
+    if (els.topbarRowMain) {
+      els.topbarRowMain.addEventListener('dblclick', (e) => {
+        if (e.target.closest('button, a, input, select')) return;
+        if (window.scrollY >= 40) window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    // Quiet mode button
+    if (els.btnQuietMode) {
+      els.btnQuietMode.addEventListener('click', () => {
+        setQuietMode(!state.quiet, true);
+        showGlobalToast(state.quiet ? '已开启静默勿扰模式' : '已退出静默勿扰模式');
+      });
+    }
+
+    // Sync queue pill
+    if (els.btnSyncNow) {
+      els.btnSyncNow.addEventListener('click', () => flushQueue({ silent: false }));
+    }
+
+    // Settings modal triggers
+    if (els.btnSettings) els.btnSettings.addEventListener('click', openSettingsModal);
+    if (els.settingsClose) els.settingsClose.addEventListener('click', () => closeSettingsModal(false));
+    if (els.settingsBackdrop) els.settingsBackdrop.addEventListener('click', () => closeSettingsModal(false));
+
+    if (els.settingsPaletteGrid) {
+      els.settingsPaletteGrid.addEventListener('click', (e) => {
+        const opt = e.target.closest('.settings-pal-btn');
+        if (!opt) return;
+        window.AppShell?.applyPalette?.(opt.dataset.palette, true);
+        syncSettingsUI();
+      });
+    }
+    if (els.settingsThemeToggle) {
+      els.settingsThemeToggle.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        window.AppShell?.applyTheme?.(cur === 'dark' ? 'light' : 'dark', true);
+        syncSettingsUI();
+      });
+    }
+    if (els.settingsColorToggle) {
+      els.settingsColorToggle.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-color-scheme') || 'cn';
+        const next = cur === 'cn' ? 'intl' : 'cn';
+        if (window.MarketApp?.applyColorScheme) window.MarketApp.applyColorScheme(next);
+        else {
+          document.documentElement.setAttribute('data-color-scheme', next);
+          localStorage.setItem('mkt_color_scheme', next);
+        }
+        syncSettingsUI();
+      });
+    }
+    if (els.settingsPwaBtn) {
+      els.settingsPwaBtn.addEventListener('click', () => {
+        closeSettingsModal(false);
+        window.PwaHelper?.openModal?.();
+      });
+    }
+    if (els.settingsSyncBtn) {
+      els.settingsSyncBtn.addEventListener('click', () => flushQueue({ silent: false }));
+    }
+
+    // Feedback modal triggers
+    if (els.btnFeedback) els.btnFeedback.addEventListener('click', openFeedbackModal);
+    if (els.feedbackClose) els.feedbackClose.addEventListener('click', () => closeFeedbackModal(false));
+    if (els.feedbackBackdrop) els.feedbackBackdrop.addEventListener('click', () => closeFeedbackModal(false));
+    if (els.feedbackForm) els.feedbackForm.addEventListener('submit', handleFeedbackSubmit);
+
+    if (els.feedbackCatGroup) {
+      els.feedbackCatGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-fb-cat]');
+        if (!btn) return;
+        state.fbCategory = btn.dataset.fbCat;
+        els.feedbackCatGroup.querySelectorAll('[data-fb-cat]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    }
+    if (els.feedbackFilterTabs) {
+      els.feedbackFilterTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-fb-filter]');
+        if (!btn) return;
+        state.fbFilter = btn.dataset.fbFilter;
+        els.feedbackFilterTabs.querySelectorAll('[data-fb-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderFeedbackList();
+      });
+    }
+    if (els.feedbackList) {
+      els.feedbackList.addEventListener('change', (e) => {
+        const sel = e.target.closest('[data-fb-status]');
+        if (sel) handleFeedbackStatusChange(sel.dataset.fbStatus, sel.value);
+      });
+      els.feedbackList.addEventListener('click', (e) => {
+        const del = e.target.closest('[data-del-fb]');
+        if (del) handleFeedbackDelete(del.dataset.delFb);
+      });
+    }
+
+    // Today Cockpit tile jumps
+    if (els.todayCockpit) {
+      els.todayCockpit.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-cockpit-jump]');
+        if (!card) return;
+        const dest = card.dataset.cockpitJump;
+        if (dest === 'spend') {
+          window.AppShell?.switchTab?.('vault');
+          window.VaultApp?.openSubTab?.('budget');
+        } else if (dest === 'radar') {
+          window.AppShell?.switchTab?.('markets');
+          window.SignalRadarApp?.setMode?.('radar');
+        } else if (dest === 'books') {
+          window.AppShell?.switchTab?.('vault');
+          window.VaultApp?.openSubTab?.('books');
+        } else if (dest === 'digest') {
+          window.AppShell?.switchTab?.('feeds');
+          window.FeedsApp?.setViewMode?.('digests');
+        }
+      });
+    }
+
+    // Hardware / swipe back for core modals
+    window.addEventListener('popstate', () => {
+      if (els.feedbackModal && !els.feedbackModal.hidden) closeFeedbackModal(true);
+      if (els.settingsModal && !els.settingsModal.hidden) closeSettingsModal(true);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (els.feedbackModal && !els.feedbackModal.hidden) closeFeedbackModal(false);
+        if (els.settingsModal && !els.settingsModal.hidden) closeSettingsModal(false);
+      }
+    });
+
+    // Auto-flush offline queue on connectivity / visibility / auth unlock
+    window.addEventListener('online', () => {
+      renderSyncQueueUI();
+      if (isCloudUnlocked() && state.queue.length > 0) flushQueue({ silent: false });
+    });
+    window.addEventListener('offline', renderSyncQueueUI);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && isCloudUnlocked() && state.queue.length > 0) {
+        flushQueue({ silent: true });
+      }
+    });
+    window.addEventListener('aiweb:vault-auth-changed', (ev) => {
+      renderFeedbackList();
+      refreshCockpit();
+      if (ev?.detail?.unlocked && navigator.onLine && state.queue.length > 0) {
+        flushQueue({ silent: false });
+      }
+    });
+    window.addEventListener('aiweb:vault-snapshot-loaded', (ev) => {
+      if (ev?.detail?.feedback) syncFeedbackFromSnapshot(ev.detail.feedback);
+      refreshCockpit();
+    });
+  }
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+    cacheEls();
+    setQuietMode(state.quiet, false);
+    renderFeedbackBadge();
+    renderSyncQueueUI();
+    bindEvents();
+    refreshCockpit();
+    prefetchCockpitPublic();
+    if (navigator.onLine && isCloudUnlocked() && state.queue.length > 0) {
+      setTimeout(() => flushQueue({ silent: true }), 1200);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.AiCore = {
+    APP_VERSION,
+    DEFAULT_API_URL,
+    resolveApiUrl,
+    readToken,
+    isCloudUnlocked,
+    requestOrQueue,
+    flushQueue,
+    getQueueCount: () => state.queue.length,
+    isQuietMode: () => state.quiet,
+    setQuietMode,
+    openSettingsModal,
+    closeSettingsModal,
+    openFeedbackModal,
+    closeFeedbackModal,
+    syncFeedbackFromSnapshot,
+    getFeedbackList: () => state.feedbackList,
+    refreshCockpit,
+    getCurrentContextLabel,
+    showGlobalToast,
+    formatBeijingShort,
+  };
+})();
