@@ -176,6 +176,55 @@
 
   const WEEKDAY_NAMES_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
+  const STORAGE_INVEST_NODES_KEY = 'aiweb_cal_invest_nodes_v1';
+
+  const INVEST_MILESTONES = {
+    '05-04': {
+      title: '年报 + 一季报后体检窗口',
+      desc: 'A股年报与一季报已全部披露完毕，适合集中核验核心持仓质量与信号雷达。',
+      items: [
+        '核验长期关注宽基与红利 ETF 的股息率、ROE 与估值分位',
+        '排查重仓标的财务底线：经营现金流、负债率、商誉占比',
+        '对照「信号雷达」查看是否出现低位企稳机会或高拥挤风险',
+      ],
+      ctaLabel: '打开信号雷达',
+      ctaTab: 'markets',
+    },
+    '09-04': {
+      title: '中报后体检窗口',
+      desc: '上半年业绩披露收官，重点检验盈利兑现度与行业景气度变化。',
+      items: [
+        '对比中期关注行业 ETF 的盈利增速与周线乖离率',
+        '检查高分红标的是否出现现金流下滑或一次性派息风险',
+        '核查跨境 ETF（513100/513500 等）溢价率是否过高',
+      ],
+      ctaLabel: '打开信号雷达',
+      ctaTab: 'markets',
+    },
+    '11-04': {
+      title: '三季报后体检窗口',
+      desc: '全年业绩轮廓基本清晰，适合评估年末防守与仓位纪律。',
+      items: [
+        '复盘全年累计收益与最大回撤，警惕年底情绪过热板块',
+        '观察宽基资金脉冲是否出现持续净申购/净赎回拐点',
+        '提前记录年末资产再平衡需要补充或减持的大类',
+      ],
+      ctaLabel: '打开信号雷达',
+      ctaTab: 'markets',
+    },
+    '12-25': {
+      title: '年末资产再平衡窗口',
+      desc: '年度资产拉平复盘节点，按目标配比把偏离过大的资产大类温和拉回中枢。',
+      items: [
+        '前往「记录 → 资产表」更新各账户年底真实余额',
+        '核对五大非负债资产当前占比 vs 目标占比偏离度',
+        '制定新一年消费预算、现金安全垫与定投观察计划',
+      ],
+      ctaLabel: '打开资产再平衡',
+      ctaTab: 'vault',
+    },
+  };
+
   // State
   const today = getTodayDate();
   const calState = {
@@ -183,6 +232,7 @@
     viewMonth: today.getMonth(), // 0-11
     selectedKey: formatDateKey(today),
     weekStartsMonday: localStorage.getItem(STORAGE_WEEKSTART_KEY) !== 'sun',
+    showInvestNodes: localStorage.getItem(STORAGE_INVEST_NODES_KEY) !== '0',
     events: loadEvents(),
     activeTab: 'calendar',
   };
@@ -229,6 +279,12 @@
     nextMonth: $('cal-next-month'),
     nextYear: $('cal-next-year'),
     todayBtn: $('cal-today-btn'),
+    investToggle: $('cal-invest-toggle'),
+    investCard: $('cal-invest-card'),
+    investTitle: $('cal-invest-title'),
+    investDesc: $('cal-invest-desc'),
+    investList: $('cal-invest-list'),
+    investJump: $('cal-invest-jump'),
     weekstartBtn: $('cal-weekstart-btn'),
     weekdays: $('cal-weekdays'),
     grid: $('cal-grid'),
@@ -425,10 +481,11 @@
       }
 
       const dayEvents = calState.events[key] || [];
-      const dotsHtml = dayEvents
-        .slice(0, 4)
-        .map((ev) => `<span class="event-dot-pip pip-${ev.tag || 'work'}"></span>`)
-        .join('');
+      const milestone = calState.showInvestNodes ? INVEST_MILESTONES[mmdd] : null;
+      const dotsHtml = [
+        ...(milestone ? [`<span class="event-dot-pip pip-invest" title="${milestone.title}"></span>`] : []),
+        ...dayEvents.slice(0, 4).map((ev) => `<span class="event-dot-pip pip-${ev.tag || 'work'}"></span>`),
+      ].join('');
 
       const classes = [
         'cal-cell',
@@ -488,6 +545,20 @@
     els.yearProgressLabel.textContent = `${d.getFullYear()} 年进度（剩余 ${totalDays - doy} 天）`;
     els.yearProgressPct.textContent = `${pct}%`;
     els.yearProgressFill.style.width = `${pct}%`;
+
+    if (els.investCard) {
+      const ms = calState.showInvestNodes ? INVEST_MILESTONES[mmdd] : null;
+      if (ms) {
+        els.investCard.hidden = false;
+        els.investTitle.textContent = ms.title;
+        els.investDesc.textContent = ms.desc;
+        els.investList.innerHTML = ms.items.map((it) => `<li>${escapeHtml(it)}</li>`).join('');
+        els.investJump.textContent = ms.ctaLabel;
+        els.investJump.dataset.jumpTab = ms.ctaTab;
+      } else {
+        els.investCard.hidden = true;
+      }
+    }
 
     renderDayEvents();
     renderDateDiff();
@@ -673,6 +744,31 @@
     });
 
     els.todayBtn.addEventListener('click', () => selectDate(getTodayDate()));
+
+    if (els.investToggle) {
+      els.investToggle.classList.toggle('active', calState.showInvestNodes);
+      els.investToggle.setAttribute('aria-pressed', String(calState.showInvestNodes));
+      els.investToggle.addEventListener('click', () => {
+        calState.showInvestNodes = !calState.showInvestNodes;
+        localStorage.setItem(STORAGE_INVEST_NODES_KEY, calState.showInvestNodes ? '1' : '0');
+        els.investToggle.classList.toggle('active', calState.showInvestNodes);
+        els.investToggle.setAttribute('aria-pressed', String(calState.showInvestNodes));
+        renderMonthGrid();
+        renderSelectedDayPanel();
+      });
+    }
+
+    if (els.investJump) {
+      els.investJump.addEventListener('click', () => {
+        const dest = els.investJump.dataset.jumpTab || 'markets';
+        switchTab(dest);
+        if (dest === 'markets' && window.SignalRadarApp && typeof window.SignalRadarApp.setMode === 'function') {
+          window.SignalRadarApp.setMode('radar');
+        } else if (dest === 'vault' && window.VaultApp && typeof window.VaultApp.openAssets === 'function') {
+          window.VaultApp.openAssets();
+        }
+      });
+    }
 
     els.weekstartBtn.addEventListener('click', () => {
       calState.weekStartsMonday = !calState.weekStartsMonday;

@@ -53,6 +53,8 @@
     customWatchlist: [],
     groups: [],
     macro: null,
+    etfPulse: null,
+    todayFocus: null,
     strategy: null,
     lastRefreshedAt: '',
     typeFilter: 'all', // all | opportunity | left_watch | risk | neutral
@@ -66,8 +68,10 @@
     const ids = [
       'markets-mode-board', 'markets-mode-radar', 'markets-board-view', 'markets-radar-view',
       'radar-active-count', 'radar-quick-meta',
+      'radar-focus-headline', 'radar-focus-bullets',
       'radar-gate-pill', 'radar-gate-summary',
       'radar-vix-chip', 'radar-hs300-chip', 'radar-spx-chip', 'radar-updated-chip',
+      'radar-pulse-badge', 'radar-pulse-summary', 'radar-pulse-date', 'radar-pulse-grid',
       'btn-radar-rules', 'btn-radar-custom', 'radar-custom-count', 'btn-radar-refresh',
       'radar-toast', 'radar-custom-drawer', 'radar-custom-hint', 'btn-radar-goto-vault',
       'radar-custom-form', 'radar-cw-code', 'radar-cw-name', 'radar-cw-market', 'radar-cw-horizon', 'radar-cw-submit',
@@ -228,6 +232,76 @@
     }
   }
 
+  function renderTodayFocus() {
+    const tf = state.todayFocus;
+    if (els.radarFocusHeadline) {
+      els.radarFocusHeadline.textContent = tf?.headline || '风险门检测中';
+    }
+    if (els.radarFocusBullets) {
+      const bullets = Array.isArray(tf?.bullets) ? tf.bullets : [];
+      if (bullets.length === 0) {
+        els.radarFocusBullets.innerHTML = '<li>暂无重点异动，维持常规观察</li>';
+      } else {
+        els.radarFocusBullets.innerHTML = bullets
+          .slice(0, 3)
+          .map((b) => `<li class="rf-${escapeHtml(b.kind || 'neutral')}">${escapeHtml(b.text)}</li>`)
+          .join('');
+      }
+    }
+  }
+
+  function renderEtfPulse() {
+    const ep = state.etfPulse;
+    if (!els.radarPulseGrid) return;
+    if (!ep || !Array.isArray(ep.items) || ep.items.length === 0) {
+      if (els.radarPulseBadge) {
+        els.radarPulseBadge.textContent = '待更新';
+        els.radarPulseBadge.className = 'radar-pulse-badge is-unknown';
+      }
+      if (els.radarPulseSummary) els.radarPulseSummary.textContent = ep?.pulse_summary || '份额数据暂未更新';
+      if (els.radarPulseDate) els.radarPulseDate.textContent = '--';
+      els.radarPulseGrid.innerHTML = '';
+      return;
+    }
+    const statusCls = ep.pulse_status === 'inflow' ? 'is-inflow' : ep.pulse_status === 'outflow' ? 'is-outflow' : 'is-neutral';
+    const badgeText = ep.pulse_status === 'inflow' ? '显著净申购' : ep.pulse_status === 'outflow' ? '显著净赎回' : '资金平稳';
+    if (els.radarPulseBadge) {
+      els.radarPulseBadge.textContent = badgeText;
+      els.radarPulseBadge.className = `radar-pulse-badge ${statusCls}`;
+    }
+    if (els.radarPulseSummary) {
+      const s1 = ep.total_1d_yi !== null && Number.isFinite(Number(ep.total_1d_yi))
+        ? `1日 ${Number(ep.total_1d_yi) >= 0 ? '+' : ''}${Number(ep.total_1d_yi).toFixed(1)}亿`
+        : '1日 --';
+      const s5 = ep.total_5d_yi !== null && Number.isFinite(Number(ep.total_5d_yi))
+        ? ` · 5日 ${Number(ep.total_5d_yi) >= 0 ? '+' : ''}${Number(ep.total_5d_yi).toFixed(1)}亿`
+        : '';
+      els.radarPulseSummary.textContent = `${s1}${s5}`;
+    }
+    if (els.radarPulseDate) els.radarPulseDate.textContent = ep.trade_date || '--';
+
+    els.radarPulseGrid.innerHTML = ep.items
+      .map((it) => {
+        const f1 = it.flow_1d_yi;
+        const f5 = it.flow_5d_yi;
+        const f1Txt = f1 !== null && Number.isFinite(Number(f1)) ? `${Number(f1) >= 0 ? '+' : ''}${Number(f1).toFixed(1)}亿` : '--';
+        const f5Txt = f5 !== null && Number.isFinite(Number(f5)) ? `${Number(f5) >= 0 ? '+' : ''}${Number(f5).toFixed(1)}亿` : '--';
+        const f1Cls = f1 === null ? '' : Number(f1) > 0 ? 'is-up' : Number(f1) < 0 ? 'is-down' : '';
+        const tagCls = it.pulse_tag === '显著净申购' ? 'is-inflow' : it.pulse_tag === '显著净赎回' ? 'is-outflow' : '';
+        return `
+          <div class="radar-pulse-item tabular">
+            <div class="rpi-top">
+              <strong>${escapeHtml(it.index || it.code)}</strong>
+              <span class="rpi-tag ${tagCls}">${escapeHtml(it.pulse_tag || '平稳')}</span>
+            </div>
+            <div class="rpi-sub">${escapeHtml(it.code)} · ${it.shares_yi !== null ? `${Number(it.shares_yi).toFixed(0)}亿份` : '--'}</div>
+            <div class="rpi-flow"><span class="${f1Cls}">1日 ${f1Txt}</span><span>5日 ${f5Txt}</span></div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderMacroBanner() {
     const m = state.macro;
     if (!m) return;
@@ -351,6 +425,28 @@
     const riskScore = Number.isFinite(Number(sig.risk_score)) ? Math.round(Number(sig.risk_score)) : 0;
     const emphOpp = sig.signal_type === 'opportunity' || sig.signal_type === 'left_watch';
     const emphRisk = sig.signal_type === 'risk' || sig.signal_type === 'risk_high';
+    const phaseKey = sig.phase_key || 'range_watch';
+    const phaseLabel = sig.phase_label || '区间整理';
+    const pctVal = sig.price_percentile !== null && sig.price_percentile !== undefined && Number.isFinite(Number(sig.price_percentile))
+      ? `${Number(sig.price_percentile).toFixed(1)}%`
+      : '--';
+    const crowdNum = sig.crowding_ratio !== null && sig.crowding_ratio !== undefined && Number.isFinite(Number(sig.crowding_ratio))
+      ? Number(sig.crowding_ratio)
+      : null;
+    const isHighCrowd = crowdNum !== null && crowdNum > 1.8;
+    const crowdHtml = `<span class="radar-3d-chip ${isHighCrowd ? 'is-alert' : ''}">拥挤度 ${crowdNum !== null ? `${crowdNum.toFixed(2)}×${isHighCrowd ? ' 高' : ''}` : '--'}</span>`;
+
+    let premHtml = '';
+    if (sig.premium_status && sig.premium_status !== 'none') {
+      if (sig.premium_pct !== null && sig.premium_pct !== undefined && Number.isFinite(Number(sig.premium_pct))) {
+        const pv = Number(sig.premium_pct);
+        const pCls = sig.premium_status === 'high' ? 'prem-high' : sig.premium_status === 'mid' ? 'prem-mid' : 'prem-normal';
+        const pTxt = sig.premium_status === 'high' ? '高溢价·暂停追高' : sig.premium_status === 'mid' ? '轻度溢价' : '溢价正常';
+        premHtml = `<span class="radar-3d-chip ${pCls}">${escapeHtml(sig.premium_etf_code || '')} 溢价 ${pv >= 0 ? '+' : ''}${pv.toFixed(2)}% · ${pTxt}</span>`;
+      } else {
+        premHtml = `<span class="radar-3d-chip prem-unknown">溢价待核验</span>`;
+      }
+    }
 
     return `
       <article class="panel radar-card ${typeCls}" data-asset-id="${escapeHtml(sig.asset_id)}">
@@ -359,6 +455,7 @@
             <div class="radar-card-title-row">
               <h3>${escapeHtml(sig.name)}</h3>
               <span class="radar-hz-badge ${hzCls}">${escapeHtml(sig.horizon_label || '中期关注')}</span>
+              <span class="radar-phase-badge ph-${escapeHtml(phaseKey)}">${escapeHtml(phaseLabel)}</span>
               ${sig.is_builtin ? '' : '<span class="radar-custom-tag">自选</span>'}
             </div>
             <div class="radar-card-sub tabular">
@@ -377,6 +474,12 @@
         <div class="radar-signal-row">
           <span class="radar-sig-pill ${typeCls}">${escapeHtml(sig.signal_label || '区间运行')}</span>
           <span class="radar-band-nums tabular">下 ${fmtPrice(sig.daily_lower)} / 中 ${fmtPrice(sig.daily_mid)} / 上 ${fmtPrice(sig.daily_upper)}</span>
+        </div>
+
+        <div class="radar-3d-strip tabular">
+          <span class="radar-3d-chip" title="基于最近 ${escapeHtml(String(sig.percentile_days || 220))} 根完整日K">历史分位 ${pctVal}</span>
+          ${crowdHtml}
+          ${premHtml}
         </div>
 
         <div class="radar-scores-row" aria-label="机会与风险程度百分比">
@@ -505,16 +608,25 @@
       </section>
       <section class="radar-rule-block">
         <h4>四、机会 / 风险程度百分比口径（0–100%）</h4>
-        <p>${escapeHtml(st?.scoringRule || '机会程度综合日线低位、下轨收回形态、周线共振与周期属性；风险程度综合日线高位、上轨回落/破位、周线乖离、放量滞涨及宏观风险门。')}</p>
+        <p>${escapeHtml(st?.scoringRule || '机会程度综合日线低位、下轨收回形态、周线共振与周期属性；风险程度综合日线高位、上轨回落/破位、周线乖离、放量滞涨、高拥挤度、跨境高溢价及宏观风险门。')}</p>
       </section>
       <section class="radar-rule-block">
-        <h4>五、周期定位口径</h4>
+        <h4>五、跨境 ETF 溢价率红绿灯</h4>
+        <p>${escapeHtml(st?.premiumRule || '> 3.5% 红灯（高溢价 · 暂停追高），1.5%–3.5% 黄灯（轻度溢价 · 留意），< 1.5% 绿灯（溢价正常）；净值源缺失时标「溢价待核验」。')}</p>
+      </section>
+      <section class="radar-rule-block">
+        <h4>六、历史价格分位、成交拥挤度与宽基脉冲</h4>
+        <p>${escapeHtml(st?.percentileCrowdingRule || '复用已有日K计算历史价格分位与近 20 日均量 / 可用历史均量（>1.8× 高拥挤警示），映射阶段标签。')}</p>
+        <p>${escapeHtml(st?.etfPulseRule || '每日跟踪 6 只核心宽基 ETF 份额变化与净申赎估算。')}</p>
+      </section>
+      <section class="radar-rule-block">
+        <h4>七、周期定位口径</h4>
         <ul class="radar-rule-list">
           ${horizons.map((h) => `<li><strong>${escapeHtml(h.label)}</strong>：${escapeHtml(h.desc)}</li>`).join('')}
         </ul>
       </section>
       <section class="radar-rule-block">
-        <h4>六、北京时间自动更新计划</h4>
+        <h4>八、北京时间自动更新计划</h4>
         <ul class="radar-rule-list tabular">
           ${schedule.map((s) => `<li><strong>${escapeHtml(s.time)}</strong>：${escapeHtml(s.label)}</li>`).join('')}
         </ul>
@@ -524,7 +636,9 @@
   }
 
   function renderAll() {
+    renderTodayFocus();
     renderMacroBanner();
+    renderEtfPulse();
     renderCountsAndFilters();
     renderCards();
     renderCustomDrawer();
@@ -538,6 +652,8 @@
       state.publicSignals = Array.isArray(data.signals) ? data.signals : [];
       state.groups = Array.isArray(data.groups) ? data.groups : [];
       state.macro = data.macro || null;
+      state.etfPulse = data.etfPulse || null;
+      state.todayFocus = data.todayFocus || null;
       state.strategy = data.strategy || null;
       state.lastRefreshedAt = data.lastRefreshedAt || '';
       state.loadedPublic = true;

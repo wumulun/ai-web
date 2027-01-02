@@ -389,6 +389,31 @@
     }
   }
 
+  const BRIEF_META = {
+    fact: { label: '事实', cls: 'bf-fact' },
+    risk: { label: '风险', cls: 'bf-risk' },
+    track: { label: '跟踪变量', cls: 'bf-track' },
+  };
+
+  function resolveDigestBriefs(d) {
+    if (Array.isArray(d.briefs) && d.briefs.length > 0) {
+      return d.briefs.slice(0, 3).map((b) => ({
+        kind: ['fact', 'risk', 'track'].includes(b?.kind) ? b.kind : 'fact',
+        text: String(b?.text || '').trim(),
+      })).filter((b) => b.text);
+    }
+    const out = [];
+    if (d.tldr) out.push({ kind: 'fact', text: String(d.tldr).slice(0, 48) });
+    const hs = Array.isArray(d.highlights) ? d.highlights : [];
+    for (const h of hs) {
+      if (out.length >= 3) break;
+      const txt = `${h?.topic || ''}${h?.summary ? '：' + h.summary : ''}`.trim().slice(0, 48);
+      if (!txt) continue;
+      out.push({ kind: out.length === 1 ? 'risk' : 'track', text: txt });
+    }
+    return out;
+  }
+
   function renderDigests() {
     if (els['feeds-digest-count']) els['feeds-digest-count'].textContent = String(state.digests.length);
     if (!els['feeds-digests-list']) return;
@@ -405,7 +430,15 @@
         const tagsHtml = (Array.isArray(d.tags) ? d.tags : [])
           .map((t) => `<span class="digest-tag">${escapeHtml(t)}</span>`)
           .join('');
-        const hlHtml = (Array.isArray(d.highlights) ? d.highlights : [])
+        const briefs = resolveDigestBriefs(d);
+        const briefsHtml = briefs
+          .map((b) => {
+            const bm = BRIEF_META[b.kind] || BRIEF_META.fact;
+            return `<li class="digest-brief-row"><span class="digest-brief-pill ${bm.cls}">${bm.label}</span><span class="digest-brief-text">${escapeHtml(b.text)}</span></li>`;
+          })
+          .join('');
+        const highlightsArr = Array.isArray(d.highlights) ? d.highlights : [];
+        const hlHtml = highlightsArr
           .map((h, idx) => {
             const linkHtml = h.url
               ? `<a class="digest-hl-link" href="${escapeHtml(h.url)}" data-open-digest-url="${escapeHtml(h.url)}" data-open-digest-title="${escapeHtml(h.topic || '')}" data-open-digest-src="${escapeHtml(h.source_name || '原文')}" data-open-digest-summary="${escapeHtml(h.summary || '')}">${escapeHtml(h.source_name || '原文')} ↗</a>`
@@ -423,6 +456,7 @@
             `;
           })
           .join('');
+        const expanded = state.expandedDigests && state.expandedDigests.has(d.id);
         return `
           <article class="panel digest-card ${isDeep ? 'is-deep' : ''}" data-digest-id="${escapeHtml(d.id)}">
             <div class="digest-card-head">
@@ -435,8 +469,15 @@
             </div>
             <h3 class="digest-title">${escapeHtml(d.title)}</h3>
             ${d.tldr ? `<div class="digest-tldr">${escapeHtml(d.tldr)}</div>` : ''}
+            ${briefsHtml ? `<ul class="digest-briefs" aria-label="1 分钟核心结论">${briefsHtml}</ul>` : ''}
             ${tagsHtml ? `<div class="digest-tags">${tagsHtml}</div>` : ''}
-            <ol class="digest-highlights">${hlHtml}</ol>
+            ${highlightsArr.length > 0 ? `
+              <button type="button" class="digest-expand-btn" data-toggle-digest="${escapeHtml(d.id)}" aria-expanded="${expanded ? 'true' : 'false'}">
+                <span>${expanded ? '收起完整要点' : `展开完整要点（${highlightsArr.length} 条）`}</span>
+                <span aria-hidden="true">${expanded ? '▴' : '▾'}</span>
+              </button>
+              <ol class="digest-highlights" ${expanded ? '' : 'hidden'}>${hlHtml}</ol>
+            ` : ''}
           </article>
         `;
       })
@@ -855,6 +896,15 @@
     }
     if (els['feeds-digests-list']) {
       els['feeds-digests-list'].addEventListener('click', async (e) => {
+        const expBtn = e.target.closest('[data-toggle-digest]');
+        if (expBtn) {
+          if (!state.expandedDigests) state.expandedDigests = new Set();
+          const did = expBtn.dataset.toggleDigest;
+          if (state.expandedDigests.has(did)) state.expandedDigests.delete(did);
+          else state.expandedDigests.add(did);
+          renderDigests();
+          return;
+        }
         const dLink = e.target.closest('[data-open-digest-url]');
         if (dLink) {
           e.preventDefault();

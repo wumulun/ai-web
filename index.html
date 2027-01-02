@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=19" />
+  <link rel="stylesheet" href="./styles.css?v=20" />
 </head>
 <body>
   <div class="app-shell">
@@ -178,6 +178,7 @@
             </div>
 
             <div class="cal-toolbar-right">
+              <button id="cal-invest-toggle" class="chip-btn cal-invest-chip" type="button" aria-pressed="true" title="在日历中标注财报季与年末再平衡关键节点">投研节点</button>
               <button id="cal-today-btn" class="chip-btn accent-chip" type="button">回到今天</button>
               <button id="cal-weekstart-btn" class="chip-btn" type="button" title="切换每周起始日">周一起始</button>
             </div>
@@ -190,6 +191,7 @@
             <span class="cal-legend-item"><i class="cal-dot today-dot"></i>今天</span>
             <span class="cal-legend-item"><i class="cal-dot holiday-dot"></i>节日/节气</span>
             <span class="cal-legend-item"><i class="cal-dot event-dot"></i>已添加日程</span>
+            <span class="cal-legend-item"><i class="cal-dot invest-dot"></i>投研节点</span>
             <span class="cal-legend-hint">支持方向键快速切换日期，所有日程保存在本地浏览器</span>
           </div>
         </section>
@@ -231,6 +233,17 @@
                 <div class="year-progress-fill" id="cal-year-progress-fill" style="width: 0%"></div>
               </div>
             </div>
+          </section>
+
+          <!-- Built-in Annual Investing Review Milestone Card (does not pollute personal events) -->
+          <section class="panel cal-invest-card" id="cal-invest-card" hidden>
+            <div class="cal-invest-head">
+              <span class="cal-invest-badge">投研节点</span>
+              <h3 id="cal-invest-title"></h3>
+            </div>
+            <p class="panel-sub" id="cal-invest-desc"></p>
+            <ul class="cal-invest-checklist" id="cal-invest-list"></ul>
+            <button id="cal-invest-jump" class="chip-btn accent-chip" type="button">打开信号雷达</button>
           </section>
 
           <!-- Schedule / Notes for Selected Date -->
@@ -483,6 +496,17 @@
            RADAR SUB-VIEW: 投资信号雷达 (BOLL 20,2)
            ================================================================= -->
       <div id="markets-radar-view" hidden>
+        <!-- Concise Today Focus Summary Card -->
+        <section class="panel radar-focus-card" id="radar-today-focus" aria-label="今日重点关注">
+          <div class="radar-focus-head">
+            <span class="radar-focus-badge">今日重点关注</span>
+            <span class="radar-focus-headline" id="radar-focus-headline">正在汇总...</span>
+          </div>
+          <ul class="radar-focus-bullets" id="radar-focus-bullets">
+            <li>加载信号后自动生成精简重点提示</li>
+          </ul>
+        </section>
+
         <section class="panel radar-macro-card" id="radar-macro-banner" aria-label="系统性风险门与更新状态">
           <div class="radar-macro-top">
             <div class="radar-macro-status">
@@ -507,6 +531,19 @@
             <span class="radar-meta-chip" id="radar-spx-chip">标普500 周%B: --</span>
             <span class="radar-meta-chip" id="radar-updated-chip">更新: --</span>
           </div>
+        </section>
+
+        <!-- Core Broad ETF Share Pulse Summary Strip -->
+        <section class="panel radar-pulse-card" id="radar-etf-pulse" aria-label="宽基资金脉冲">
+          <div class="radar-pulse-head">
+            <div class="radar-pulse-title-row">
+              <strong>宽基资金脉冲</strong>
+              <span class="radar-pulse-badge" id="radar-pulse-badge">检测中</span>
+              <span class="radar-pulse-summary tabular" id="radar-pulse-summary">份额数据加载中...</span>
+            </div>
+            <span class="radar-pulse-date tabular" id="radar-pulse-date">--</span>
+          </div>
+          <div class="radar-pulse-grid" id="radar-pulse-grid"></div>
         </section>
 
         <div id="radar-toast" class="feeds-toast" hidden></div>
@@ -892,6 +929,37 @@
             </div>
           </section>
 
+          <!-- Target Allocation & Rebalance Deviation Dashboard -->
+          <section class="panel vault-card asset-rebalance-card" id="asset-rebalance-card">
+            <div class="rebalance-head">
+              <div>
+                <h3>目标配置与再平衡</h3>
+                <p class="panel-sub">按五大非负债资产折算人民币计算偏离度（观察级参考，不触发交易）</p>
+              </div>
+              <div class="rebalance-actions">
+                <button id="btn-tpl-balanced" class="chip-btn" type="button">稳健均衡</button>
+                <button id="btn-tpl-classic" class="chip-btn" type="button">股债金配置</button>
+                <button id="btn-toggle-targets-form" class="chip-btn accent-chip" type="button">设置目标比例</button>
+              </div>
+            </div>
+
+            <form class="rebalance-editor" id="asset-targets-form" hidden>
+              <div class="rebalance-editor-grid">
+                <label><span>活期现金 %</span><input id="tgt-cash" type="number" min="0" max="100" step="1" /></label>
+                <label><span>稳健理财/固收 %</span><input id="tgt-fixed_income" type="number" min="0" max="100" step="1" /></label>
+                <label><span>股票/基金 %</span><input id="tgt-equity" type="number" min="0" max="100" step="1" /></label>
+                <label><span>加密资产 %</span><input id="tgt-crypto" type="number" min="0" max="100" step="1" /></label>
+                <label><span>其他资产 %</span><input id="tgt-other_asset" type="number" min="0" max="100" step="1" /></label>
+              </div>
+              <div class="rebalance-editor-foot">
+                <span class="rebalance-sum tabular" id="asset-targets-sum">合计 100%</span>
+                <button id="btn-save-targets" class="chip-btn accent-chip" type="submit">保存目标配置</button>
+              </div>
+            </form>
+
+            <div class="rebalance-list" id="asset-rebalance-list"></div>
+          </section>
+
           <div class="vault-two-col">
             <section class="panel vault-card">
               <h3>录入资产 / 负债账户</h3>
@@ -1026,10 +1094,10 @@
   </div>
 
   <script src="./pwa.js?v=16"></script>
-  <script src="./calendar.js?v=19"></script>
-  <script src="./markets.js?v=19"></script>
-  <script src="./signals.js?v=19"></script>
-  <script src="./feeds.js?v=19"></script>
-  <script src="./vault.js?v=16"></script>
+  <script src="./calendar.js?v=20"></script>
+  <script src="./markets.js?v=20"></script>
+  <script src="./signals.js?v=20"></script>
+  <script src="./feeds.js?v=20"></script>
+  <script src="./vault.js?v=20"></script>
 </body>
 </html>

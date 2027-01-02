@@ -76,6 +76,13 @@
     return { CNY: 1, USD: 7.25, HKD: 0.93 };
   }
 
+  const TARGET_CAT_KEYS = ['cash', 'fixed_income', 'equity', 'crypto', 'other_asset'];
+  const DEFAULT_TARGETS = { cash: 15, fixed_income: 25, equity: 45, crypto: 5, other_asset: 10 };
+  const TARGET_TEMPLATES = {
+    balanced: { cash: 15, fixed_income: 25, equity: 45, crypto: 5, other_asset: 10 },
+    classic: { cash: 10, fixed_income: 30, equity: 45, crypto: 0, other_asset: 15 },
+  };
+
   function loadLocalData() {
     try {
       const raw = localStorage.getItem(STORAGE_LOCAL_DATA);
@@ -86,10 +93,11 @@
           expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
           books: Array.isArray(parsed.books) ? parsed.books : [],
           assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+          assetTargets: parsed.assetTargets && typeof parsed.assetTargets === 'object' ? parsed.assetTargets : null,
         };
       }
     } catch (_) { /* ignore */ }
-    return { budgets: {}, expenses: [], books: [], assets: [] };
+    return { budgets: {}, expenses: [], books: [], assets: [], assetTargets: null };
   }
 
   function saveLocalData(data) {
@@ -113,6 +121,8 @@
     expenses: [],
     books: [],
     assets: [],
+    assetTargets: { ...DEFAULT_TARGETS },
+    targetsEditorOpen: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -136,6 +146,9 @@
       'asset-net-worth', 'asset-total', 'asset-liability', 'asset-alloc-bar',
       'asset-alloc-legend', 'asset-form', 'asset-name', 'asset-category',
       'asset-amount', 'asset-currency', 'asset-note', 'assets-list',
+      'btn-tpl-balanced', 'btn-tpl-classic', 'btn-toggle-targets-form',
+      'asset-targets-form', 'asset-targets-sum', 'btn-save-targets', 'asset-rebalance-list',
+      'tgt-cash', 'tgt-fixed_income', 'tgt-equity', 'tgt-crypto', 'tgt-other_asset',
       'fx-usd-input', 'fx-hkd-input', 'fx-save-btn',
     ];
     ids.forEach((id) => { els[id] = $(id); });
@@ -239,6 +252,11 @@
       state.expenses = Array.isArray(snap.expenses) ? snap.expenses : [];
       state.books = Array.isArray(snap.books) ? snap.books : [];
       state.assets = Array.isArray(snap.assets) ? snap.assets : [];
+      if (snap.assetTargets && Object.keys(snap.assetTargets).length > 0) {
+        state.assetTargets = { cash: 0, fixed_income: 0, equity: 0, crypto: 0, other_asset: 0, ...snap.assetTargets };
+      } else {
+        state.assetTargets = { ...DEFAULT_TARGETS };
+      }
     } else if (state.mode === 'local') {
       const local = loadLocalData();
       state.budgetLimit = Number(local.budgets[state.month]) || 0;
@@ -247,6 +265,9 @@
         .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       state.books = [...local.books].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
       state.assets = [...local.assets];
+      state.assetTargets = local.assetTargets && Object.keys(local.assetTargets).length > 0
+        ? { cash: 0, fixed_income: 0, equity: 0, crypto: 0, other_asset: 0, ...local.assetTargets }
+        : { ...DEFAULT_TARGETS };
     }
     renderAllSubViews();
   }
@@ -445,6 +466,101 @@
       .join('');
   }
 
+  function syncTargetInputs() {
+    TARGET_CAT_KEYS.forEach((k) => {
+      const el = els[`tgt-${k}`];
+      if (el) el.value = String(Number(state.assetTargets?.[k]) || 0);
+    });
+    updateTargetSumLabel();
+  }
+
+  function updateTargetSumLabel() {
+    if (!els['asset-targets-sum']) return 0;
+    let sum = 0;
+    TARGET_CAT_KEYS.forEach((k) => {
+      const v = Number(els[`tgt-${k}`]?.value || 0);
+      if (Number.isFinite(v)) sum += v;
+    });
+    const ok = Math.abs(sum - 100) <= 0.05;
+    els['asset-targets-sum'].textContent = `合计 ${sum.toFixed(1)}%${ok ? ' ✓' : '（需等于 100%）'}`;
+    els['asset-targets-sum'].className = `rebalance-sum tabular ${ok ? 'is-ok' : 'is-err'}`;
+    return sum;
+  }
+
+  function renderRebalanceDashboard(allocMap, totalAssetCny) {
+    if (!els['asset-rebalance-list']) return;
+    if (els['asset-targets-form']) els['asset-targets-form'].hidden = !state.targetsEditorOpen;
+    syncTargetInputs();
+
+    const rowsHtml = TARGET_CAT_KEYS.map((k) => {
+      const meta = ASSET_CATEGORIES[k] || ASSET_CATEGORIES.other_asset;
+      const curVal = allocMap[k] || 0;
+      const curPct = totalAssetCny > 0 ? (curVal / totalAssetCny) * 100 : 0;
+      const tgtPct = Number(state.assetTargets?.[k]) || 0;
+      const devPct = curPct - tgtPct;
+      const diffCny = totalAssetCny > 0 ? ((tgtPct - curPct) / 100) * totalAssetCny : 0;
+      const absDiff = Math.abs(diffCny);
+
+      let actionText = '等待录入资产';
+      let actionCls = 'rb-flat';
+      if (totalAssetCny > 0) {
+        if (Math.abs(devPct) < 1.0 && absDiff < 500) {
+          actionText = '基本达标';
+          actionCls = 'rb-ok';
+        } else if (diffCny > 0) {
+          actionText = `需补充 ${state.masked ? '¥****' : '¥' + Math.round(absDiff).toLocaleString('zh-CN')}`;
+          actionCls = 'rb-buy';
+        } else {
+          actionText = `需减持 ${state.masked ? '¥****' : '¥' + Math.round(absDiff).toLocaleString('zh-CN')}`;
+          actionCls = 'rb-sell';
+        }
+      }
+      const maxBar = Math.max(curPct, tgtPct, 1);
+      const curW = Math.min(100, (curPct / Math.max(maxBar, 60)) * 100);
+      const tgtPos = Math.min(100, (tgtPct / Math.max(maxBar, 60)) * 100);
+
+      return `
+        <div class="rebalance-row">
+          <div class="rebalance-row-top tabular">
+            <span class="rb-name"><i style="background:${meta.color}"></i>${meta.label}</span>
+            <span class="rb-pct">当前 <strong>${curPct.toFixed(1)}%</strong> / 目标 ${tgtPct.toFixed(0)}%</span>
+            <span class="rb-dev ${devPct > 1 ? 'is-high' : devPct < -1 ? 'is-low' : ''}">${devPct >= 0 ? '+' : ''}${devPct.toFixed(1)}pp</span>
+            <span class="rb-action ${actionCls}">${actionText}</span>
+          </div>
+          <div class="rebalance-bar-track" aria-hidden="true">
+            <div class="rebalance-bar-actual" style="width:${curW.toFixed(1)}%;background:${meta.color}"></div>
+            <div class="rebalance-bar-target" style="left:${tgtPos.toFixed(1)}%" title="目标 ${tgtPct}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    els['asset-rebalance-list'].innerHTML = rowsHtml;
+  }
+
+  async function saveAssetTargets(nextTargets) {
+    let sum = 0;
+    const clean = {};
+    TARGET_CAT_KEYS.forEach((k) => {
+      const val = Math.max(0, Math.min(100, Number(nextTargets[k]) || 0));
+      clean[k] = Math.round(val * 100) / 100;
+      sum += clean[k];
+    });
+    if (Math.abs(sum - 100) > 0.05) {
+      alert(`目标比例总和需等于 100%（当前 ${sum.toFixed(1)}%）`);
+      return;
+    }
+    if (state.mode === 'cloud') {
+      await apiRequest('/api/asset-targets', { method: 'PUT', body: JSON.stringify({ targets: clean }) });
+    } else {
+      const local = loadLocalData();
+      local.assetTargets = clean;
+      saveLocalData(local);
+    }
+    state.assetTargets = clean;
+    state.targetsEditorOpen = false;
+    renderAssetsView();
+  }
+
   function renderAssetsView() {
     els['fx-usd-input'].value = String(state.fx.USD);
     els['fx-hkd-input'].value = String(state.fx.HKD);
@@ -490,6 +606,8 @@
         })
         .join('');
     }
+
+    renderRebalanceDashboard(allocMap, totalAssetCny);
 
     if (state.assets.length === 0) {
       els['assets-list'].innerHTML = '<li class="event-empty">暂无资产或负债条目，可在上方录入</li>';
@@ -717,7 +835,7 @@
 
   function switchSubTab(sub) {
     state.subTab = sub;
-    document.querySelectorAll('.vault-subtab').forEach((btn) => {
+    document.querySelectorAll('#vault-workspace .vault-subtab').forEach((btn) => {
       const active = btn.dataset.subtab === sub;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', String(active));
@@ -757,9 +875,36 @@
       renderAssetsView();
     });
 
-    document.querySelectorAll('.vault-subtab').forEach((btn) => {
+    document.querySelectorAll('#vault-workspace .vault-subtab').forEach((btn) => {
       btn.addEventListener('click', () => switchSubTab(btn.dataset.subtab));
     });
+
+    if (els['btn-toggle-targets-form']) {
+      els['btn-toggle-targets-form'].addEventListener('click', () => {
+        state.targetsEditorOpen = !state.targetsEditorOpen;
+        if (els['asset-targets-form']) els['asset-targets-form'].hidden = !state.targetsEditorOpen;
+        if (state.targetsEditorOpen) syncTargetInputs();
+      });
+    }
+    if (els['btn-tpl-balanced']) {
+      els['btn-tpl-balanced'].addEventListener('click', () => {
+        saveAssetTargets(TARGET_TEMPLATES.balanced);
+      });
+    }
+    if (els['btn-tpl-classic']) {
+      els['btn-tpl-classic'].addEventListener('click', () => {
+        saveAssetTargets(TARGET_TEMPLATES.classic);
+      });
+    }
+    if (els['asset-targets-form']) {
+      els['asset-targets-form'].addEventListener('input', updateTargetSumLabel);
+      els['asset-targets-form'].addEventListener('submit', (e) => {
+        e.preventDefault();
+        const next = {};
+        TARGET_CAT_KEYS.forEach((k) => { next[k] = Number(els[`tgt-${k}`]?.value || 0); });
+        saveAssetTargets(next);
+      });
+    }
 
     // Budget events
     els['budget-prev-month'].addEventListener('click', () => shiftMonth(-1));
@@ -922,5 +1067,9 @@
     }
   }
 
-  window.VaultApp = { activate };
+  function openAssets() {
+    activate().then(() => switchSubTab('assets'));
+  }
+
+  window.VaultApp = { activate, openAssets };
 })();
