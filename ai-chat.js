@@ -381,9 +381,18 @@
       .join('');
   }
 
+  function revokeMessageImages() {
+    for (const m of state.messages) {
+      if (Array.isArray(m?.imageUrls)) {
+        for (const u of m.imageUrls) URL.revokeObjectURL(u);
+      }
+    }
+  }
+
   async function loadSessionMessages(sessionId) {
     if (state.streaming) return;
     clearChatImages();
+    revokeMessageImages();
     state.activeSessionId = sessionId;
     renderSessions();
     try {
@@ -406,6 +415,7 @@
   function startNewChatSession() {
     if (state.streaming) return;
     clearChatImages();
+    revokeMessageImages();
     state.activeSessionId = '';
     state.messages = [];
     renderMessages();
@@ -442,9 +452,14 @@
       .map((m, idx) => {
         const isUser = m.role === 'user';
         if (isUser) {
+          const thumbsHtml = Array.isArray(m.imageUrls) && m.imageUrls.length
+            ? `<div class="aic-msg-images">${m.imageUrls.map((u, i) => `<img src="${escapeHtml(u)}" alt="已发送图片 ${i + 1}" />`).join('')}</div>`
+            : m.imageCount
+              ? `<span class="aic-image-count">${m.imageCount} 张图片 · 仅本轮</span>`
+              : '';
           return `
             <div class="aic-msg is-user">
-              <div class="aic-msg-bubble">${m.imageCount ? `<span class="aic-image-count">${m.imageCount} 张图片 · 仅本轮</span>` : ''}${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
+              <div class="aic-msg-bubble">${thumbsHtml}${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
             </div>`;
         }
         const rawReason = String(m.fallbackReason || '').trim();
@@ -499,9 +514,7 @@
     els.aicSendBtn.disabled = state.preparingImages;
     els.aicImageList.querySelectorAll('button').forEach((button) => { button.disabled = unavailable; });
     els.aicImageNote.hidden = !hasImages && !state.preparingImages;
-    els.aicImageNote.textContent = state.preparingImages ? '正在压缩图片…' : '本轮使用 Workers AI 识图，不保留原图；联网搜索与个人数据不会发送。';
-    if (els.aicWebSearch) els.aicWebSearch.disabled = hasImages;
-    if (els.aicAttachData) els.aicAttachData.disabled = hasImages;
+    els.aicImageNote.textContent = state.preparingImages ? '正在压缩图片…' : '图片将随本轮发给当前模型分析，原图不存入云端历史。';
   }
 
   function renderChatImages() {
@@ -523,10 +536,18 @@
     syncImageControls();
   }
 
-  function clearChatImages() {
+  function isUrlInMessages(url) {
+    return state.messages.some((m) => Array.isArray(m?.imageUrls) && m.imageUrls.includes(url));
+  }
+
+  function clearChatImages(revokeUrls = true) {
     state.imageEpoch++;
     state.preparingImages = false;
-    for (const image of state.images) URL.revokeObjectURL(image.url);
+    if (revokeUrls) {
+      for (const image of state.images) {
+        if (!isUrlInMessages(image.url)) URL.revokeObjectURL(image.url);
+      }
+    }
     state.images = [];
     els.aicImageInput.value = '';
     renderChatImages();
@@ -611,15 +632,22 @@
   }
 
   async function sendChatMessage(text) {
-    const images = state.images.map((attachment) => attachment.data);
+    const pendingImages = state.images.slice();
+    const images = pendingImages.map((attachment) => attachment.data);
     const clean = String(text || '').trim() || (images.length ? '请描述这张图片；如果有多张，请分开说明。' : '');
     if (!clean || state.streaming || state.preparingImages || !isUnlocked()) return;
     const model = els.aicModelSel?.value || state.config?.ai_chat_model || 'gemini-3.5-flash-lite';
-    const attachData = !images.length && Boolean(els.aicAttachData?.checked);
-    const webSearch = !images.length && Boolean(els.aicWebSearch?.checked);
+    const attachData = Boolean(els.aicAttachData?.checked);
+    const webSearch = Boolean(els.aicWebSearch?.checked);
 
     const draftText = els.aicInput?.value || '';
-    state.messages.push({ role: 'user', content: clean, imageCount: images.length });
+    const sentMsg = {
+      role: 'user',
+      content: clean,
+      imageCount: images.length,
+      imageUrls: pendingImages.map((attachment) => attachment.url),
+    };
+    state.messages.push(sentMsg);
     const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '', webSearchNote: '', sources: [] };
     state.messages.push(asstMsg);
     renderMessages();
@@ -698,7 +726,7 @@
               asstMsg.fallbackReason = payload.fallbackReason || asstMsg.fallbackReason || '';
               asstMsg.webSearchNote = payload.webSearchNote || asstMsg.webSearchNote || '';
               if (Array.isArray(payload.sources)) asstMsg.sources = payload.sources;
-              if (images.length) clearChatImages();
+              if (images.length) clearChatImages(false);
               if (payload.dailyUsage) {
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
@@ -942,7 +970,7 @@
       const remove = e.target.closest('button[data-remove-image]');
       if (!remove || state.streaming || state.preparingImages) return;
       const [image] = state.images.splice(Number(remove.dataset.removeImage), 1);
-      if (image) URL.revokeObjectURL(image.url);
+      if (image && !isUrlInMessages(image.url)) URL.revokeObjectURL(image.url);
       renderChatImages();
     });
     if (els.aicForm) {
@@ -953,6 +981,17 @@
     }
     if (els.aicInput) {
       els.aicInput.addEventListener('input', autoSizeInput);
+      els.aicInput.addEventListener('paste', (e) => {
+        const items = [...(e.clipboardData?.items || [])];
+        const files = items
+          .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+          .map((it) => it.getAsFile())
+          .filter(Boolean);
+        if (files.length) {
+          e.preventDefault();
+          addChatImages(files);
+        }
+      });
       els.aicInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
           e.preventDefault();
@@ -1075,6 +1114,7 @@
       if (!isUnlocked()) {
         state.abortCtrl?.abort();
         clearChatImages();
+        revokeMessageImages();
         state.config = null;
         state.sessions = [];
         state.messages = [];

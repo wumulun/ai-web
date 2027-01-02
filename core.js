@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v28';
+  const APP_VERSION = 'v29';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -1255,8 +1255,9 @@
   }
 
   // =========================================================================
-  // Global Mobile Soft-Keyboard Viewport Lift Fix
-  // Keeps bottom sheets, feedback composer, AI chat & inline forms above IME
+  // Global Mobile Soft-Keyboard Viewport Lift Fix (v29)
+  // Handles BOTH interactive-widget=resizes-content (Android Chrome/Xiaomi PWA)
+  // AND resizes-visual (iOS Safari / older WebViews) for modals & page forms.
   // =========================================================================
 
   function initKeyboardViewportFix() {
@@ -1264,37 +1265,78 @@
     const vv = window.visualViewport;
     const vk = navigator.virtualKeyboard;
     let width = window.innerWidth;
-    let restingHeight = vv?.height || window.innerHeight;
+    let restingHeight = Math.max(window.innerHeight, vv?.height || 0);
     let editingUntil = 0;
+    let focusOutTimer = 0;
     let frame = 0;
     let followFrame = 0;
     let measured = '';
     let chatWasPinned = false;
-    const delays = [80, 240, 480];
+    const delays = [50, 160, 320, 560];
     let timers = [];
 
     function editable(el) {
-      return el && !el.disabled && !el.readOnly && (
-        el.isContentEditable || el.matches?.('textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="tel"],[type="email"],[type="password"],[type="number"])')
-      );
+      return Boolean(el && !el.disabled && !el.readOnly && (
+        el.isContentEditable || el.matches?.('textarea, input:not([type]), input:is([type="text"],[type="search"],[type="url"],[type="tel"],[type="email"],[type="password"],[type="number"],[type="date"],[type="time"])')
+      ));
+    }
+
+    function findScrollableAncestor(el, stopAt) {
+      let node = el?.parentElement;
+      while (node && node !== stopAt && node !== document.body && node !== document.documentElement) {
+        const st = getComputedStyle(node);
+        if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 4) {
+          return node;
+        }
+        node = node.parentElement;
+      }
+      return stopAt && stopAt !== document.body && stopAt.scrollHeight > stopAt.clientHeight + 4 ? stopAt : null;
     }
 
     function reveal(el, top, bottom) {
       if (document.activeElement !== el || !el.getClientRects().length) return;
       const sheet = el.closest('.pwa-modal-sheet');
-      const area = el.closest('.aic-input-shell, .fb-form, .aic-capture-form') || el;
-      const bounds = sheet?.getBoundingClientRect();
-      const min = Math.max(top, bounds?.top ?? top) + 8;
-      const max = Math.min(bottom, bounds?.bottom ?? bottom) - 8;
-      const target = area.getBoundingClientRect().height <= max - min ? area : el;
-      const rect = target.getBoundingClientRect();
-      if (rect.top < min || rect.bottom > max) {
-        // Nearest preserves the surrounding scroll context and avoids a second animated jump.
-        target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-        if (!sheet) {
-          const rect = el.getBoundingClientRect();
-          if (rect.bottom > max) window.scrollBy(0, Math.ceil(rect.bottom - max));
+      const area = el.closest('.aic-input-shell, .fb-form, .aic-capture-form, .event-form, .vault-inline-form, .notes-form') || el;
+
+      if (sheet) {
+        if (el.id === 'aic-input') {
+          sheet.scrollTop = 0;
+          return;
         }
+        const scroller = findScrollableAncestor(el, sheet);
+        const containerRect = (scroller || sheet).getBoundingClientRect();
+        const min = Math.max(top, containerRect.top) + 10;
+        const max = Math.min(bottom, containerRect.bottom) - 12;
+        const target = area.getBoundingClientRect().height <= max - min ? area : el;
+        const rect = target.getBoundingClientRect();
+        if (scroller) {
+          if (rect.bottom > max) scroller.scrollTop += Math.ceil(rect.bottom - max + 8);
+          else if (rect.top < min) scroller.scrollTop -= Math.ceil(min - rect.top + 8);
+        }
+        return;
+      }
+
+      // Page-level inputs (记录 / 工具 / 行情 / 信息): ensure focused input sits well above IME
+      const innerScroller = findScrollableAncestor(el, null);
+      if (innerScroller) {
+        const scRect = innerScroller.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        if (elRect.bottom > scRect.bottom - 10) {
+          innerScroller.scrollTop += Math.ceil(elRect.bottom - scRect.bottom + 16);
+        } else if (elRect.top < scRect.top + 10) {
+          innerScroller.scrollTop -= Math.ceil(scRect.top - elRect.top + 16);
+        }
+      }
+
+      const rect = el.getBoundingClientRect();
+      const safeTop = top + 16;
+      const safeBottom = bottom - 22;
+      if (rect.bottom > safeBottom) {
+        // Place the input near the lower third of the visible area so its submit button stays visible too
+        const desiredBottom = Math.max(safeTop + rect.height + 8, top + (bottom - top) * 0.68);
+        window.scrollBy(0, Math.ceil(rect.bottom - Math.min(safeBottom, desiredBottom)));
+      } else if (rect.top < safeTop) {
+        window.scrollBy(0, -Math.ceil(safeTop - rect.top + 12));
       }
     }
 
@@ -1304,29 +1346,36 @@
       const isEditing = editable(focused);
       const height = window.innerHeight;
       const nextWidth = window.innerWidth;
+      const isMobile = nextWidth <= 768;
       const unzoomed = !vv || Math.abs(vv.scale - 1) < 0.02;
       const top = unzoomed ? Math.max(0, vv?.offsetTop || 0) : 0;
       const viewportHeight = unzoomed ? (vv?.height || height) : height;
       const visualBottom = Math.min(height, top + viewportHeight);
-      // Some Android hosts overlay the IME without changing visualViewport.
       const keyboard = vk?.boundingRect;
       const overlayTop = keyboard?.height > 0 && keyboard.top > top ? keyboard.top : height;
       const bottom = Math.max(top + 1, Math.min(visualBottom, overlayTop));
       const inset = Math.max(0, height - bottom);
-      if (Math.abs(nextWidth - width) > 70) restingHeight = viewportHeight;
+      if (Math.abs(nextWidth - width) > 70) {
+        restingHeight = Math.max(height, viewportHeight);
+      }
       width = nextWidth;
       const recentEdit = isEditing || Date.now() < editingUntil;
-      if (unzoomed && !recentEdit && inset < 60) restingHeight = viewportHeight;
-      const keyboardOpen = recentEdit && (inset > 60 || (unzoomed && restingHeight - viewportHeight > 90));
-      const key = [Math.round(top), Math.floor(bottom - top), Math.ceil(inset), keyboardOpen].join(':');
+      if (unzoomed && !recentEdit && inset < 60) {
+        restingHeight = Math.max(restingHeight, height, viewportHeight);
+      }
+      const shrunkByLayout = unzoomed && (restingHeight - viewportHeight > 80 || restingHeight - height > 80);
+      const keyboardOpen = isMobile && recentEdit && (inset > 60 || shrunkByLayout);
+      const visibleHeight = Math.floor(bottom - top);
+      const key = [Math.round(top), visibleHeight, Math.ceil(inset), keyboardOpen].join(':');
       if (key !== measured) {
         measured = key;
-        root.style.setProperty('--vv-height', `${Math.floor(bottom - top)}px`);
+        root.style.setProperty('--vv-height', `${visibleHeight}px`);
         root.style.setProperty('--vv-offset-top', `${Math.round(top)}px`);
         root.style.setProperty('--kb-inset', `${Math.ceil(inset)}px`);
         root.classList.toggle('kb-open', keyboardOpen);
       }
-      if (!isEditing || !keyboardOpen) return;
+      if (!isEditing || !isMobile) return;
+      if (!keyboardOpen && !root.classList.contains('input-focused')) return;
       cancelAnimationFrame(followFrame);
       followFrame = requestAnimationFrame(() => {
         reveal(focused, top, bottom);
@@ -1351,16 +1400,33 @@
     vv?.addEventListener('scroll', schedule);
     vk?.addEventListener('geometrychange', settle);
     window.addEventListener('resize', schedule);
-    window.addEventListener('orientationchange', settle);
+    window.addEventListener('orientationchange', () => {
+      restingHeight = window.innerHeight;
+      settle();
+    });
     window.addEventListener('pageshow', settle);
     document.addEventListener('focusin', (e) => {
       if (!editable(e.target)) return;
+      clearTimeout(focusOutTimer);
+      if (window.innerWidth <= 768) root.classList.add('input-focused');
       const msgs = $('aic-messages');
-      chatWasPinned = e.target.id === 'aic-input' && !!msgs && msgs.scrollHeight - msgs.clientHeight - msgs.scrollTop < 48;
+      chatWasPinned = e.target.id === 'aic-input' && !!msgs && msgs.scrollHeight - msgs.clientHeight - msgs.scrollTop < 64;
       settle();
+    });
+    document.addEventListener('input', (e) => {
+      if (window.innerWidth <= 768 && editable(e.target) && e.target.id !== 'aic-input') {
+        schedule();
+      }
     });
     document.addEventListener('focusout', () => {
       editingUntil = Date.now() + 380;
+      clearTimeout(focusOutTimer);
+      focusOutTimer = setTimeout(() => {
+        if (!editable(document.activeElement)) {
+          root.classList.remove('input-focused');
+          schedule();
+        }
+      }, 240);
       settle();
     });
     sync();

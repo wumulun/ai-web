@@ -4,6 +4,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: dark;
   /* M3 Shape Scale */
   --radius-xl: 28px;
   --radius-lg: 24px;
@@ -78,6 +79,7 @@
    Palette 1: Titanium (钛空灰蓝 — Light Porcelain & Crisp White)
    ========================================================================== */
 html[data-theme="light"] {
+  color-scheme: light;
   --md-surface: #f4f5f7;
   --md-surface-container-lowest: #ffffff;
   --md-surface-container-low: #f6f7fa;
@@ -2939,7 +2941,7 @@ body {
 }
 
 .digest-card.is-deep {
-  box-shadow: inset 3px 0 0 var(--md-primary);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 26%, var(--md-outline-variant));
 }
 
 .digest-card-head {
@@ -3366,7 +3368,7 @@ body {
 }
 
 .feed-card.is-matched {
-  box-shadow: inset 3px 0 0 var(--md-primary);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 24%, var(--md-outline-variant));
 }
 
 .feed-card.is-read {
@@ -7227,7 +7229,98 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
 .aic-image-note { margin: 0; color: var(--md-on-surface-variant); }
 .aic-image-count { display: block; margin-bottom: 3px; opacity: .84; }
 .aic-input-shell:has(.aic-image-add) { padding-inline-start: 5px; gap: 5px; }
+.aic-msg-images { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.aic-msg-images img {
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--md-on-primary-container) 24%, transparent);
+}
 @media (max-width: 768px) {
-  html.kb-open .aic-chat-panel:has(.aic-image-list:not([hidden])) { min-height: min(200px, 76%); }
   html.kb-open .aic-image-list li { height: 42px; width: 58px; }
+}
+
+/* ==========================================================================
+   v29: Dark-Mode Refinement (Zero White Edges) + Rock-Solid Mobile Keyboard Lift
+   ========================================================================== */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+html[data-theme="dark"] .fb-badge {
+  background: #dc2626;
+  color: #ffffff;
+}
+html[data-theme="dark"] .radar-score-pill.is-opp.is-strong .radar-score-top strong { color: #2dd4bf; }
+html[data-theme="dark"] .radar-score-pill.is-risk.is-strong .radar-score-top strong { color: #fb7185; }
+html[data-theme="dark"] .radar-focus-card,
+html[data-theme="dark"] .feed-reader-summary {
+  border-left-color: color-mix(in srgb, var(--md-primary) 48%, var(--md-primary-container));
+}
+html[data-theme="dark"] #view-feeds :is(.vault-subtab, .filter-btn, .chip-btn).active,
+html[data-theme="dark"] .tools-subtabs .tool-subtab.active,
+html[data-theme="dark"] .boll-toggle-btn.is-active,
+html[data-theme="dark"] .kw-chip.is-active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-primary) 40%, var(--md-outline-variant));
+}
+html[data-theme="dark"] .cal-cell.is-selected,
+html[data-theme="dark"] .index-card.selected {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--md-primary) 52%, var(--md-outline-variant));
+}
+html[data-theme="dark"] .rv-st-btn.active.st-steady {
+  border-color: color-mix(in srgb, var(--md-primary) 48%, var(--md-outline-variant));
+}
+
+@media (max-width: 768px) {
+  html.input-focused .primary-tabs,
+  html.input-focused .ai-fab,
+  html.kb-open .primary-tabs,
+  html.kb-open .ai-fab {
+    display: none !important;
+  }
+  html.input-focused .app-shell,
+  html.kb-open .app-shell {
+    padding-bottom: calc(max(var(--kb-inset, 0px), 160px) + 48px);
+  }
+  html.kb-open .sheet-grabber {
+    padding: 3px 0 4px;
+    margin: 0;
+  }
+  html.kb-open .aic-sheet {
+    height: calc(var(--vv-height, 100dvh) - 6px);
+    max-height: calc(var(--vv-height, 100dvh) - 6px);
+    overflow: hidden;
+    padding: 6px 12px 8px;
+    gap: 6px;
+  }
+  html.kb-open .aic-chat-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 6px;
+  }
+  html.kb-open .aic-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  html.kb-open .aic-composer {
+    flex-shrink: 0;
+    padding-top: 6px;
+    gap: 6px;
+  }
+  html.kb-open .aic-capture-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  html.kb-open .feedback-sheet {
+    max-height: calc(var(--vv-height, 100dvh) - 6px);
+    overflow-y: auto;
+    padding-bottom: 10px;
+  }
+  html.kb-open .feedback-sheet .fb-filter-tabs,
+  html.kb-open .feedback-sheet .fb-list {
+    display: none;
+  }
 }
