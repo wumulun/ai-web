@@ -1220,6 +1220,8 @@
 /* --- from styles.css L7126-7180 --- */
 /* Image previews are private to the active Chat draft. */
 .aic-image-add {
+  position: relative;
+  overflow: hidden;
   flex: 0 0 34px;
   min-height: 36px;
   display: grid;
@@ -1230,8 +1232,23 @@
   color: var(--md-primary);
   cursor: pointer;
 }
-.aic-image-add:enabled:hover { background: var(--md-surface-container-high); }
-.aic-image-add:disabled { opacity: .48; cursor: default; }
+.aic-image-add:hover { background: var(--md-surface-container-high); }
+.aic-image-add.is-disabled,
+.aic-cap-image-add.is-disabled { opacity: .48; pointer-events: none; cursor: default; }
+.aic-native-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+  margin: 0;
+}
+.aic-native-file-input:disabled {
+  pointer-events: none;
+  cursor: default;
+}
 .aic-image-list { list-style: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
 .aic-image-list li { position: relative; width: 68px; height: 52px; }
 .aic-image-list img { width: 100%; height: 100%; border: 1px solid var(--md-outline-variant); object-fit: cover; border-radius: 10px; }
@@ -1259,6 +1276,8 @@
   gap: 8px;
 }
 .aic-cap-image-add {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1275,11 +1294,23 @@
 
 
 
-/* --- v32 Top-Composer & Reverse-Turn Layout --- */
+/* --- v34 Plan B Chat Layout + Overlay Keyboard Auto-Lift Fallback --- */
 .aic-composer {
+  border-top: 1px solid var(--md-outline-variant);
+  border-bottom: 0;
+  padding: 8px 0 2px;
+}
+
+.aic-chat-panel.is-kb-top-fallback .aic-composer {
+  order: -1;
   border-top: 0;
   border-bottom: 1px solid var(--md-outline-variant);
   padding: 2px 0 10px;
+}
+
+.ai-chat-modal.is-kb-top-fallback .aic-subbar,
+.ai-chat-modal.is-kb-top-fallback .aic-welcome-icon {
+  display: none;
 }
 
 .aic-turn {
@@ -1293,6 +1324,15 @@
 .aic-turn:last-child {
   border-bottom: 0;
   padding-bottom: 0;
+}
+
+@keyframes sheetSlideUp {
+  from { transform: translateY(28px); opacity: 0.85; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.pwa-modal.is-drawer-modal:not([hidden]) .pwa-modal-sheet {
+  animation: sheetSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* --- Non-Mobile Modal Media Refinements --- */
@@ -1362,14 +1402,25 @@
     display: none;
   }
 
+  /* Bottom drawers (AI Chat & Feedback Inbox) */
+  .pwa-modal.is-drawer-modal {
+    align-items: end;
+    padding: 0;
+  }
+
+  .pwa-modal.is-drawer-modal .pwa-modal-sheet {
+    border-radius: 22px 22px 0 0;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
+  }
+
   .aic-sheet {
-    height: calc(100dvh - env(safe-area-inset-top, 0px) - 6px);
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 6px);
+    height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
     overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px 12px 12px;
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
   }
 
   .aic-chat-panel {
@@ -1400,14 +1451,18 @@
   }
 
   .feedback-sheet {
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 6px);
+    height: min(86dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
     overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    padding: 10px 14px max(14px, env(safe-area-inset-bottom));
   }
 
-  .feedback-sheet .fb-form {
+  .feedback-sheet .pwa-modal-head,
+  .feedback-sheet .fb-form,
+  .feedback-sheet .fb-filter-tabs {
     flex-shrink: 0;
   }
 
@@ -1450,8 +1505,16 @@
 
 @media (max-width: 768px) and (max-height: 520px) {
   .aic-sheet {
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - 4px);
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 4px);
     gap: 6px;
+    padding: 6px 12px 8px;
+  }
+  .feedback-sheet {
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - 4px);
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 4px);
     padding: 8px 12px 10px;
+    gap: 6px;
   }
   .aic-subbar,
   .aic-welcome-icon {

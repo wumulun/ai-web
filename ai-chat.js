@@ -329,7 +329,8 @@
     state.open = true;
     window.AiCore.modalStack.open('ai-chat', els.aiChatModal, (fromPop) => closeModal(fromPop));
     if (isUnlocked()) {
-      if (els.aicMessages && !els.aicMessages.children.length) renderMessages({ scrollTop: true });
+      if (els.aicMessages && !els.aicMessages.children.length) renderMessages({ scrollToBottom: true });
+      refreshRestingHeight();
       if (!state.config || state.models.length === 0) await loadConfigAndModels(false);
       await loadSessions();
     }
@@ -338,7 +339,76 @@
   function closeModal(fromPopState = false) {
     if (!els.aiChatModal || els.aiChatModal.hidden) return;
     state.open = false;
+    setComposerTopFallback(false);
     window.AiCore.modalStack.close('ai-chat', { fromPopState });
+  }
+
+  // Overlay keyboard auto-lift fallback (Plan B):
+  // Prefer native interactive-widget=resizes-content bottom docking; only lift composer
+  // to top (order: -1) when mobile browser overlays keyboard without shrinking viewport.
+  let kbRestingHeight = 0;
+  let kbCheckTimer = 0;
+  let kbBlurTimer = 0;
+
+  function currentViewportHeight() {
+    const vvH = window.visualViewport?.height;
+    return Math.min(window.innerHeight, vvH || window.innerHeight);
+  }
+
+  function refreshRestingHeight() {
+    if (document.activeElement === els.aicInput) return;
+    kbRestingHeight = Math.max(window.innerHeight, window.visualViewport?.height || 0);
+  }
+
+  function setComposerTopFallback(active) {
+    const on = Boolean(active);
+    if (els.aicChatPanel) els.aicChatPanel.classList.toggle('is-kb-top-fallback', on);
+    if (els.aiChatModal) els.aiChatModal.classList.toggle('is-kb-top-fallback', on);
+  }
+
+  function bindOverlayKeyboardFallback() {
+    refreshRestingHeight();
+    const onResize = () => {
+      if (document.activeElement === els.aicInput) {
+        if (kbRestingHeight - currentViewportHeight() > 80) {
+          clearTimeout(kbCheckTimer);
+          setComposerTopFallback(false);
+        }
+      } else {
+        refreshRestingHeight();
+      }
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => setTimeout(refreshRestingHeight, 200));
+    window.visualViewport?.addEventListener('resize', onResize);
+    if (els.aicInput) {
+      els.aicInput.addEventListener('focusin', () => {
+        if (window.innerWidth > 768) return;
+        clearTimeout(kbBlurTimer);
+        clearTimeout(kbCheckTimer);
+        const baseline = kbRestingHeight || Math.max(window.innerHeight, window.visualViewport?.height || 0);
+        kbCheckTimer = setTimeout(() => {
+          if (document.activeElement !== els.aicInput || window.innerWidth > 768) return;
+          const curWinH = window.innerHeight;
+          const curVvH = window.visualViewport?.height || curWinH;
+          if (baseline - curWinH <= 80 && baseline - curVvH <= 80) {
+            setComposerTopFallback(true);
+          } else {
+            setComposerTopFallback(false);
+          }
+        }, 300);
+      });
+      els.aicInput.addEventListener('focusout', () => {
+        clearTimeout(kbCheckTimer);
+        clearTimeout(kbBlurTimer);
+        kbBlurTimer = setTimeout(() => {
+          if (document.activeElement !== els.aicInput) {
+            setComposerTopFallback(false);
+            refreshRestingHeight();
+          }
+        }, 140);
+      });
+    }
   }
 
   async function loadSessions() {
@@ -427,11 +497,14 @@
     if (streamPaintRaf) return;
     streamPaintRaf = requestAnimationFrame(() => {
       streamPaintRaf = 0;
-      const target = els.aicMessages?.querySelector('[data-streaming-asst="1"] .aic-msg-bubble');
+      const box = els.aicMessages;
+      const target = box?.querySelector('[data-streaming-asst="1"] .aic-msg-bubble');
       if (!target || !pendingStreamMsg) return;
+      const nearBottom = box.scrollHeight - box.clientHeight - box.scrollTop < 72;
       target.innerHTML = pendingStreamMsg.content
         ? renderMarkdown(pendingStreamMsg.content)
         : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
+      if (nearBottom) box.scrollTop = box.scrollHeight;
     });
   }
 
@@ -501,7 +574,7 @@
       </div>`;
   }
 
-  function renderMessages({ scrollTop = true } = {}) {
+  function renderMessages({ scrollToBottom = true } = {}) {
     if (!els.aicMessages) return;
     if (state.messages.length === 0) {
       els.aicMessages.innerHTML = `
@@ -520,7 +593,7 @@
             </svg>
           </div>
           <h3>有什么可以帮你？</h3>
-          <p>最新对话会紧邻上方输入框显示；开启「附带我的数据」可结合 D1 精确汇总分析。</p>
+          <p>默认纯净通用对话；开启下方「附带我的数据」可结合 D1 精确汇总分析。</p>
           <div class="aic-starter-grid">
             <button type="button" class="aic-starter-card" data-qscope="all" data-qprompt="结合我的数据，总结本月的消费预算进度和信号雷达重点。">
               <strong>今日概览</strong><span>预算进度 + 雷达要点</span>
@@ -538,7 +611,7 @@
         </div>`;
       return;
     }
-    const turns = groupMessagesIntoTurns(state.messages).reverse();
+    const turns = groupMessagesIntoTurns(state.messages);
     const lastIdx = state.messages.length - 1;
     els.aicMessages.innerHTML = turns
       .map((turn) => {
@@ -548,7 +621,7 @@
         return `<div class="aic-turn">${userHtml}${asstHtml}</div>`;
       })
       .join('');
-    if (scrollTop) els.aicMessages.scrollTop = 0;
+    if (scrollToBottom) els.aicMessages.scrollTop = els.aicMessages.scrollHeight;
   }
 
   function setStreaming(flag) {
@@ -565,7 +638,12 @@
   function syncImageControls() {
     const hasImages = state.images.length > 0;
     const unavailable = state.streaming || state.preparingImages;
-    els.aicImageAdd.disabled = unavailable || state.images.length >= MAX_IMAGES;
+    const disablePick = unavailable || state.images.length >= MAX_IMAGES;
+    if (els.aicImageInput) els.aicImageInput.disabled = disablePick;
+    if (els.aicImageAdd) {
+      els.aicImageAdd.classList.toggle('is-disabled', disablePick);
+      els.aicImageAdd.setAttribute('aria-disabled', String(disablePick));
+    }
     els.aicSendBtn.disabled = state.preparingImages;
     els.aicImageList.querySelectorAll('button').forEach((button) => { button.disabled = unavailable; });
     els.aicImageNote.hidden = !hasImages && !state.preparingImages;
@@ -705,8 +783,10 @@
     state.messages.push(sentMsg);
     const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '', webSearchNote: '', sources: [] };
     state.messages.push(asstMsg);
+    clearTimeout(kbCheckTimer);
+    setComposerTopFallback(false);
     setStreaming(true);
-    renderMessages({ scrollTop: true });
+    renderMessages({ scrollToBottom: true });
     if (els.aicInput) {
       els.aicInput.value = '';
       autoSizeInput();
@@ -788,14 +868,14 @@
                 if (state.config) state.config.dailyUsage = payload.dailyUsage;
                 renderDailyUsagePill(payload.dailyUsage);
               }
-              renderMessages({ scrollTop: false });
+              renderMessages({ scrollToBottom: true });
             } else if (curEvent === 'error') {
               cancelStreamPaint();
               state.streaming = false;
               const errMsg = payload.error || '生成失败';
               asstMsg.content += `\n\n[错误] ${errMsg}`;
               window.AiCore?.showGlobalToast?.(errMsg, true);
-              renderMessages({ scrollTop: false });
+              renderMessages({ scrollToBottom: true });
             }
           }
         }
@@ -813,7 +893,7 @@
         asstMsg.content = `[错误] ${msg}`;
         window.AiCore?.showGlobalToast?.(msg, true);
       }
-      renderMessages({ scrollTop: false });
+      renderMessages({ scrollToBottom: true });
     } finally {
       cancelStreamPaint();
       if (images.length && !completed && isUnlocked() && els.aicInput && !els.aicInput.value) {
@@ -903,7 +983,10 @@
   function syncCaptureImageControls() {
     if (!els.aicCapImageAdd || !els.aicCapImageList || !els.aicCapImageNote) return;
     const hasImages = state.captureImages.length > 0;
-    els.aicCapImageAdd.disabled = state.preparingCaptureImages || state.captureImages.length >= MAX_IMAGES;
+    const disableCapPick = state.preparingCaptureImages || state.captureImages.length >= MAX_IMAGES;
+    if (els.aicCapImageInput) els.aicCapImageInput.disabled = disableCapPick;
+    els.aicCapImageAdd.classList.toggle('is-disabled', disableCapPick);
+    els.aicCapImageAdd.setAttribute('aria-disabled', String(disableCapPick));
     if (els.aicCaptureParseBtn) els.aicCaptureParseBtn.disabled = state.preparingCaptureImages;
     els.aicCapImageList.querySelectorAll('button').forEach((btn) => { btn.disabled = state.preparingCaptureImages; });
     els.aicCapImageNote.hidden = !hasImages && !state.preparingCaptureImages;
@@ -1120,7 +1203,6 @@
         }
       });
     }
-    els.aicImageAdd.addEventListener('click', () => els.aicImageInput.click());
     els.aicImageInput.addEventListener('change', () => {
       const files = [...els.aicImageInput.files];
       els.aicImageInput.value = '';
@@ -1237,9 +1319,6 @@
       });
     }
     if (els.aicCaptureForm) els.aicCaptureForm.addEventListener('submit', handleQuickCaptureParse);
-    if (els.aicCapImageAdd) {
-      els.aicCapImageAdd.addEventListener('click', () => els.aicCapImageInput?.click());
-    }
     if (els.aicCapImageInput) {
       els.aicCapImageInput.addEventListener('change', () => {
         const files = [...(els.aicCapImageInput.files || [])];
@@ -1314,6 +1393,7 @@
     state.initialized = true;
     cacheEls();
     bindEvents();
+    bindOverlayKeyboardFallback();
     syncSettingsVisibility();
   }
 
