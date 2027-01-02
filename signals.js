@@ -100,10 +100,12 @@
       'radar-active-count', 'radar-quick-meta',
       'radar-focus-toggle', 'radar-focus-body', 'radar-focus-headline',
       'radar-focus-attitude', 'radar-focus-actions', 'radar-focus-gaps',
-      'radar-gate-pill', 'radar-gate-summary',
+      'radar-gate-pill', 'radar-gate-summary', 'radar-macro-fold-sum',
       'radar-vix-chip', 'radar-hs300-chip', 'radar-spx-chip', 'radar-updated-chip',
-      'radar-pinned-count', 'radar-pinned-grid', 'btn-radar-manage-pins',
+      'radar-pinned-count', 'radar-pinned-fold-sum', 'radar-pinned-grid', 'btn-radar-manage-pins',
       'radar-pulse-badge', 'radar-pulse-summary', 'radar-pulse-date', 'radar-pulse-grid',
+      'radar-signals-fold-sum',
+      'radar-ai-brief-card', 'radar-ai-brief-meta', 'btn-radar-ai-brief', 'radar-ai-brief-content',
       'btn-radar-rules', 'btn-radar-custom', 'radar-custom-count', 'btn-radar-refresh',
       'radar-toast', 'radar-custom-drawer', 'radar-custom-hint', 'btn-radar-goto-vault',
       'radar-custom-form', 'radar-cw-code', 'radar-cw-name', 'radar-cw-market', 'radar-cw-horizon', 'radar-cw-submit',
@@ -306,6 +308,15 @@
     const sigMap = new Map(all.map((s) => [s.asset_id, s]));
     const activePins = state.pinnedAssets.filter((p) => p && p.asset_id);
     if (els.radarPinnedCount) els.radarPinnedCount.textContent = `${activePins.length}/${MAX_PINS}`;
+    if (els.radarPinnedFoldSum) {
+      const triggeredCount = activePins.reduce((acc, pin) => {
+        const sig = sigMap.get(pin.asset_id);
+        const dd = sig && sig.drawdown_20d_pct !== null && Number.isFinite(Number(sig.drawdown_20d_pct)) ? Number(sig.drawdown_20d_pct) : null;
+        const thr = Number(pin.pullback_pct) > 0 ? Number(pin.pullback_pct) : 0;
+        return acc + (thr > 0 && dd !== null && dd <= -thr ? 1 : 0);
+      }, 0);
+      els.radarPinnedFoldSum.textContent = triggeredCount > 0 ? `${triggeredCount} 只触发回调观察` : activePins.length > 0 ? '暂无触发回调' : '';
+    }
     if (activePins.length === 0) {
       els.radarPinnedGrid.innerHTML = '<div class="radar-pinned-empty">点击右上角「管理置顶」勾选最多 8 只核心标的，可设回调观察阈值。</div>';
       return;
@@ -423,6 +434,10 @@
     if (els.radarUpdatedChip) {
       els.radarUpdatedChip.textContent = `更新: ${fmtBeijingTime(state.lastRefreshedAt || m.updated_at)}`;
     }
+    if (els.radarMacroFoldSum) {
+      const vix = m.vix_close;
+      els.radarMacroFoldSum.textContent = Number.isFinite(Number(vix)) ? `VIX ${Number(vix).toFixed(1)}` : 'VIX --';
+    }
   }
 
   function renderCountsAndFilters() {
@@ -438,6 +453,9 @@
     if (els.cntStRisk) els.cntStRisk.textContent = String(risk);
     if (els.cntStNeutral) els.cntStNeutral.textContent = String(neu);
     if (els.radarActiveCount) els.radarActiveCount.textContent = all.length ? String(opp + risk + left) : '31';
+    if (els.radarSignalsFoldSum) {
+      els.radarSignalsFoldSum.textContent = all.length ? `${all.length} 只 · ${opp} 机会 / ${risk} 风险` : '31 只标的 · 点击展开';
+    }
     if (els.radarCustomCount) els.radarCustomCount.textContent = String(state.customWatchlist.length);
 
     // Group filter chips
@@ -726,8 +744,53 @@
     `;
   }
 
+  function syncAiBriefVisibility() {
+    if (els.radarAiBriefCard) {
+      els.radarAiBriefCard.hidden = !Boolean(window.AiCore?.isCloudUnlocked?.());
+    }
+  }
+
+  async function handleGeneratePortfolioBrief() {
+    if (!window.AiCore?.isCloudUnlocked?.()) {
+      showToast('请先在「记录」解锁口令', true);
+      return;
+    }
+    const btn = els.btnRadarAiBrief;
+    if (btn) { btn.disabled = true; btn.textContent = '解读中...'; }
+    if (els.radarAiBriefContent) els.radarAiBriefContent.innerHTML = '<div class="rab-loading">正在基于精确快照生成 30 秒解读...</div>';
+    try {
+      const res = await fetch(`${state.apiUrl}/api/ai/portfolio-brief`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${window.AiCore.readToken()}`,
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (els.radarAiBriefMeta) {
+        els.radarAiBriefMeta.textContent = data.provider === 'workers_ai' ? 'Workers AI' : data.model || '已生成';
+      }
+      const mkList = (arr, cls, lbl) => (Array.isArray(arr) && arr.length > 0
+        ? arr.map((t) => `<li><span class="rf-tier ${cls}">${lbl}</span><span>${escapeHtml(t)}</span></li>`).join('')
+        : '');
+      if (els.radarAiBriefContent) {
+        els.radarAiBriefContent.innerHTML = `
+          <div class="rf-section"><span class="rf-sec-label">① 当前总体态度</span><p class="rf-sec-text">${escapeHtml(data.attitude || '')}</p></div>
+          <div class="rf-section"><span class="rf-sec-label">② 分级动作</span><ul class="radar-focus-actions">${mkList(data.actions?.must, 't-focus', '必须')}${mkList(data.actions?.can, 't-watch', '可以')}${mkList(data.actions?.avoid, 't-hold', '不应')}</ul></div>
+          <div class="rf-section"><span class="rf-sec-label">③ 缺口与提醒</span><p class="rf-sec-text rf-gap-text">${escapeHtml(data.gaps || '')}</p></div>
+        `;
+      }
+    } catch (err) {
+      if (els.radarAiBriefContent) els.radarAiBriefContent.textContent = `解读失败：${err.message}`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '生成 30 秒解读'; }
+    }
+  }
+
   function renderAll() {
     renderTodayFocus();
+    syncAiBriefVisibility();
     renderMacroBanner();
     renderPinnedSection();
     renderEtfPulse();
@@ -1290,6 +1353,22 @@
         localStorage.setItem(STORAGE_FOCUS_OPEN, state.focusOpen ? '1' : '0');
         renderTodayFocus();
       });
+    }
+
+    // Collapsible Radar Accordions (ALL default collapsed; only 今日一屏摘要 starts expanded!)
+    document.querySelectorAll('[data-radar-fold]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.radarFold;
+        const body = document.getElementById(`radar-fold-body-${key}`);
+        if (!body) return;
+        const willOpen = body.hidden;
+        body.hidden = !willOpen;
+        btn.setAttribute('aria-expanded', String(willOpen));
+      });
+    });
+
+    if (els.btnRadarAiBrief) {
+      els.btnRadarAiBrief.addEventListener('click', handleGeneratePortfolioBrief);
     }
 
     if (els.btnRadarManagePins) els.btnRadarManagePins.addEventListener('click', openPinModal);

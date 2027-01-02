@@ -60,18 +60,15 @@
     { key: 'CRYPTO', title: '主流虚拟货币', badgeCls: 'crypto', sub: '24小时全天候数字资产行情' },
   ];
 
-  const COLLAPSED_STORAGE_KEY = 'aiweb_collapsed_groups_v1';
+  const COLLAPSED_STORAGE_KEY = 'aiweb_collapsed_groups_v2';
 
   function loadInitialCollapsedGroups() {
     try {
       const saved = localStorage.getItem(COLLAPSED_STORAGE_KEY);
       if (saved) return JSON.parse(saved);
     } catch (_) { /* ignore */ }
-    // On mobile phones, start with CN expanded and other 3 groups collapsed for fast scanning
-    if (window.innerWidth <= 768) {
-      return { CN: false, HK: true, GLOBAL: true, CRYPTO: true };
-    }
-    return { CN: false, HK: false, GLOBAL: false, CRYPTO: false };
+    // v22: All market groups start collapsed by default for focused calm scanning
+    return { CN: true, HK: true, GLOBAL: true, CRYPTO: true };
   }
 
   const state = {
@@ -85,7 +82,7 @@
     marketFilter: 'all',
     sortBy: 'default',
     collapsedGroups: loadInitialCollapsedGroups(),
-    rankingCollapsed: window.innerWidth <= 768,
+    rankingCollapsed: true,
     refreshSec: 30,
     countdown: 30,
     lastUpdated: null,

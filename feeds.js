@@ -241,7 +241,7 @@
   async function loadPublicFeeds(forceRender = true) {
     state.apiUrl = resolveApiUrl();
     if (forceRender && !state.loadedPublic && els['feeds-list']) {
-      els['feeds-list'].innerHTML = '<div class="feeds-empty">正在拉取最新知乎、投资与 AI 情报…</div>';
+      els['feeds-list'].innerHTML = '<div class="feeds-empty">正在拉取最新知乎、投资与 AI 信息…</div>';
     }
     try {
       const data = await apiFetch('/api/feeds/public');
@@ -255,7 +255,7 @@
       renderAll();
     } catch (err) {
       if (els['feeds-list']) {
-        els['feeds-list'].innerHTML = `<div class="feeds-empty is-error">加载公开情报失败：${escapeHtml(err.message || '网络异常')}</div>`;
+        els['feeds-list'].innerHTML = `<div class="feeds-empty is-error">加载公开信息失败：${escapeHtml(err.message || '网络异常')}</div>`;
       }
     }
   }
@@ -431,7 +431,13 @@
       .map((d) => {
         const isDeep = d.kind === 'deep';
         const kindLabel = isDeep ? 'AI 深度专题' : '每日自动速览';
-        const modelLabel = d.model === 'rule-fallback' ? '关键词精选' : d.model === 'assistant-push' ? 'Assistant 推送' : 'Workers AI';
+        const modelLabel = d.model === 'rule-fallback'
+          ? '关键词精选'
+          : d.model === 'assistant-push'
+            ? 'Assistant 推送'
+            : d.model && String(d.model).startsWith('gemini-')
+              ? d.model
+              : 'Workers AI';
         const tagsHtml = (Array.isArray(d.tags) ? d.tags : [])
           .map((t) => `<span class="digest-tag">${escapeHtml(t)}</span>`)
           .join('');
@@ -794,7 +800,7 @@
       els['feed-reader-external'].href = item.url;
     }
     if (els['feed-reader-body']) {
-      els['feed-reader-body'].innerHTML = '<div class="feed-reader-loading">正在尝试提取网页正文，可随时点击「← 返回情报」或底部「外部浏览器打开 ↗」...</div>';
+      els['feed-reader-body'].innerHTML = '<div class="feed-reader-loading">正在尝试提取网页正文，可随时点击「← 返回信息」或底部「外部浏览器打开 ↗」...</div>';
     }
     if (els['feed-reader-scroll']) els['feed-reader-scroll'].scrollTop = 0;
 

@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v21';
+  const APP_VERSION = 'v22';
   const DEFAULT_API_URL = 'https://43.134.213.133';
   const LEGACY_WORKERS_URL = 'https://ai-web-vault-api.429055295.workers.dev';
 
@@ -24,6 +24,7 @@
   const STORAGE_LOCAL_DATA = 'aiweb_vault_local_data_v1';
   const STORAGE_LOCAL_REVIEWS = 'aiweb_local_reviews_v1';
   const STORAGE_LOCAL_NOTES = 'aiweb_local_notes_v1';
+  const STORAGE_COCKPIT_OPEN = 'aiweb_cockpit_open_v1';
 
   const FB_CAT_LABELS = { bug: 'Bug', ux: '体验优化', idea: '新想法' };
   const FB_STATUS_LABELS = { open: '待修复', done: '已修复', deferred: '暂缓' };
@@ -64,7 +65,7 @@
       'feedback-form', 'feedback-cat-group', 'feedback-content', 'feedback-context-preview',
       'feedback-submit-btn', 'feedback-filter-tabs', 'feedback-list', 'feedback-mode-hint',
       // Today Cockpit
-      'today-cockpit',
+      'today-cockpit', 'btn-cockpit-toggle', 'today-cockpit-body',
       'cockpit-spend-val', 'cockpit-spend-sub',
       'cockpit-radar-val', 'cockpit-radar-sub',
       'cockpit-read-val', 'cockpit-read-sub',
@@ -137,7 +138,7 @@
     }
     if (tab === 'feeds') {
       const mode = window.FeedsApp?.getViewMode?.() || 'digests';
-      return `情报 > ${mode === 'stream' ? '实时资讯流' : 'AI 精选简报'}`;
+      return `信息 > ${mode === 'stream' ? '实时资讯流' : 'AI 精选简报'}`;
     }
     if (tab === 'vault') {
       const sub = window.VaultApp?.getSubTab?.() || 'budget';
@@ -385,6 +386,7 @@
   function openSettingsModal() {
     if (!els.settingsModal) return;
     syncSettingsUI();
+    window.AiChatApp?.syncSettingsVisibility?.();
     els.settingsModal.hidden = false;
     document.body.style.overflow = 'hidden';
     if (!state.settingsHistoryPushed) {
@@ -812,7 +814,18 @@
       });
     }
 
-    // Today Cockpit tile jumps
+    // Today Cockpit fold toggle & tile jumps
+    if (els.btnCockpitToggle && els.todayCockpitBody) {
+      const savedOpen = localStorage.getItem(STORAGE_COCKPIT_OPEN) !== '0';
+      els.todayCockpitBody.hidden = !savedOpen;
+      els.btnCockpitToggle.setAttribute('aria-expanded', String(savedOpen));
+      els.btnCockpitToggle.addEventListener('click', () => {
+        const nextOpen = els.todayCockpitBody.hidden;
+        els.todayCockpitBody.hidden = !nextOpen;
+        els.btnCockpitToggle.setAttribute('aria-expanded', String(nextOpen));
+        localStorage.setItem(STORAGE_COCKPIT_OPEN, nextOpen ? '1' : '0');
+      });
+    }
     if (els.todayCockpit) {
       els.todayCockpit.addEventListener('click', (e) => {
         const card = e.target.closest('[data-cockpit-jump]');

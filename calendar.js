@@ -1019,9 +1019,9 @@
     updateGlobalClock();
     setInterval(updateGlobalClock, 1000);
 
-    // Default tab is 工具 (calendar) unless explicitly navigated via hash
+    // Default tab is 信息 (feeds) unless explicitly navigated via hash
     const initialHash = window.location.hash.replace('#', '');
-    switchTab(['markets', 'feeds', 'calendar', 'tools', 'vault'].includes(initialHash) ? initialHash : 'calendar', false);
+    switchTab(['markets', 'feeds', 'calendar', 'tools', 'vault'].includes(initialHash) ? initialHash : 'feeds', false);
   }
 
   window.AppShell = {

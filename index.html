@@ -38,7 +38,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=21" />
+  <link rel="stylesheet" href="./styles.css?v=22" />
 </head>
 <body>
   <div class="app-shell">
@@ -91,8 +91,19 @@
         </div>
       </div>
 
-      <!-- Primary Page Tabs (行情 | 情报 | 工具 | 记录; Default = 工具) -->
+      <!-- Primary Page Tabs (信息 | 行情 | 工具 | 记录; Default = 信息) -->
       <nav class="primary-tabs" role="tablist" aria-label="主功能页签">
+        <button class="primary-tab active" id="tab-feeds" data-tab="feeds" role="tab" aria-selected="true" aria-controls="view-feeds">
+          <span class="nav-pill-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+              <path d="M10 6h8" />
+              <path d="M10 10h8" />
+              <path d="M10 14h4" />
+            </svg>
+          </span>
+          <span class="nav-label">信息</span>
+        </button>
         <button class="primary-tab" id="tab-markets" data-tab="markets" role="tab" aria-selected="false" aria-controls="view-markets">
           <span class="nav-pill-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -102,18 +113,7 @@
           </span>
           <span class="nav-label">行情</span>
         </button>
-        <button class="primary-tab" id="tab-feeds" data-tab="feeds" role="tab" aria-selected="false" aria-controls="view-feeds">
-          <span class="nav-pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
-              <path d="M10 6h8" />
-              <path d="M10 10h8" />
-              <path d="M10 14h4" />
-            </svg>
-          </span>
-          <span class="nav-label">情报</span>
-        </button>
-        <button class="primary-tab active" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="true" aria-controls="view-calendar">
+        <button class="primary-tab" id="tab-calendar" data-tab="calendar" role="tab" aria-selected="false" aria-controls="view-calendar">
           <span class="nav-pill-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1.8" />
@@ -139,34 +139,9 @@
     <div id="global-toast" class="global-toast" hidden role="status" aria-live="polite"></div>
 
     <!-- ===================================================================
-         VIEW 1: TOOLS WORKSPACE (DEFAULT LANDING — Today Cockpit + 3 Tools)
+         VIEW 1: TOOLS WORKSPACE (3 Sub-tools: 通用日历 | 高铁放松 | 周复盘)
          =================================================================== -->
-    <main id="view-calendar" class="tab-view active" role="tabpanel" aria-labelledby="tab-calendar">
-      <!-- Today 2×2 Lightweight Decision Cockpit -->
-      <section class="today-cockpit" id="today-cockpit" aria-label="今日驾驶舱">
-        <div class="today-cockpit-grid">
-          <button class="cockpit-tile" type="button" data-cockpit-jump="spend">
-            <span class="cockpit-label">今日改善余量</span>
-            <strong class="cockpit-val tabular" id="cockpit-spend-val">点击解锁</strong>
-            <span class="cockpit-sub" id="cockpit-spend-sub">查看免纠结改善额度</span>
-          </button>
-          <button class="cockpit-tile" type="button" data-cockpit-jump="radar">
-            <span class="cockpit-label">信号雷达</span>
-            <strong class="cockpit-val tabular" id="cockpit-radar-val">等待加载</strong>
-            <span class="cockpit-sub" id="cockpit-radar-sub">点击直达信号雷达</span>
-          </button>
-          <button class="cockpit-tile" type="button" data-cockpit-jump="books">
-            <span class="cockpit-label">年度阅读</span>
-            <strong class="cockpit-val tabular" id="cockpit-read-val">年度书单</strong>
-            <span class="cockpit-sub" id="cockpit-read-sub">解锁查看阅读刻度</span>
-          </button>
-          <button class="cockpit-tile" type="button" data-cockpit-jump="digest">
-            <span class="cockpit-label">今日 AI 简报</span>
-            <strong class="cockpit-val" id="cockpit-digest-val">AI 简报</strong>
-            <span class="cockpit-sub" id="cockpit-digest-sub">点击阅读今日速览</span>
-          </button>
-        </div>
-      </section>
+    <main id="view-calendar" class="tab-view" role="tabpanel" aria-labelledby="tab-calendar" hidden>
 
       <!-- Tools Sub-tabs (3 equal-width buttons) -->
       <div class="tools-subbar" aria-label="实用工具切换">
@@ -424,58 +399,98 @@
           </div>
         </section>
 
-        <!-- Macro Risk Gate Card (2×2 Compact Grid + 3 Equal-Width Actions on Mobile) -->
-        <section class="panel radar-macro-card" id="radar-macro-banner" aria-label="系统性风险门与更新状态">
-          <div class="radar-macro-top">
-            <div class="radar-macro-status">
+        <!-- Personal 30s Portfolio + Signal Brief (Unlocked only, collapsed by default) -->
+        <section class="panel radar-fold-card radar-ai-brief-card" id="radar-ai-brief-card" hidden>
+          <button class="radar-fold-toggle" type="button" data-radar-fold="ai-brief" aria-expanded="false">
+            <div class="radar-fold-head">
+              <span class="radar-focus-badge">✦ 专属解读</span>
+              <strong class="radar-fold-title">持仓 + 雷达 30 秒三段式解读</strong>
+              <span class="radar-fold-summary" id="radar-ai-brief-meta">按需生成</span>
+            </div>
+            <span class="radar-fold-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="radar-fold-body" id="radar-fold-body-ai-brief" hidden>
+            <div class="rab-toolbar">
+              <span class="panel-sub">基于 D1 精确计算后的敞口、红线与当前信号生成</span>
+              <button id="btn-radar-ai-brief" class="chip-btn accent-chip" type="button">生成 30 秒解读</button>
+            </div>
+            <div id="radar-ai-brief-content" class="rab-content">点击右上角按钮按需生成个人解读。</div>
+          </div>
+        </section>
+
+        <!-- Macro Risk Gate Card (Collapsed by default) -->
+        <section class="panel radar-fold-card radar-macro-card" id="radar-macro-banner" aria-label="系统性风险门与更新状态">
+          <button class="radar-fold-toggle" type="button" data-radar-fold="macro" aria-expanded="false">
+            <div class="radar-fold-head">
               <span class="radar-gate-pill is-normal" id="radar-gate-pill">风险门检测中</span>
-              <strong class="radar-macro-summary" id="radar-gate-summary">正在加载沪深300 / 标普500 / VIX 风险门状态...</strong>
+              <span class="radar-fold-summary tabular" id="radar-macro-fold-sum">VIX --</span>
             </div>
-            <div class="radar-macro-actions">
-              <button id="btn-radar-rules" class="chip-btn" type="button"><span class="lbl-full">策略说明 / 筛选规则</span><span class="lbl-short">规则</span></button>
-              <button id="btn-radar-custom" class="chip-btn" type="button"><span class="lbl-full">自定义监控</span><span class="lbl-short">自选</span> <span class="count-tag" id="radar-custom-count">0</span></button>
-              <button id="btn-radar-refresh" class="icon-btn" type="button" title="刷新全部信号">
-                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                  <polyline points="21 3 21 9 15 9" />
-                </svg>
-                <span class="lbl-full">刷新信号</span><span class="lbl-short">刷新</span>
-              </button>
+            <span class="radar-fold-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="radar-fold-body" id="radar-fold-body-macro" hidden>
+            <div class="radar-macro-top">
+              <div class="radar-macro-status">
+                <strong class="radar-macro-summary" id="radar-gate-summary">正在加载沪深300 / 标普500 / VIX 风险门状态...</strong>
+              </div>
+              <div class="radar-macro-actions">
+                <button id="btn-radar-rules" class="chip-btn" type="button"><span class="lbl-full">策略说明 / 筛选规则</span><span class="lbl-short">规则</span></button>
+                <button id="btn-radar-custom" class="chip-btn" type="button"><span class="lbl-full">自定义监控</span><span class="lbl-short">自选</span> <span class="count-tag" id="radar-custom-count">0</span></button>
+                <button id="btn-radar-refresh" class="icon-btn" type="button" title="刷新全部信号">
+                  <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
+                  <span class="lbl-full">刷新信号</span><span class="lbl-short">刷新</span>
+                </button>
+              </div>
             </div>
-          </div>
-          <div class="radar-macro-metrics tabular" id="radar-macro-metrics">
-            <span class="radar-meta-chip" id="radar-vix-chip">VIX: --</span>
-            <span class="radar-meta-chip" id="radar-hs300-chip">沪深300 周%B: --</span>
-            <span class="radar-meta-chip" id="radar-spx-chip">标普500 周%B: --</span>
-            <span class="radar-meta-chip" id="radar-updated-chip">更新: --</span>
+            <div class="radar-macro-metrics tabular" id="radar-macro-metrics">
+              <span class="radar-meta-chip" id="radar-vix-chip">VIX: --</span>
+              <span class="radar-meta-chip" id="radar-hs300-chip">沪深300 周%B: --</span>
+              <span class="radar-meta-chip" id="radar-spx-chip">标普500 周%B: --</span>
+              <span class="radar-meta-chip" id="radar-updated-chip">更新: --</span>
+            </div>
           </div>
         </section>
 
-        <!-- My Core Pinned Watchlist Card -->
-        <section class="panel radar-pinned-card" id="radar-pinned-card" aria-label="我的核心观察标的">
-          <div class="radar-pinned-head">
-            <div class="radar-pinned-title">
-              <strong>核心置顶观察</strong>
+        <!-- My Core Pinned Watchlist Card (Collapsed by default) -->
+        <section class="panel radar-fold-card radar-pinned-card" id="radar-pinned-card" aria-label="我的核心观察标的">
+          <button class="radar-fold-toggle" type="button" data-radar-fold="pinned" aria-expanded="false">
+            <div class="radar-fold-head">
+              <strong class="radar-fold-title">核心置顶观察</strong>
               <span class="count-tag" id="radar-pinned-count">0/8</span>
+              <span class="radar-fold-summary" id="radar-pinned-fold-sum"></span>
             </div>
-            <button id="btn-radar-manage-pins" class="chip-btn" type="button">管理置顶</button>
-          </div>
-          <div class="radar-pinned-grid" id="radar-pinned-grid">
-            <div class="radar-pinned-empty">点击右上角「管理置顶」勾选最多 8 只核心标的，可设回调观察阈值。</div>
+            <span class="radar-fold-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="radar-fold-body" id="radar-fold-body-pinned" hidden>
+            <div class="radar-pinned-head">
+              <span class="panel-sub">勾选最多 8 只核心标的，可设 20 日回撤观察阈值</span>
+              <button id="btn-radar-manage-pins" class="chip-btn" type="button">管理置顶</button>
+            </div>
+            <div class="radar-pinned-grid" id="radar-pinned-grid">
+              <div class="radar-pinned-empty">点击右上角「管理置顶」勾选最多 8 只核心标的，可设回调观察阈值。</div>
+            </div>
           </div>
         </section>
 
-        <!-- Core Broad ETF Share Pulse Summary Strip -->
-        <section class="panel radar-pulse-card" id="radar-etf-pulse" aria-label="宽基资金脉冲">
-          <div class="radar-pulse-head">
-            <div class="radar-pulse-title-row">
-              <strong>宽基资金脉冲</strong>
+        <!-- Core Broad ETF Share Pulse Summary Strip (Collapsed by default) -->
+        <section class="panel radar-fold-card radar-pulse-card" id="radar-etf-pulse" aria-label="宽基资金脉冲">
+          <button class="radar-fold-toggle" type="button" data-radar-fold="pulse" aria-expanded="false">
+            <div class="radar-fold-head">
+              <strong class="radar-fold-title">宽基资金脉冲</strong>
               <span class="radar-pulse-badge" id="radar-pulse-badge">检测中</span>
               <span class="radar-pulse-summary tabular" id="radar-pulse-summary">份额数据加载中...</span>
             </div>
-            <span class="radar-pulse-date tabular" id="radar-pulse-date">--</span>
+            <span class="radar-fold-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="radar-fold-body" id="radar-fold-body-pulse" hidden>
+            <div class="radar-pulse-head">
+              <span class="panel-sub">核心宽基 ETF 份额净申赎估算</span>
+              <span class="radar-pulse-date tabular" id="radar-pulse-date">--</span>
+            </div>
+            <div class="radar-pulse-grid" id="radar-pulse-grid"></div>
           </div>
-          <div class="radar-pulse-grid" id="radar-pulse-grid"></div>
         </section>
 
         <div id="radar-toast" class="feeds-toast" hidden></div>
@@ -509,22 +524,33 @@
           <div class="radar-custom-list" id="radar-custom-list"></div>
         </section>
 
-        <!-- Signal Type & Group Filter Bar -->
-        <section class="radar-filter-bar" aria-label="信号筛选">
-          <div class="filter-tabs radar-type-tabs" id="radar-type-tabs" role="tablist">
-            <button class="filter-btn active" data-stype="all" type="button">全部 <span class="count-tag" id="cnt-st-all">0</span></button>
-            <button class="filter-btn" data-stype="opportunity" type="button">机会信号 <span class="count-tag" id="cnt-st-opportunity">0</span></button>
-            <button class="filter-btn" data-stype="left_watch" type="button">左侧观察 <span class="count-tag" id="cnt-st-left_watch">0</span></button>
-            <button class="filter-btn" data-stype="risk" type="button">风险预警 <span class="count-tag" id="cnt-st-risk">0</span></button>
-            <button class="filter-btn" data-stype="neutral" type="button">区间运行 <span class="count-tag" id="cnt-st-neutral">0</span></button>
-          </div>
-          <div class="radar-group-chips" id="radar-group-chips"></div>
-        </section>
+        <!-- All Signals List Accordion (Collapsed by default) -->
+        <section class="panel radar-fold-card radar-signals-fold" id="radar-signals-section" aria-label="全部标的信号明细">
+          <button class="radar-fold-toggle" type="button" data-radar-fold="signals" aria-expanded="false">
+            <div class="radar-fold-head">
+              <strong class="radar-fold-title">全部标的信号明细</strong>
+              <span class="radar-fold-summary tabular" id="radar-signals-fold-sum">31 只标的 · 点击展开</span>
+            </div>
+            <span class="radar-fold-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="radar-fold-body" id="radar-fold-body-signals" hidden>
+            <div class="radar-filter-bar" aria-label="信号筛选">
+              <div class="filter-tabs radar-type-tabs" id="radar-type-tabs" role="tablist">
+                <button class="filter-btn active" data-stype="all" type="button">全部 <span class="count-tag" id="cnt-st-all">0</span></button>
+                <button class="filter-btn" data-stype="opportunity" type="button">机会信号 <span class="count-tag" id="cnt-st-opportunity">0</span></button>
+                <button class="filter-btn" data-stype="left_watch" type="button">左侧观察 <span class="count-tag" id="cnt-st-left_watch">0</span></button>
+                <button class="filter-btn" data-stype="risk" type="button">风险预警 <span class="count-tag" id="cnt-st-risk">0</span></button>
+                <button class="filter-btn" data-stype="neutral" type="button">区间运行 <span class="count-tag" id="cnt-st-neutral">0</span></button>
+              </div>
+              <div class="radar-group-chips" id="radar-group-chips"></div>
+            </div>
 
-        <div class="radar-cards-grid" id="radar-cards-list">
-          <div class="panel radar-empty">正在加载布林带信号雷达...</div>
-        </div>
-        <p class="radar-disclaimer-line">所有信号均为经典 BOLL(20, 2) 客观指标观察级提示，不构成投资建议，不触发自动交易。</p>
+            <div class="radar-cards-grid" id="radar-cards-list">
+              <div class="panel radar-empty">正在加载布林带信号雷达...</div>
+            </div>
+            <p class="radar-disclaimer-line">所有信号均为经典 BOLL(20, 2) 客观指标观察级提示，不构成投资建议，不触发自动交易。</p>
+          </div>
+        </section>
       </div>
 
       <!-- BOARD SUB-VIEW (LAZY-LOADED WHEN SWITCHED) -->
@@ -689,17 +715,47 @@
     </main>
 
     <!-- ===================================================================
-         VIEW 3: INTELLIGENCE FEED (Default: AI 精选简报 | 实时资讯流)
+         VIEW 3: INFORMATION FEED (DEFAULT LANDING — 信息)
          =================================================================== -->
-    <main id="view-feeds" class="tab-view" role="tabpanel" aria-labelledby="tab-feeds" hidden>
+    <main id="view-feeds" class="tab-view active" role="tabpanel" aria-labelledby="tab-feeds">
+      <!-- Collapsible Today 2×2 Lightweight Decision Cockpit -->
+      <section class="panel today-cockpit-wrap" id="today-cockpit" aria-label="今日驾驶舱">
+        <button class="cockpit-fold-toggle" id="btn-cockpit-toggle" type="button" aria-expanded="true">
+          <span class="cockpit-fold-title">今日驾驶舱</span>
+          <span class="radar-fold-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="today-cockpit-grid" id="today-cockpit-body">
+          <button class="cockpit-tile" type="button" data-cockpit-jump="spend">
+            <span class="cockpit-label">今日改善余量</span>
+            <strong class="cockpit-val tabular" id="cockpit-spend-val">点击解锁</strong>
+            <span class="cockpit-sub" id="cockpit-spend-sub">查看免纠结改善额度</span>
+          </button>
+          <button class="cockpit-tile" type="button" data-cockpit-jump="radar">
+            <span class="cockpit-label">信号雷达</span>
+            <strong class="cockpit-val tabular" id="cockpit-radar-val">等待加载</strong>
+            <span class="cockpit-sub" id="cockpit-radar-sub">点击直达信号雷达</span>
+          </button>
+          <button class="cockpit-tile" type="button" data-cockpit-jump="books">
+            <span class="cockpit-label">年度阅读</span>
+            <strong class="cockpit-val tabular" id="cockpit-read-val">年度书单</strong>
+            <span class="cockpit-sub" id="cockpit-read-sub">解锁查看阅读刻度</span>
+          </button>
+          <button class="cockpit-tile" type="button" data-cockpit-jump="digest">
+            <span class="cockpit-label">今日 AI 简报</span>
+            <strong class="cockpit-val" id="cockpit-digest-val">AI 简报</strong>
+            <span class="cockpit-sub" id="cockpit-digest-sub">点击阅读今日速览</span>
+          </button>
+        </div>
+      </section>
+
       <div class="quiet-calm-banner" id="feeds-quiet-banner" hidden>
         <strong>静默勿扰已开启</strong>
-        <span>情报未读角标与情绪干扰提示已静音，可按需安静阅读精选简报。</span>
+        <span>信息未读角标与情绪干扰提示已静音，可按需安静阅读精选简报。</span>
       </div>
 
       <!-- Mode Switcher: AI Digests (default) | Stream -->
       <div class="feeds-mode-bar">
-        <div class="vault-subtabs feeds-mode-tabs" role="tablist" aria-label="情报视图切换">
+        <div class="vault-subtabs feeds-mode-tabs" role="tablist" aria-label="信息视图切换">
           <button class="vault-subtab active" id="feeds-mode-digests" data-fmode="digests" role="tab" aria-selected="true" type="button">AI 精选简报 <span class="count-tag quiet-hide-badge" id="feeds-digest-count">0</span></button>
           <button class="vault-subtab" id="feeds-mode-stream" data-fmode="stream" role="tab" aria-selected="false" type="button">实时资讯流</button>
         </div>
@@ -811,7 +867,7 @@
         <section class="feeds-grid" id="feeds-list" aria-label="情报资讯列表"></section>
 
         <section class="panel feeds-calm-footer" id="feeds-calm-footer" hidden>
-          <strong>今日核心情报已清零 · 可以安心回到主业或休息</strong>
+          <strong>今日核心信息已清零 · 可以安心回到主业或休息</strong>
           <p id="feeds-calm-sub">当前已展示高匹配精选内容</p>
           <button id="feeds-expand-all-btn" class="chip-btn" type="button">展开查看全部资讯</button>
         </section>
@@ -1327,6 +1383,39 @@
           <span id="settings-sync-status">全部记录已同步</span>
           <button id="settings-sync-btn" class="chip-btn accent-chip" type="button" disabled>立即同步</button>
         </div>
+        <!-- AI Engine Dual Switches (Strictly hidden until unlocked!) -->
+        <div class="settings-section settings-ai-section" id="settings-ai-section" hidden>
+          <div class="ai-sec-head">
+            <h4>AI 引擎与动态模型开关</h4>
+            <span class="ai-key-pill" id="ai-key-status">检测中</span>
+          </div>
+          <label class="vault-field">
+            <span>① Chat 对话模型（默认 gemini-3.5-flash-lite）</span>
+            <div class="ai-model-row">
+              <select id="ai-chat-model-sel" aria-label="选择 Chat 模型"></select>
+              <button id="btn-ai-refresh-models" class="chip-btn" type="button">刷新模型</button>
+            </div>
+            <input id="ai-chat-model-custom" type="text" placeholder="或手动输入自定义模型 ID（如 gemini-3.5-flash-lite）" />
+          </label>
+          <label class="vault-checkbox">
+            <input id="ai-bg-external-chk" type="checkbox" />
+            <span>② 后台 AI（简报/快记/解读）也使用外部模型（默认关＝强制免费 Workers AI）</span>
+          </label>
+          <label class="vault-field" id="ai-bg-model-row" hidden>
+            <span>后台外部模型</span>
+            <select id="ai-bg-model-sel" aria-label="选择后台模型"></select>
+            <input id="ai-bg-model-custom" type="text" placeholder="或手动输入自定义模型 ID" />
+          </label>
+          <label class="vault-checkbox">
+            <input id="ai-fallback-chk" type="checkbox" checked />
+            <span>外部模型失败/限流时自动回退免费 Workers AI</span>
+          </label>
+          <div class="ai-settings-actions">
+            <button id="btn-ai-save-config" class="chip-btn accent-chip" type="button">保存 AI 设置</button>
+            <button id="btn-ai-test-conn" class="chip-btn" type="button">测试 Gemini 连通性</button>
+          </div>
+          <div class="ai-test-result tabular" id="ai-test-result" hidden></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1555,8 +1644,8 @@
     <div class="pwa-modal-sheet feed-reader-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="feed-reader-topbar">
-        <button id="feed-reader-back" class="chip-btn feed-reader-back-btn" type="button" aria-label="返回情报列表">← 返回情报</button>
-        <span class="feed-src-pill fcat-other" id="feed-reader-src">情报原文</span>
+        <button id="feed-reader-back" class="chip-btn feed-reader-back-btn" type="button" aria-label="返回信息列表">← 返回信息</button>
+        <span class="feed-src-pill fcat-other" id="feed-reader-src">信息原文</span>
         <button id="feed-reader-close" class="icon-btn square" type="button" aria-label="关闭阅读器">×</button>
       </div>
       <div class="feed-reader-scroll" id="feed-reader-scroll">
@@ -1573,12 +1662,85 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=21"></script>
-  <script src="./core.js?v=21"></script>
-  <script src="./calendar.js?v=21"></script>
-  <script src="./markets.js?v=21"></script>
-  <script src="./signals.js?v=21"></script>
-  <script src="./feeds.js?v=21"></script>
-  <script src="./vault.js?v=21"></script>
+  <!-- Floating Compact AI Assistant Trigger (does not disturb 4-tab nav) -->
+  <button id="btn-ai-fab" class="ai-fab" type="button" aria-label="打开 AI 助手与快记" title="AI 助手 / 快记">✦ AI</button>
+
+  <!-- 10. Encapsulated Personal AI Chat & Quick-Capture Bottom Sheet -->
+  <div class="pwa-modal ai-chat-modal" id="ai-chat-modal" role="dialog" aria-modal="true" aria-labelledby="aic-title" hidden>
+    <div class="pwa-modal-backdrop" id="aic-backdrop"></div>
+    <div class="pwa-modal-sheet aic-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="aic-topbar">
+        <div class="aic-mode-tabs" role="tablist">
+          <button type="button" class="aic-mode-btn active" id="aic-tab-chat" data-aic-mode="chat">对话</button>
+          <button type="button" class="aic-mode-btn" id="aic-tab-capture" data-aic-mode="capture">快记</button>
+        </div>
+        <select id="aic-model-sel" class="aic-model-sel" aria-label="切换对话模型"></select>
+        <button type="button" class="chip-btn aic-sess-btn" id="aic-sess-toggle">会话</button>
+        <button type="button" class="icon-btn square" id="aic-close" aria-label="关闭 AI 助手">×</button>
+      </div>
+
+      <!-- Locked Guide Overlay -->
+      <div class="aic-locked-view" id="aic-locked-view" hidden>
+        <h3 id="aic-title">AI 助手需要解锁</h3>
+        <p>为保护你的 Gemini API 额度与个人数据，所有 AI 对话、快记与持仓解读均强制 Bearer Token 鉴权。</p>
+        <button type="button" class="pwa-primary-btn" id="aic-goto-unlock">前往「记录」解锁口令</button>
+      </div>
+
+      <!-- Chat Mode Panel -->
+      <div class="aic-chat-panel" id="aic-chat-panel">
+        <div class="aic-sessions-drawer" id="aic-sessions-drawer" hidden>
+          <div class="aic-sess-head">
+            <strong>历史对话</strong>
+            <button type="button" class="chip-btn accent-chip" id="aic-new-session">+ 新对话</button>
+          </div>
+          <div class="aic-sess-list" id="aic-sess-list"></div>
+        </div>
+
+        <div class="aic-messages" id="aic-messages">
+          <div class="aic-empty">纯净通用对话模式。勾选下方「附带我的数据」即可结合 D1 精确快照分析。</div>
+        </div>
+
+        <div class="aic-composer">
+          <div class="aic-composer-meta">
+            <label class="aic-ctx-toggle">
+              <input type="checkbox" id="aic-attach-data" />
+              <span>附带我的数据</span>
+            </label>
+            <div class="aic-quick-chips" id="aic-quick-chips">
+              <button type="button" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">今日概览</button>
+              <button type="button" data-qprompt="我的资产配置和科技关联敞口有什么需要注意的风险红线？">风控检查</button>
+              <button type="button" data-qprompt="用 3 句话给我一个今天不焦虑的行动清单。">减负清单</button>
+              <button type="button" data-qprompt="帮我梳理最近闪念和周复盘里的关键主题。">复盘脉络</button>
+            </div>
+          </div>
+          <form class="aic-input-row" id="aic-form">
+            <textarea id="aic-input" rows="1" maxlength="4000" placeholder="输入问题...（Enter 发送，Shift+Enter 换行）"></textarea>
+            <button type="submit" class="chip-btn accent-chip" id="aic-send-btn">发送</button>
+            <button type="button" class="chip-btn danger-chip" id="aic-stop-btn" hidden>停止</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Quick Capture Panel -->
+      <div class="aic-capture-panel" id="aic-capture-panel" hidden>
+        <p class="panel-sub">输入一句自然语言（例如：“刚喝了 28 元手冲咖啡”或“想读《原则》”），AI 自动解析为结构化预览，确认后入库。</p>
+        <form class="aic-capture-form" id="aic-capture-form">
+          <textarea id="aic-capture-input" rows="3" maxlength="600" placeholder="记一笔消费 / 加一本书 / 存一条闪念 / 提一个应用反馈..." required></textarea>
+          <button type="submit" class="pwa-primary-btn" id="aic-capture-parse-btn">AI 解析预览</button>
+        </form>
+        <div class="aic-capture-preview" id="aic-capture-preview" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./pwa.js?v=22"></script>
+  <script src="./core.js?v=22"></script>
+  <script src="./calendar.js?v=22"></script>
+  <script src="./markets.js?v=22"></script>
+  <script src="./signals.js?v=22"></script>
+  <script src="./feeds.js?v=22"></script>
+  <script src="./vault.js?v=22"></script>
+  <script src="./ai-chat.js?v=22"></script>
 </body>
 </html>

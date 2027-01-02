@@ -2,18 +2,19 @@
    AI Web Service Worker — App Shell Offline Support & Fresh Updates
    ========================================================================== */
 
-const CACHE_NAME = 'ai-web-shell-v21';
+const CACHE_NAME = 'ai-web-shell-v22';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=21',
-  './pwa.js?v=21',
-  './core.js?v=21',
-  './calendar.js?v=21',
-  './markets.js?v=21',
-  './signals.js?v=21',
-  './feeds.js?v=21',
-  './vault.js?v=21',
+  './styles.css?v=22',
+  './pwa.js?v=22',
+  './core.js?v=22',
+  './calendar.js?v=22',
+  './markets.js?v=22',
+  './signals.js?v=22',
+  './feeds.js?v=22',
+  './vault.js?v=22',
+  './ai-chat.js?v=22',
   './manifest.webmanifest',
   './icons/icon.svg?v=14',
   './icons/icon-192.png?v=14',
@@ -42,7 +43,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only cache same-origin app shell files; never cache external live market APIs
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

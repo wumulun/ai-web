@@ -1,0 +1,783 @@
+/* ==========================================================================
+   AI Assistant — Encapsulated Personal AI Chat, Quick-Capture & Dual Switches
+   Strictly gated behind Bearer Token auth (zero AI requests when locked).
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  const state = {
+    initialized: false,
+    open: false,
+    mode: 'chat', // 'chat' | 'capture'
+    models: [],
+    config: null,
+    sessions: [],
+    activeSessionId: '',
+    messages: [],
+    streaming: false,
+    abortCtrl: null,
+    historyPushed: false,
+    capturePreview: null,
+    captureMeta: '',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const els = {};
+
+  function cacheEls() {
+    const ids = [
+      'btn-ai-fab', 'ai-chat-modal', 'aic-backdrop', 'aic-close',
+      'aic-tab-chat', 'aic-tab-capture', 'aic-model-sel', 'aic-sess-toggle',
+      'aic-locked-view', 'aic-goto-unlock',
+      'aic-chat-panel', 'aic-sessions-drawer', 'aic-new-session', 'aic-sess-list',
+      'aic-messages', 'aic-attach-data', 'aic-quick-chips',
+      'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
+      'aic-capture-panel', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
+      // Settings AI Dual Switches
+      'settings-ai-section', 'ai-key-status',
+      'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
+      'ai-bg-external-chk', 'ai-bg-model-row', 'ai-bg-model-sel', 'ai-bg-model-custom',
+      'ai-fallback-chk', 'btn-ai-save-config', 'btn-ai-test-conn', 'ai-test-result',
+    ];
+    ids.forEach((id) => {
+      const key = id.replace(/[-_]([a-z])/g, (_, c) => c.toUpperCase());
+      els[key] = $(id);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function isUnlocked() {
+    return Boolean(window.AiCore?.isCloudUnlocked?.());
+  }
+
+  function apiBase() {
+    return window.AiCore?.resolveApiUrl?.() || 'https://43.134.213.133';
+  }
+
+  function authHeaders(json = true) {
+    const token = window.AiCore?.readToken?.() || '';
+    return {
+      ...(json ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  }
+
+  async function apiJson(path, options = {}) {
+    const res = await fetch(`${apiBase()}${path}`, {
+      ...options,
+      headers: { ...authHeaders(Boolean(options.body)), ...(options.headers || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  // Lightweight safe Markdown renderer (headings, bold, inline code, lists, tables, code blocks)
+  function renderMarkdown(raw) {
+    const escaped = escapeHtml(raw || '');
+    const codeBlocks = [];
+    const withCode = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(
+        `<div class="md-code-wrap"><div class="md-code-head"><span>${lang || 'code'}</span><button type="button" class="md-copy-btn" data-copy-idx="${idx}">复制</button></div><pre><code>${code}</code></pre></div>`
+      );
+      return `@@CODE_${idx}@@`;
+    });
+
+    const lines = withCode.split('\n');
+    const out = [];
+    let inUl = false;
+    let inOl = false;
+    let inTable = false;
+
+    const closeLists = () => {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (inOl) { out.push('</ol>'); inOl = false; }
+      if (inTable) { out.push('</tbody></table></div>'); inTable = false; }
+    };
+
+    const inlineFmt = (txt) => txt
+      .replace(/`([^`]+)`/g, '<code class="md-inline">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trim = line.trim();
+      if (!trim) {
+        closeLists();
+        continue;
+      }
+      if (/^@@CODE_(\d+)@@$/.test(trim)) {
+        closeLists();
+        out.push(trim);
+        continue;
+      }
+      if (trim.startsWith('|') && trim.endsWith('|')) {
+        if (/^\|[\s\-:|]+\|$/.test(trim)) continue;
+        const cells = trim.slice(1, -1).split('|').map((c) => inlineFmt(c.trim()));
+        if (!inTable) {
+          closeLists();
+          out.push('<div class="md-table-wrap"><table class="md-table"><tbody>');
+          inTable = true;
+          out.push(`<tr>${cells.map((c) => `<th>${c}</th>`).join('')}</tr>`);
+        } else {
+          out.push(`<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
+        }
+        continue;
+      }
+      const hMatch = /^(#{1,3})\s+(.+)$/.exec(trim);
+      if (hMatch) {
+        closeLists();
+        const lvl = Math.min(4, hMatch[1].length + 1);
+        out.push(`<h${lvl} class="md-h">${inlineFmt(hMatch[2])}</h${lvl}>`);
+        continue;
+      }
+      const ulMatch = /^[-*]\s+(.+)$/.exec(trim);
+      if (ulMatch) {
+        if (inOl || inTable) closeLists();
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push(`<li>${inlineFmt(ulMatch[1])}</li>`);
+        continue;
+      }
+      const olMatch = /^\d+\.\s+(.+)$/.exec(trim);
+      if (olMatch) {
+        if (inUl || inTable) closeLists();
+        if (!inOl) { out.push('<ol>'); inOl = true; }
+        out.push(`<li>${inlineFmt(olMatch[1])}</li>`);
+        continue;
+      }
+      closeLists();
+      out.push(`<p>${inlineFmt(trim)}</p>`);
+    }
+    closeLists();
+
+    let html = out.join('');
+    codeBlocks.forEach((block, idx) => {
+      html = html.replace(`@@CODE_${idx}@@`, block);
+    });
+    return html;
+  }
+
+  function populateModelSelect(sel, selectedVal) {
+    if (!sel) return;
+    const list = state.models.length > 0
+      ? state.models
+      : [{ id: 'free', label: '自带免费模型 (Workers AI)' }, { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (默认)' }];
+    sel.innerHTML = list.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label || m.id)}</option>`).join('');
+    if (selectedVal && list.some((m) => m.id === selectedVal)) {
+      sel.value = selectedVal;
+    } else if (selectedVal) {
+      const opt = document.createElement('option');
+      opt.value = selectedVal;
+      opt.textContent = `${selectedVal} (自定义)`;
+      sel.appendChild(opt);
+      sel.value = selectedVal;
+    }
+  }
+
+  async function loadConfigAndModels(forceRefreshModels = false) {
+    if (!isUnlocked()) return;
+    try {
+      const [cfgRes, modRes] = await Promise.all([
+        apiJson('/api/ai/config'),
+        apiJson(`/api/ai/models${forceRefreshModels ? '?refresh=1' : ''}`),
+      ]);
+      state.config = cfgRes.config || null;
+      state.models = Array.isArray(modRes.models) ? modRes.models : [];
+      syncSettingsUI();
+      populateModelSelect(els.aicModelSel, state.config?.ai_chat_model || modRes.defaultGeminiModel || 'gemini-3.5-flash-lite');
+    } catch (err) {
+      window.AiCore?.showGlobalToast?.(`加载 AI 配置失败：${err.message}`, true);
+    }
+  }
+
+  function syncSettingsVisibility() {
+    const unlocked = isUnlocked();
+    if (els.settingsAiSection) {
+      els.settingsAiSection.hidden = !unlocked;
+    }
+    if (unlocked && (!state.config || state.models.length === 0)) {
+      loadConfigAndModels(false);
+    }
+  }
+
+  function syncSettingsUI() {
+    if (!state.config) return;
+    if (els.aiKeyStatus) {
+      els.aiKeyStatus.textContent = state.config.geminiConfigured ? 'Key 已配置' : '未配置 Key';
+      els.aiKeyStatus.className = `ai-key-pill ${state.config.geminiConfigured ? 'is-ok' : 'is-warn'}`;
+    }
+    populateModelSelect(els.aiChatModelSel, state.config.ai_chat_model);
+    if (els.aiChatModelCustom) els.aiChatModelCustom.value = '';
+    if (els.aiBgExternalChk) els.aiBgExternalChk.checked = Boolean(state.config.ai_bg_use_external);
+    if (els.aiBgModelRow) els.aiBgModelRow.hidden = !Boolean(state.config.ai_bg_use_external);
+    populateModelSelect(els.aiBgModelSel, state.config.ai_bg_model);
+    if (els.aiBgModelCustom) els.aiBgModelCustom.value = '';
+    if (els.aiFallbackChk) els.aiFallbackChk.checked = state.config.ai_fallback_free !== false;
+  }
+
+  async function saveSettingsConfig() {
+    if (!isUnlocked()) return;
+    const chatModel = (els.aiChatModelCustom?.value || '').trim() || els.aiChatModelSel?.value || 'gemini-3.5-flash-lite';
+    const bgUseExternal = Boolean(els.aiBgExternalChk?.checked);
+    const bgModel = (els.aiBgModelCustom?.value || '').trim() || els.aiBgModelSel?.value || 'gemini-3.5-flash-lite';
+    const fallbackFree = Boolean(els.aiFallbackChk?.checked);
+    try {
+      const res = await apiJson('/api/ai/config', {
+        method: 'PUT',
+        body: JSON.stringify({
+          ai_chat_model: chatModel,
+          ai_bg_use_external: bgUseExternal,
+          ai_bg_model: bgModel,
+          ai_fallback_free: fallbackFree,
+        }),
+      });
+      state.config = res.config;
+      syncSettingsUI();
+      populateModelSelect(els.aicModelSel, state.config.ai_chat_model);
+      window.AiCore?.showGlobalToast?.('AI 双开关与模型设置已保存');
+    } catch (err) {
+      window.AiCore?.showGlobalToast?.(`保存失败：${err.message}`, true);
+    }
+  }
+
+  async function testConnectivity() {
+    if (!isUnlocked() || !els.aiTestResult) return;
+    const model = (els.aiChatModelCustom?.value || '').trim() || els.aiChatModelSel?.value || 'gemini-3.5-flash-lite';
+    els.aiTestResult.hidden = false;
+    els.aiTestResult.textContent = `正在测试 ${model} 连通性...`;
+    els.aiTestResult.className = 'ai-test-result tabular';
+    try {
+      const res = await apiJson('/api/ai/test', { method: 'POST', body: JSON.stringify({ model }) });
+      if (res.ok) {
+        els.aiTestResult.className = 'ai-test-result tabular is-ok';
+        els.aiTestResult.textContent = `✓ ${res.model} · ${res.reply} · ${res.latencyMs}ms · colo=${res.colo}`;
+      } else {
+        els.aiTestResult.className = 'ai-test-result tabular is-err';
+        els.aiTestResult.textContent = `✗ ${res.model} (${res.colo || '--'})：${res.error || '失败'}`;
+      }
+    } catch (err) {
+      els.aiTestResult.className = 'ai-test-result tabular is-err';
+      els.aiTestResult.textContent = `✗ 请求失败：${err.message}`;
+    }
+  }
+
+  // =========================================================================
+  // Chat Modal, Sessions & SSE Streaming
+  // =========================================================================
+
+  function renderModalAuth() {
+    const unlocked = isUnlocked();
+    if (els.aicLockedView) els.aicLockedView.hidden = unlocked;
+    if (els.aicChatPanel) els.aicChatPanel.hidden = !unlocked || state.mode !== 'chat';
+    if (els.aicCapturePanel) els.aicCapturePanel.hidden = !unlocked || state.mode !== 'capture';
+    if (els.aicModelSel) els.aicModelSel.hidden = !unlocked || state.mode !== 'chat';
+    if (els.aicSessToggle) els.aicSessToggle.hidden = !unlocked || state.mode !== 'chat';
+    if (els.aicTabChat) els.aicTabChat.classList.toggle('active', state.mode === 'chat');
+    if (els.aicTabCapture) els.aicTabCapture.classList.toggle('active', state.mode === 'capture');
+  }
+
+  async function openModal(defaultMode = 'chat') {
+    if (!els.aiChatModal) return;
+    state.mode = defaultMode === 'capture' ? 'capture' : 'chat';
+    renderModalAuth();
+    els.aiChatModal.hidden = false;
+    state.open = true;
+    document.body.style.overflow = 'hidden';
+    if (!state.historyPushed) {
+      try { history.pushState({ aiwebModal: 'ai-chat' }, ''); state.historyPushed = true; } catch (_) {}
+    }
+    if (isUnlocked()) {
+      if (!state.config || state.models.length === 0) await loadConfigAndModels(false);
+      await loadSessions();
+    }
+  }
+
+  function closeModal(fromPopState = false) {
+    if (!els.aiChatModal || els.aiChatModal.hidden) return;
+    els.aiChatModal.hidden = true;
+    state.open = false;
+    document.body.style.overflow = '';
+    if (state.historyPushed && !fromPopState) {
+      state.historyPushed = false;
+      try { if (history.state && history.state.aiwebModal === 'ai-chat') history.back(); } catch (_) {}
+    } else if (fromPopState) {
+      state.historyPushed = false;
+    }
+  }
+
+  async function loadSessions() {
+    if (!isUnlocked()) return;
+    try {
+      const data = await apiJson('/api/ai/sessions');
+      state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      renderSessions();
+    } catch (_) {}
+  }
+
+  function renderSessions() {
+    if (!els.aicSessList) return;
+    if (state.sessions.length === 0) {
+      els.aicSessList.innerHTML = '<div class="aic-sess-empty">暂无历史对话</div>';
+      return;
+    }
+    els.aicSessList.innerHTML = state.sessions
+      .map((s) => `
+        <div class="aic-sess-row ${s.id === state.activeSessionId ? 'active' : ''}">
+          <button type="button" class="aic-sess-pick" data-pick-sess="${escapeHtml(s.id)}">
+            <strong>${escapeHtml(s.title || '新对话')}</strong>
+            <span>${escapeHtml(window.AiCore?.formatBeijingShort?.(s.updated_at) || '')}</span>
+          </button>
+          <button type="button" class="event-del" data-del-sess="${escapeHtml(s.id)}" aria-label="删除对话">×</button>
+        </div>
+      `)
+      .join('');
+  }
+
+  async function loadSessionMessages(sessionId) {
+    state.activeSessionId = sessionId;
+    renderSessions();
+    try {
+      const data = await apiJson(`/api/ai/sessions/${encodeURIComponent(sessionId)}/messages`);
+      state.messages = Array.isArray(data.messages) ? data.messages : [];
+      renderMessages();
+      if (els.aicSessionsDrawer) els.aicSessionsDrawer.hidden = true;
+    } catch (err) {
+      window.AiCore?.showGlobalToast?.(err.message, true);
+    }
+  }
+
+  function renderMessages() {
+    if (!els.aicMessages) return;
+    if (state.messages.length === 0) {
+      els.aicMessages.innerHTML = '<div class="aic-empty">纯净通用对话模式。勾选下方「附带我的数据」即可结合 D1 精确快照分析。</div>';
+      return;
+    }
+    els.aicMessages.innerHTML = state.messages
+      .map((m) => {
+        const isUser = m.role === 'user';
+        const badge = !isUser && m.model
+          ? `<div class="aic-msg-meta">${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${m.fallbackFrom ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退` : ''}</div>`
+          : '';
+        return `
+          <div class="aic-msg ${isUser ? 'is-user' : 'is-asst'}">
+            <div class="aic-msg-bubble">${isUser ? escapeHtml(m.content).replace(/\n/g, '<br>') : renderMarkdown(m.content || '…')}</div>
+            ${badge}
+          </div>
+        `;
+      })
+      .join('');
+    els.aicMessages.scrollTop = els.aicMessages.scrollHeight;
+  }
+
+  function setStreaming(flag) {
+    state.streaming = flag;
+    if (els.aicSendBtn) els.aicSendBtn.hidden = flag;
+    if (els.aicStopBtn) els.aicStopBtn.hidden = !flag;
+    if (els.aicInput) els.aicInput.disabled = flag;
+  }
+
+  async function sendChatMessage(text) {
+    const clean = String(text || '').trim();
+    if (!clean || state.streaming || !isUnlocked()) return;
+    const model = els.aicModelSel?.value || state.config?.ai_chat_model || 'gemini-3.5-flash-lite';
+    const attachData = Boolean(els.aicAttachData?.checked);
+
+    state.messages.push({ role: 'user', content: clean });
+    const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '' };
+    state.messages.push(asstMsg);
+    renderMessages();
+    if (els.aicInput) els.aicInput.value = '';
+
+    setStreaming(true);
+    state.abortCtrl = new AbortController();
+
+    try {
+      const res = await fetch(`${apiBase()}/api/ai/chat`, {
+        method: 'POST',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          session_id: state.activeSessionId || undefined,
+          message: clean,
+          model,
+          attachData,
+          stream: true,
+        }),
+        signal: state.abortCtrl.signal,
+      });
+      if (!res.ok || !res.body) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+      const nextSid = res.headers.get('X-Chat-Session-Id');
+      if (nextSid) state.activeSessionId = nextSid;
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let curEvent = 'message';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (line.startsWith('event:')) {
+            curEvent = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            const payload = JSON.parse(line.slice(5).trim() || '{}');
+            if (curEvent === 'meta') {
+              asstMsg.provider = payload.provider || '';
+              asstMsg.model = payload.model || '';
+              asstMsg.fallbackFrom = payload.fallbackFrom || '';
+            } else if (curEvent === 'delta') {
+              asstMsg.content += payload.text || '';
+              renderMessages();
+            } else if (curEvent === 'done') {
+              asstMsg.provider = payload.provider || asstMsg.provider;
+              asstMsg.model = payload.model || asstMsg.model;
+              asstMsg.fallbackFrom = payload.fallbackFrom || asstMsg.fallbackFrom;
+              renderMessages();
+            } else if (curEvent === 'error') {
+              asstMsg.content += `\n\n[错误] ${payload.error || '生成失败'}`;
+              renderMessages();
+            }
+          }
+        }
+      }
+      loadSessions();
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        asstMsg.content += asstMsg.content ? '\n\n（已中止）' : '（已中止）';
+      } else {
+        asstMsg.content = `[错误] ${err.message || '发送失败'}`;
+      }
+      renderMessages();
+    } finally {
+      state.abortCtrl = null;
+      setStreaming(false);
+    }
+  }
+
+  // =========================================================================
+  // Quick Capture (自然语言快记 -> 结构化预览 -> 一键入库)
+  // =========================================================================
+
+  function renderCapturePreview() {
+    if (!els.aicCapturePreview) return;
+    const p = state.capturePreview;
+    if (!p) {
+      els.aicCapturePreview.hidden = true;
+      return;
+    }
+    const kindLabels = { expense: '消费记录', book: '书单', note: '闪念', feedback: '反馈' };
+    const d = p.data || {};
+    let fieldsHtml = '';
+    if (p.kind === 'expense') {
+      fieldsHtml = `
+        <input id="qcp-title" value="${escapeHtml(d.title || '')}" placeholder="项目名称" />
+        <div class="vault-form-grid-2">
+          <input id="qcp-amount" type="number" step="0.01" value="${escapeHtml(String(d.amount || ''))}" placeholder="金额" />
+          <input id="qcp-date" type="date" value="${escapeHtml(d.date || new Date().toISOString().slice(0, 10))}" />
+        </div>
+        <select id="qcp-cat">
+          <option value="self_care" ${d.category === 'self_care' ? 'selected' : ''}>生活品质/爱自己</option>
+          <option value="food" ${d.category === 'food' ? 'selected' : ''}>餐饮</option>
+          <option value="transport" ${d.category === 'transport' ? 'selected' : ''}>交通</option>
+          <option value="shopping" ${d.category === 'shopping' ? 'selected' : ''}>购物</option>
+          <option value="fixed" ${d.category === 'fixed' ? 'selected' : ''}>固定支出</option>
+          <option value="entertainment" ${d.category === 'entertainment' ? 'selected' : ''}>娱乐</option>
+          <option value="other" ${d.category === 'other' ? 'selected' : ''}>其他</option>
+        </select>
+      `;
+    } else if (p.kind === 'book') {
+      fieldsHtml = `
+        <input id="qcp-title" value="${escapeHtml(d.title || '')}" placeholder="书名" />
+        <div class="vault-form-grid-2">
+          <input id="qcp-author" value="${escapeHtml(d.author || '')}" placeholder="作者" />
+          <select id="qcp-status">
+            <option value="want" ${d.status === 'want' ? 'selected' : ''}>想读</option>
+            <option value="reading" ${d.status === 'reading' ? 'selected' : ''}>在读</option>
+            <option value="done" ${d.status === 'done' ? 'selected' : ''}>已读</option>
+          </select>
+        </div>
+      `;
+    } else if (p.kind === 'feedback') {
+      fieldsHtml = `
+        <select id="qcp-cat">
+          <option value="bug" ${d.category === 'bug' ? 'selected' : ''}>Bug</option>
+          <option value="ux" ${d.category === 'ux' ? 'selected' : ''}>体验优化</option>
+          <option value="idea" ${d.category === 'idea' ? 'selected' : ''}>新想法</option>
+        </select>
+        <textarea id="qcp-content" rows="2">${escapeHtml(d.content || '')}</textarea>
+      `;
+    } else {
+      fieldsHtml = `
+        <select id="qcp-dim">
+          <option value="growth_ai" ${d.dimension === 'growth_ai' ? 'selected' : ''}>发展&AI</option>
+          <option value="wealth" ${d.dimension === 'wealth' ? 'selected' : ''}>财富</option>
+          <option value="health" ${d.dimension === 'health' ? 'selected' : ''}>健康</option>
+          <option value="relationship" ${d.dimension === 'relationship' ? 'selected' : ''}>亲密关系</option>
+        </select>
+        <textarea id="qcp-content" rows="2">${escapeHtml(d.content || '')}</textarea>
+      `;
+    }
+
+    els.aicCapturePreview.hidden = false;
+    els.aicCapturePreview.innerHTML = `
+      <div class="qcp-head">
+        <span class="radar-focus-badge">${kindLabels[p.kind] || '记录'}</span>
+        <span class="qcp-model">${escapeHtml(state.captureMeta)}</span>
+      </div>
+      <div class="qcp-fields">${fieldsHtml}</div>
+      <button type="button" class="pwa-primary-btn" id="qcp-confirm-btn">确认入库</button>
+    `;
+  }
+
+  async function handleQuickCaptureParse(e) {
+    e.preventDefault();
+    const text = (els.aicCaptureInput?.value || '').trim();
+    if (!text || !isUnlocked()) return;
+    if (els.aicCaptureParseBtn) {
+      els.aicCaptureParseBtn.disabled = true;
+      els.aicCaptureParseBtn.textContent = '解析中...';
+    }
+    try {
+      const res = await apiJson('/api/ai/quick-capture', { method: 'POST', body: JSON.stringify({ text }) });
+      state.capturePreview = res.preview;
+      state.captureMeta = res.provider === 'workers_ai' ? 'Workers AI' : res.model || '';
+      renderCapturePreview();
+    } catch (err) {
+      window.AiCore?.showGlobalToast?.(err.message || '解析失败', true);
+    } finally {
+      if (els.aicCaptureParseBtn) {
+        els.aicCaptureParseBtn.disabled = false;
+        els.aicCaptureParseBtn.textContent = 'AI 解析预览';
+      }
+    }
+  }
+
+  async function confirmCaptureSave() {
+    const p = state.capturePreview;
+    if (!p) return;
+    const req = window.AiCore?.requestOrQueue;
+    if (!req) return;
+    try {
+      if (p.kind === 'expense') {
+        const title = $('qcp-title')?.value.trim();
+        const amount = Number($('qcp-amount')?.value);
+        const date = $('qcp-date')?.value || new Date().toISOString().slice(0, 10);
+        const category = $('qcp-cat')?.value || 'other';
+        if (!title || !Number.isFinite(amount) || amount <= 0) return;
+        await req('/api/expenses', { method: 'POST', body: { id: `exp_${Date.now()}`, title, amount, date, category, note: '' } }, { label: '快记消费' });
+      } else if (p.kind === 'book') {
+        const title = $('qcp-title')?.value.trim();
+        const author = $('qcp-author')?.value.trim() || '';
+        const status = $('qcp-status')?.value || 'want';
+        if (!title) return;
+        await req('/api/books', { method: 'POST', body: { id: `bk_${Date.now()}`, title, author, status, rating: 0, note: '' } }, { label: '快记书单' });
+      } else if (p.kind === 'feedback') {
+        const content = $('qcp-content')?.value.trim();
+        const category = $('qcp-cat')?.value || 'idea';
+        if (!content) return;
+        await req('/api/feedback', {
+          method: 'POST',
+          body: {
+            id: `fb_${Date.now()}`,
+            category,
+            content,
+            status: 'open',
+            context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
+            viewport: `${window.innerWidth}×${window.innerHeight}`,
+            app_version: window.AiCore?.APP_VERSION || 'v22',
+          },
+        }, { label: '快记反馈' });
+      } else {
+        const content = $('qcp-content')?.value.trim();
+        const dimension = $('qcp-dim')?.value || 'growth_ai';
+        if (!content) return;
+        await req('/api/notes', { method: 'POST', body: { id: `note_${Date.now()}`, dimension, content } }, { label: '快记闪念' });
+      }
+      state.capturePreview = null;
+      if (els.aicCaptureInput) els.aicCaptureInput.value = '';
+      renderCapturePreview();
+      window.AiCore?.showGlobalToast?.('快记已入库');
+      window.dispatchEvent(new CustomEvent('aiweb:sync-flushed', { detail: { synced: 1, remaining: 0 } }));
+    } catch (err) {
+      window.AiCore?.showGlobalToast?.(err.message || '入库失败', true);
+    }
+  }
+
+  function bindEvents() {
+    if (els.btnAiFab) els.btnAiFab.addEventListener('click', () => openModal('chat'));
+    if (els.aicClose) els.aicClose.addEventListener('click', () => closeModal(false));
+    if (els.aicBackdrop) els.aicBackdrop.addEventListener('click', () => closeModal(false));
+    if (els.aicGotoUnlock) {
+      els.aicGotoUnlock.addEventListener('click', () => {
+        closeModal(false);
+        window.AppShell?.switchTab?.('vault');
+      });
+    }
+    if (els.aicTabChat) {
+      els.aicTabChat.addEventListener('click', () => { state.mode = 'chat'; renderModalAuth(); });
+    }
+    if (els.aicTabCapture) {
+      els.aicTabCapture.addEventListener('click', () => { state.mode = 'capture'; renderModalAuth(); });
+    }
+    if (els.aicSessToggle) {
+      els.aicSessToggle.addEventListener('click', () => {
+        if (els.aicSessionsDrawer) els.aicSessionsDrawer.hidden = !els.aicSessionsDrawer.hidden;
+      });
+    }
+    if (els.aicNewSession) {
+      els.aicNewSession.addEventListener('click', () => {
+        state.activeSessionId = '';
+        state.messages = [];
+        renderMessages();
+        renderSessions();
+        if (els.aicSessionsDrawer) els.aicSessionsDrawer.hidden = true;
+      });
+    }
+    if (els.aicSessList) {
+      els.aicSessList.addEventListener('click', async (e) => {
+        const pick = e.target.closest('[data-pick-sess]');
+        if (pick) { loadSessionMessages(pick.dataset.pickSess); return; }
+        const del = e.target.closest('[data-del-sess]');
+        if (del) {
+          const sid = del.dataset.delSess;
+          try {
+            await apiJson(`/api/ai/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE' });
+            state.sessions = state.sessions.filter((s) => s.id !== sid);
+            if (state.activeSessionId === sid) { state.activeSessionId = ''; state.messages = []; renderMessages(); }
+            renderSessions();
+          } catch (err) {
+            window.AiCore?.showGlobalToast?.(err.message, true);
+          }
+        }
+      });
+    }
+    if (els.aicModelSel) {
+      els.aicModelSel.addEventListener('change', () => {
+        if (isUnlocked()) {
+          apiJson('/api/ai/config', { method: 'PUT', body: JSON.stringify({ ai_chat_model: els.aicModelSel.value }) })
+            .then((r) => { state.config = r.config; syncSettingsUI(); })
+            .catch(() => {});
+        }
+      });
+    }
+    if (els.aicForm) {
+      els.aicForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        sendChatMessage(els.aicInput?.value || '');
+      });
+    }
+    if (els.aicInput) {
+      els.aicInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendChatMessage(els.aicInput.value);
+        }
+      });
+    }
+    if (els.aicStopBtn) {
+      els.aicStopBtn.addEventListener('click', () => { state.abortCtrl?.abort?.(); });
+    }
+    if (els.aicQuickChips) {
+      els.aicQuickChips.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-qprompt]');
+        if (!b) return;
+        if (els.aicAttachData) els.aicAttachData.checked = true;
+        sendChatMessage(b.dataset.qprompt);
+      });
+    }
+    if (els.aicMessages) {
+      els.aicMessages.addEventListener('click', (e) => {
+        const cp = e.target.closest('.md-copy-btn');
+        if (!cp) return;
+        const pre = cp.closest('.md-code-wrap')?.querySelector('code');
+        if (pre && navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(pre.textContent || '').then(() => {
+            window.AiCore?.showGlobalToast?.('已复制代码');
+          }).catch(() => {});
+        }
+      });
+    }
+    if (els.aicCaptureForm) els.aicCaptureForm.addEventListener('submit', handleQuickCaptureParse);
+    if (els.aicCapturePreview) {
+      els.aicCapturePreview.addEventListener('click', (e) => {
+        if (e.target.closest('#qcp-confirm-btn')) confirmCaptureSave();
+      });
+    }
+
+    // Settings AI Dual Switches
+    if (els.btnAiRefreshModels) {
+      els.btnAiRefreshModels.addEventListener('click', async () => {
+        els.btnAiRefreshModels.disabled = true;
+        els.btnAiRefreshModels.textContent = '拉取中...';
+        await loadConfigAndModels(true);
+        els.btnAiRefreshModels.disabled = false;
+        els.btnAiRefreshModels.textContent = '刷新模型';
+        window.AiCore?.showGlobalToast?.(`已刷新 ${state.models.length} 个可用模型`);
+      });
+    }
+    if (els.aiBgExternalChk) {
+      els.aiBgExternalChk.addEventListener('change', () => {
+        if (els.aiBgModelRow) els.aiBgModelRow.hidden = !els.aiBgExternalChk.checked;
+      });
+    }
+    if (els.btnAiSaveConfig) els.btnAiSaveConfig.addEventListener('click', saveSettingsConfig);
+    if (els.btnAiTestConn) els.btnAiTestConn.addEventListener('click', testConnectivity);
+
+    window.addEventListener('popstate', () => {
+      if (els.aiChatModal && !els.aiChatModal.hidden) closeModal(true);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.aiChatModal && !els.aiChatModal.hidden) closeModal(false);
+    });
+    window.addEventListener('aiweb:vault-auth-changed', () => {
+      syncSettingsVisibility();
+      if (state.open) renderModalAuth();
+      if (!isUnlocked()) {
+        state.config = null;
+        state.sessions = [];
+        state.messages = [];
+      }
+    });
+  }
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+    cacheEls();
+    bindEvents();
+    syncSettingsVisibility();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.AiChatApp = {
+    openModal,
+    closeModal,
+    syncSettingsVisibility,
+    loadConfigAndModels,
+  };
+})();
