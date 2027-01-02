@@ -44,6 +44,12 @@
     apiUrl: DEFAULT_API_URL,
     token: '',
     publicItems: [],
+    zhihuItems: [],
+    zhihuUpdatedAt: '',
+    zhihuLoading: false,
+    zhihuError: false,
+    zhihuStale: false,
+    zhihuRequest: 0,
     customItems: [],
     sources: [],
     customSources: [],
@@ -216,7 +222,7 @@
 
   async function loadPublicFeeds(forceRender = true, { force = false } = {}) {
     state.apiUrl = resolveApiUrl();
-    if (forceRender && !state.loadedPublic && els['feeds-list']) {
+    if (forceRender && !state.loadedPublic && state.category !== 'zhihu' && els['feeds-list']) {
       els['feeds-list'].innerHTML = '<div class="feeds-empty">正在拉取最新知乎、投资与 AI 信息…</div>';
     }
     try {
@@ -233,8 +239,36 @@
       }
       renderAll();
     } catch (err) {
-      if (els['feeds-list']) {
+      if (els['feeds-list'] && state.category !== 'zhihu') {
         els['feeds-list'].innerHTML = `<div class="feeds-empty is-error">加载公开信息失败：${escapeHtml(err.message || '网络异常')}</div>`;
+      }
+    }
+  }
+
+  async function loadZhihu({ force = false } = {}) {
+    if (state.zhihuLoading && !force) return;
+    const request = ++state.zhihuRequest;
+    const route = resolveApiUrl();
+    state.zhihuLoading = true;
+    state.zhihuError = false;
+    if (state.category === 'zhihu') renderList();
+    try {
+      const result = await window.AiCore.cachedGetJson('/api/feeds/public/zhihu', {
+        cacheKey: 'feeds_public_zhihu', ttlMs: 5 * 60 * 1000, force,
+      });
+      if (request !== state.zhihuRequest || route !== resolveApiUrl()) return;
+      state.zhihuItems = Array.isArray(result.data?.items) ? result.data.items : [];
+      state.zhihuUpdatedAt = result.data?.lastRefreshedAt || '';
+      state.zhihuStale = Boolean(result.stale);
+    } catch (_) {
+      if (request === state.zhihuRequest && route === resolveApiUrl()) {
+        state.zhihuError = true;
+        state.zhihuStale = state.zhihuItems.length > 0;
+      }
+    } finally {
+      if (request === state.zhihuRequest) {
+        state.zhihuLoading = false;
+        if (state.category === 'zhihu') renderList();
       }
     }
   }
@@ -273,6 +307,10 @@
   }
 
   async function handleRefresh() {
+    if (state.category === 'zhihu') {
+      if (!state.zhihuLoading) await loadZhihu({ force: true });
+      return;
+    }
     if (state.isRefreshing) return;
     state.isRefreshing = true;
     const btn = els['feeds-refresh-btn'];
@@ -531,7 +569,9 @@
           meta: '',
           published_at: b.published_at || b.updated_at || '',
         }))
-      : [...state.customItems, ...state.publicItems.filter((it) => !state.disabledSources.has(it.source_id))];
+      : state.category === 'zhihu'
+        ? state.zhihuItems
+        : [...state.customItems, ...state.publicItems.filter((it) => !state.disabledSources.has(it.source_id))];
 
     for (const it of combine) {
       if (!it || !it.id || seen.has(it.id)) continue;
@@ -627,6 +667,11 @@
       els['feeds-meta-bar'].innerHTML =
         `<span>共 ${activePublic.length + state.customItems.length} 条 · ${srcCount} 个源 · 命中兴趣 ${matchCount} 条${kwHint}</span>` +
         `<span>更新于 ${formatClock(state.lastRefreshedAt)}</span>`;
+      if (state.category === 'zhihu') {
+        const hint = state.zhihuLoading ? ' · 更新中…' : state.zhihuStale ? ' · 正在显示缓存' : '';
+        els['feeds-meta-bar'].innerHTML = `<span>知乎热榜 · ${state.zhihuItems.length} 条${hint}</span>` +
+          `<span>更新于 ${formatClock(state.zhihuUpdatedAt)}</span>`;
+      }
     }
 
     const q = state.search.trim().toLowerCase();
@@ -658,6 +703,10 @@
 
     if (filtered.length === 0) {
       let emptyText = '当前筛选下暂无内容';
+      if (state.category === 'zhihu' && !state.zhihuItems.length) {
+        emptyText = state.zhihuLoading ? '正在读取知乎热榜…' : state.zhihuError
+          ? '知乎热榜加载失败，请点「刷新」重试' : '暂无知乎热榜数据';
+      }
       if (state.category === 'bookmarks') emptyText = '暂无收藏条目，点击资讯卡片右下角 ★ 即可加入收藏';
       if (state.category === 'custom' && !isCloudUnlocked()) emptyText = '请先前往「记录」页签解锁口令以查看自定义 RSS 订阅内容';
       if (state.category === 'custom' && isCloudUnlocked() && state.customSources.length === 0) emptyText = '暂未添加自定义 RSS，点击上方「自定义 RSS」按钮即可添加';
@@ -744,6 +793,7 @@
 
   function findItemById(id) {
     return (
+      state.zhihuItems.find((x) => x.id === id) ||
       state.customItems.find((x) => x.id === id) ||
       state.publicItems.find((x) => x.id === id) ||
       (state.bookmarksMap[id]
@@ -1070,7 +1120,8 @@
           b.classList.toggle('active', act);
           b.setAttribute('aria-selected', String(act));
         });
-        renderList();
+        if (state.category === 'zhihu') loadZhihu();
+        else renderList();
       });
     }
 
@@ -1307,6 +1358,7 @@
     window.addEventListener('aiweb:api-route-changed', () => {
       state.apiUrl = resolveApiUrl();
       if (state.viewMode === 'local-life') activateLocalLife();
+      if (state.viewMode === 'stream' && state.category === 'zhihu' && !$('view-feeds')?.hidden) loadZhihu({ force: true });
     });
   }
 
@@ -1338,6 +1390,7 @@
     if (state.viewMode === 'local-life') {
       activateLocalLife();
     } else if (state.viewMode === 'stream') {
+      if (state.category === 'zhihu') loadZhihu();
       if (!state.loadedPublic) loadPublicFeeds(true);
       if (isCloudUnlocked() && !state.loadedPersonal) loadPersonalFeeds();
     } else if (!state.loadedDigests) {
@@ -1363,6 +1416,7 @@
     if (!state.loadedDigests) {
       loadDigests(true);
     }
+    if (state.viewMode === 'stream' && state.category === 'zhihu') loadZhihu();
     if (state.viewMode === 'stream' && !state.loadedPublic) {
       loadPublicFeeds(true);
     }

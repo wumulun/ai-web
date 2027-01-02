@@ -742,7 +742,38 @@
   // Event Bindings
   // =========================================================================
 
+  function bindMenuSwipe(menu, selector) {
+    if (!menu) return;
+    let start = null;
+    menu.addEventListener('touchstart', (event) => {
+      start = null;
+      if (event.touches.length !== 1 || !matchMedia('(max-width: 768px)').matches || window.AiCore?.modalStack?.hasOpen()) return;
+      const { identifier, clientX, clientY } = event.touches[0];
+      // Leave the edges to the browser/OS back gesture.
+      if (clientX < 20 || clientX > window.innerWidth - 20) return;
+      start = { identifier, x: clientX, y: clientY };
+    }, { passive: true });
+    menu.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+    menu.addEventListener('touchend', (event) => {
+      const initial = start;
+      start = null;
+      if (!initial || event.touches.length || window.AiCore?.modalStack?.hasOpen()) return;
+      const touch = Array.from(event.changedTouches).find((item) => item.identifier === initial.identifier);
+      if (!touch) return;
+      const dx = touch.clientX - initial.x;
+      const dy = touch.clientY - initial.y;
+      if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      // Avoid the compatibility click toggling the tab under the original touch.
+      if (event.cancelable) event.preventDefault();
+      const tabs = Array.from(menu.querySelectorAll(selector));
+      const activeIndex = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+      if (activeIndex !== -1) tabs[activeIndex + (dx < 0 ? 1 : -1)]?.click();
+    }, { passive: false });
+  }
+
   function bindEvents() {
+    bindMenuSwipe(document.querySelector('.primary-tabs'), '.primary-tab');
+    bindMenuSwipe(document.querySelector('.markets-mode-tabs'), '[data-mmode]');
     els.tabCalendar.addEventListener('click', () => switchTab('calendar'));
     els.tabMarkets.addEventListener('click', () => switchTab('markets'));
     if (els.tabFeeds) els.tabFeeds.addEventListener('click', () => switchTab('feeds'));

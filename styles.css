@@ -3182,6 +3182,11 @@ body {
 }
 
 .fcat-zhihu { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+
+@media (max-width: 768px) {
+  .primary-tabs,
+  .markets-mode-tabs { touch-action: pan-y pinch-zoom; }
+}
 .fcat-invest { background: rgba(245, 185, 91, 0.22); color: var(--avg-line); }
 .fcat-ai { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
 .fcat-tech { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
