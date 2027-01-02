@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v32';
+  const APP_VERSION = 'v33';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -74,7 +74,6 @@
       'feedback-submit-btn', 'feedback-filter-tabs', 'feedback-list', 'feedback-mode-hint',
       // Today Cockpit
       'today-cockpit', 'btn-cockpit-toggle', 'today-cockpit-body',
-      'cockpit-spend-val', 'cockpit-spend-sub',
       'cockpit-radar-val', 'cockpit-radar-sub',
       'cockpit-read-val', 'cockpit-read-sub',
       'cockpit-digest-val', 'cockpit-digest-sub',
@@ -705,7 +704,7 @@
     }
     const filtered = state.feedbackList.filter((f) => state.fbFilter === 'all' || f.status === state.fbFilter);
     if (filtered.length === 0) {
-      els.feedbackList.innerHTML = '<div class="fb-empty">暂无符合筛选条件的反馈记录</div>';
+      els.feedbackList.innerHTML = emptyStateHtml('暂无符合筛选条件的反馈记录', { className: 'fb-empty calm-empty' });
       return;
     }
     els.feedbackList.innerHTML = filtered
@@ -817,25 +816,18 @@
   function readLocalCockpitFallback() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_LOCAL_DATA) || '{}');
-      const today = new Date().toISOString().slice(0, 10);
       const settings = raw.settings || {};
-      const quota = Number(settings.daily_improve_quota) > 0 ? Number(settings.daily_improve_quota) : 50;
-      const spent = (Array.isArray(raw.expenses) ? raw.expenses : [])
-        .filter((e) => e.date === today && e.category === 'self_care')
-        .reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const curYear = String(new Date().getFullYear());
       const books = Array.isArray(raw.books) ? raw.books : [];
       const doneThisYear = books.filter((b) => b.status === 'done' && String(b.updated_at || '').startsWith(curYear)).length;
       const readingGoal = Number(settings.reading_year_goal) > 0 ? Number(settings.reading_year_goal) : 12;
       return {
         unlockedOrLocal: (raw.expenses && raw.expenses.length > 0) || (raw.books && raw.books.length > 0) || (raw.assets && raw.assets.length > 0),
-        dailyQuota: quota,
-        todayImproveSpent: spent,
         doneThisYear,
         readingGoal,
       };
     } catch (_) {
-      return { unlockedOrLocal: false, dailyQuota: 50, todayImproveSpent: 0, doneThisYear: 0, readingGoal: 12 };
+      return { unlockedOrLocal: false, doneThisYear: 0, readingGoal: 12 };
     }
   }
 
@@ -844,25 +836,7 @@
     const vaultSum = window.VaultApp?.getCockpitSummary?.() || null;
     const fb = readLocalCockpitFallback();
 
-    // ① Today self-care spending余量
-    if (els.cockpitSpendVal && els.cockpitSpendSub) {
-      if (vaultSum && vaultSum.unlocked) {
-        const rem = Math.max(0, vaultSum.dailyQuota - vaultSum.todayImproveSpent);
-        els.cockpitSpendVal.textContent = vaultSum.masked ? '¥****' : `余 ¥${rem.toFixed(0)}`;
-        els.cockpitSpendSub.textContent = vaultSum.masked
-          ? '免纠结改善额度'
-          : `额度 ¥${vaultSum.dailyQuota} · 已用 ¥${vaultSum.todayImproveSpent.toFixed(0)}`;
-      } else if (fb.unlockedOrLocal) {
-        const rem = Math.max(0, fb.dailyQuota - fb.todayImproveSpent);
-        els.cockpitSpendVal.textContent = `余 ¥${rem.toFixed(0)}`;
-        els.cockpitSpendSub.textContent = `本机 · 今日额度 ¥${fb.dailyQuota}`;
-      } else {
-        els.cockpitSpendVal.textContent = '点击解锁';
-        els.cockpitSpendSub.textContent = '查看今日改善额度余量';
-      }
-    }
-
-    // ② Signal Radar one-liner
+    // ① Signal Radar one-liner
     if (els.cockpitRadarVal && els.cockpitRadarSub) {
       if (state.quiet) {
         els.cockpitRadarVal.textContent = '静默模式';
@@ -1239,10 +1213,7 @@
         const card = e.target.closest('[data-cockpit-jump]');
         if (!card) return;
         const dest = card.dataset.cockpitJump;
-        if (dest === 'spend') {
-          window.AppShell?.switchTab?.('vault');
-          window.VaultApp?.openSubTab?.('budget');
-        } else if (dest === 'radar') {
+        if (dest === 'radar') {
           window.AppShell?.switchTab?.('markets');
           window.SignalRadarApp?.setMode?.('radar');
         } else if (dest === 'books') {
@@ -1342,12 +1313,37 @@
     init();
   }
 
+  // Minimalist-line + Morandi multi-color calm empty-state SVG (transparent pages)
+  function emptyStateSvg() {
+    return (
+      '<svg class="calm-empty-svg" viewBox="0 0 112 84" fill="none" aria-hidden="true">' +
+      '<path d="M25 27c2-5 7-8 14-8-2 6-6 10-12 12l-2-4Z" fill="#62b6a5" fill-opacity="0.32" stroke="#62b6a5" stroke-width="1.35" stroke-linejoin="round"/>' +
+      '<path d="M24 34c4-5 9-9 14-13" stroke="#62b6a5" stroke-width="1.2" stroke-linecap="round"/>' +
+      '<path d="M16 40c10-6 23-6 36 0v28c-13-6-26-6-36 0V40Z" fill="#8fb3e8" fill-opacity="0.06" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M88 40c-10-6-23-6-36 0v28c13-6 26-6 36 0V40Z" fill="#8fb3e8" fill-opacity="0.06" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M16 68c0 0 4-7 11-5-2 3-4 5-11 5Z" fill="#e5be7e" fill-opacity="0.38" stroke="#e5be7e" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<path d="M21 48c8-2 16-2 24 1M21 55c7-1.5 13-1.5 20 .5" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.28"/>' +
+      '<g transform="rotate(24 85 45)">' +
+      '<rect x="81" y="23" width="8" height="35" rx="3" fill="#9a8ce6" fill-opacity="0.34" stroke="#9a8ce6" stroke-width="1.4"/>' +
+      '<rect x="81" y="34" width="8" height="3.2" fill="#e5be7e" fill-opacity="0.8"/>' +
+      '<path d="M81 58l4 11 4-11h-8Z" fill="#e5be7e" fill-opacity="0.72" stroke="#e5be7e" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '</g>' +
+      '</svg>'
+    );
+  }
+
+  function emptyStateHtml(message, { tag = 'div', className = 'calm-empty' } = {}) {
+    return `<${tag} class="${escapeHtml(className)}">${emptyStateSvg()}<p>${escapeHtml(message)}</p></${tag}>`;
+  }
+
   window.AiCore = {
     APP_VERSION,
     DEFAULT_API_URL,
     HK_PROXY_URL,
     DIRECT_CF_URL,
     escapeHtml,
+    emptyStateSvg,
+    emptyStateHtml,
     getApiRoute,
     setApiRoute,
     resolveApiUrl,

@@ -1,27 +1,30 @@
 /* ==========================================================================
-   AI Web Service Worker — Tiered Caching (v32)
+   AI Web Service Worker — Tiered Caching (v33)
    - Navigation / index.html / ./ : Network-First (always picks up new deploys)
    - Versioned static assets (?v=xx): Cache-First (instant cold start on weak nets)
    - Cross-origin & /api/* : bypassed
    ========================================================================== */
 
-const CACHE_NAME = 'ai-web-shell-v32';
+const CACHE_NAME = 'ai-web-shell-v33';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=32',
-  './modals.css?v=32',
-  './local-life.css?v=32',
-  './pwa.js?v=32',
-  './core.js?v=32',
-  './calendar.js?v=32',
-  './markets.js?v=32',
-  './signals.js?v=32',
-  './feeds.js?v=32',
-  './local-life.js?v=32',
-  './vault.js?v=32',
-  './ai-chat.js?v=32',
-  './manifest.webmanifest?v=32',
+  './styles.css?v=33',
+  './modals.css?v=33',
+  './local-life.css?v=33',
+  './illustrations/local-life-beijing.webp?v=33',
+  './illustrations/local-life-taiyuan.webp?v=33',
+  './illustrations/tool-rail-relax.webp?v=33',
+  './pwa.js?v=33',
+  './core.js?v=33',
+  './calendar.js?v=33',
+  './markets.js?v=33',
+  './signals.js?v=33',
+  './feeds.js?v=33',
+  './local-life.js?v=33',
+  './vault.js?v=33',
+  './ai-chat.js?v=33',
+  './manifest.webmanifest?v=33',
   './icons/orbit.svg?v=27',
   './icons/orbit-180.png?v=27',
   './icons/orbit-192.png?v=27',
@@ -79,7 +82,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Versioned static JS/CSS/icons/manifest -> Cache-First
+  // 2. Versioned static JS/CSS/icons/illustrations/manifest -> Cache-First
   if (isVersionedStaticAsset(url)) {
     event.respondWith(
       caches.match(req).then((hit) => {

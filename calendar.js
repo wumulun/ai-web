@@ -473,7 +473,9 @@
     els.eventsCount.textContent = String(list.length);
 
     if (list.length === 0) {
-      els.eventList.innerHTML = '<li class="event-empty">当天暂无日程，可在上方快速添加</li>';
+      els.eventList.innerHTML = window.AiCore?.emptyStateHtml
+        ? window.AiCore.emptyStateHtml('当天暂无日程，可在上方快速添加', { tag: 'li', className: 'event-empty calm-empty' })
+        : '<li class="event-empty">当天暂无日程，可在上方快速添加</li>';
     } else {
       const sorted = [...list].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
       els.eventList.innerHTML = sorted
@@ -610,7 +612,9 @@
     }
     if (els.railCheckList) {
       if (railState.checklist.length === 0) {
-        els.railCheckList.innerHTML = '<li class="event-empty">清单为空，可在上方添加通勤物品</li>';
+        els.railCheckList.innerHTML = window.AiCore?.emptyStateHtml
+          ? window.AiCore.emptyStateHtml('清单为空，可在上方添加通勤物品', { tag: 'li', className: 'event-empty calm-empty' })
+          : '<li class="event-empty">清单为空，可在上方添加通勤物品</li>';
       } else {
         els.railCheckList.innerHTML = railState.checklist
           .map((c) => `

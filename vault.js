@@ -69,7 +69,6 @@
   };
 
   const DEFAULT_SETTINGS = {
-    daily_improve_quota: 50,
     stage_goal: { name: '', target_date: '', target_amount: 0, saved_amount: 0 },
     monthly_fixed_expense: 0,
     invest_principal: 0,
@@ -143,9 +142,13 @@
     masked: localStorage.getItem(STORAGE_MASK_KEY) === '1',
     fx: loadFxRates(),
     budgetLimit: 0,
-    todayImproveSpent: 0,
     expenses: [],
     books: [],
+    bookRecs: [],
+    bookRecsDate: '',
+    bookRecsSeed: 0,
+    bookRecsLoading: false,
+    bookRecsLoaded: false,
     assets: [],
     notes: [],
     assetTargets: { ...DEFAULT_TARGETS },
@@ -165,9 +168,7 @@
       'vault-btn-local', 'vault-mode-badge', 'vault-btn-mask', 'vault-mask-label',
       'vault-btn-export', 'vault-btn-sync-up', 'vault-btn-lock',
       'vault-panel-budget', 'vault-panel-books', 'vault-panel-assets', 'vault-panel-notes',
-      // Budget + Improve Quota + Stage Goal
-      'improve-quota-form', 'improve-quota-input', 'improve-limit-val', 'improve-spent-val',
-      'improve-left-val', 'improve-share-val', 'improve-bar-fill',
+      // Budget + Stage Goal
       'budget-prev-month', 'budget-next-month', 'budget-month-label',
       'budget-limit-val', 'budget-spent-val', 'budget-left-val', 'budget-pct-label',
       'budget-bar-fill', 'budget-limit-form', 'budget-limit-input',
@@ -175,9 +176,10 @@
       'exp-amount', 'exp-note', 'expense-list',
       'btn-toggle-stage-goal', 'stage-goal-summary', 'stage-goal-form',
       'sg-name', 'sg-date', 'sg-target', 'sg-saved',
-      // Books + Annual Reading Scale
+      // Books + Annual Reading Scale + Daily Recommendations
       'reading-year-title', 'reading-year-sub', 'reading-goal-form', 'reading-goal-input',
       'reading-year-label', 'reading-year-fill',
+      'book-recs-card', 'book-recs-date', 'btn-book-recs-refresh', 'book-recs-list',
       'books-stat-total', 'books-stat-reading', 'books-stat-done', 'books-stat-want',
       'book-search', 'book-form', 'book-title', 'book-author', 'book-status',
       'book-rating', 'book-note', 'books-list',
@@ -309,7 +311,6 @@
         if (Number.isFinite(hkd) && hkd >= 0.01 && hkd <= 1000) state.fx.HKD = hkd;
         try { localStorage.setItem(STORAGE_FX_KEY, JSON.stringify({ USD: state.fx.USD, HKD: state.fx.HKD })); } catch (_) {}
       }
-      state.todayImproveSpent = Number(snap.todayImproveSpent) || 0;
       state.assetTargets = snap.assetTargets && Object.keys(snap.assetTargets).length > 0
         ? { cash: 0, fixed_income: 0, equity: 0, crypto: 0, other_asset: 0, ...snap.assetTargets }
         : { ...DEFAULT_TARGETS };
@@ -322,12 +323,8 @@
       }));
     } else if (state.mode === 'local') {
       const local = loadLocalData();
-      const today = todayStr();
       state.budgetLimit = Number(local.budgets[state.month]) || 0;
       state.expenses = local.expenses.filter((e) => e.month === state.month).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      state.todayImproveSpent = local.expenses
-        .filter((e) => e.date === today && e.category === 'self_care')
-        .reduce((a, e) => a + (Number(e.amount) || 0), 0);
       state.books = [...local.books].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
       state.assets = [...local.assets];
       state.notes = [...local.notes].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
@@ -337,6 +334,7 @@
         : { ...DEFAULT_TARGETS };
     }
     renderAllSubViews();
+    if (state.subTab === 'books') loadBookRecommendations({ force: false });
     window.AiCore?.refreshCockpit?.();
   }
 
@@ -345,10 +343,11 @@
     state.mode = 'locked';
     state.expenses = [];
     state.books = [];
+    state.bookRecs = [];
+    state.bookRecsLoaded = false;
     state.assets = [];
     state.notes = [];
     state.budgetLimit = 0;
-    state.todayImproveSpent = 0;
     if (els['vault-passcode']) els['vault-passcode'].value = '';
     setError(reasonMsg);
     updateVaultChrome();
@@ -428,30 +427,7 @@
   }
 
   function renderBudgetView() {
-    const quota = Math.max(0, Number(state.settings.daily_improve_quota) || 50);
-    const today = todayStr();
-    const monthSpentSelfCare = state.expenses
-      .filter((e) => e.category === 'self_care')
-      .reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const spent = state.expenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-
-    // Recompute today's self_care if viewing current month
-    if (state.month === currentMonthStr()) {
-      state.todayImproveSpent = state.expenses
-        .filter((e) => e.date === today && e.category === 'self_care')
-        .reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    }
-
-    const leftToday = Math.max(0, quota - state.todayImproveSpent);
-    const pctToday = quota > 0 ? Math.min(100, (state.todayImproveSpent / quota) * 100) : 0;
-    const shareSelfCare = spent > 0 ? ((monthSpentSelfCare / spent) * 100).toFixed(1) : '0';
-
-    if (els['improve-quota-input']) els['improve-quota-input'].value = String(quota);
-    if (els['improve-limit-val']) els['improve-limit-val'].textContent = fmtMoneyShort(quota);
-    if (els['improve-spent-val']) els['improve-spent-val'].textContent = fmtMoneyShort(state.todayImproveSpent);
-    if (els['improve-left-val']) els['improve-left-val'].textContent = fmtMoneyShort(leftToday);
-    if (els['improve-share-val']) els['improve-share-val'].textContent = `${shareSelfCare}%`;
-    if (els['improve-bar-fill']) els['improve-bar-fill'].style.width = `${pctToday.toFixed(1)}%`;
 
     els['budget-month-label'].textContent = state.month;
     els['budget-limit-input'].value = state.budgetLimit > 0 ? String(state.budgetLimit) : '';
@@ -487,7 +463,9 @@
         }).join('');
 
     els['expense-list'].innerHTML = state.expenses.length === 0
-      ? '<li class="event-empty">本月暂无消费记录，上方可快速记一笔</li>'
+      ? (window.AiCore?.emptyStateHtml
+          ? window.AiCore.emptyStateHtml('本月暂无消费记录，上方可快速记一笔', { tag: 'li', className: 'event-empty calm-empty' })
+          : '<li class="event-empty">本月暂无消费记录，上方可快速记一笔</li>')
       : state.expenses.map((e) => {
           const meta = EXPENSE_CATEGORIES[e.category] || EXPENSE_CATEGORIES.other;
           return `
@@ -541,6 +519,124 @@
     return state.books.filter((b) => b.status === 'done' && String(b.updated_at || '').startsWith(yr)).length;
   }
 
+  const LOCAL_BOOK_REC_POOL = [
+    { title: '金钱心理学', author: '摩根·豪泽尔', tag: '投资', reason: '讲透情绪、耐心与运气如何左右长期财富结果，帮人在波动中保持定力。' },
+    { title: '穷查理宝典', author: '彼得·考夫曼', tag: '思维', reason: '系统梳理多元思维模型与反向思考，适合反复翻阅来校准关键决策。' },
+    { title: '置身事内', author: '兰小欢', tag: '历史', reason: '平实拆解地方政府与宏观经济互动，理解中国资产周期的底色。' },
+    { title: '思考，快与慢', author: '丹尼尔·卡尼曼', tag: '思维', reason: '拆解直觉与理性的常见偏差，识别日常判断和交易里的认知陷阱。' },
+    { title: '原则', author: '瑞·达利欧', tag: '思维', reason: '把个人复盘与系统决策写得具体可操作，很适合搭配周复盘。' },
+    { title: '芯片战争', author: '克里斯·米勒', tag: 'AI科技', reason: '讲清半导体产业链演变，有助于理解 AI 算力背后的约束。' },
+    { title: 'AI 3.0', author: '梅拉妮·米歇尔', tag: 'AI科技', reason: '冷静分析机器学习能力边界与幻觉根源，不制造焦虑。' },
+    { title: '纳瓦尔宝典', author: '埃里克·乔根森', tag: '生活', reason: '聚焦杠杆、专长与内心平静，短篇结构适合通勤随手读几页。' },
+    { title: '被讨厌的勇气', author: '岸见一郎 / 古贺史健', tag: '生活', reason: '对话形式讲透课题分离，减轻日常社交与工作中的内耗。' },
+    { title: '深度工作', author: '卡尔·纽波特', tag: '思维', reason: '在碎片通知时代重建单线程专注力，提供可落地的保护策略。' },
+    { title: '原子习惯', author: '詹姆斯·克利尔', tag: '生活', reason: '把习惯拆成微小提示与反馈，用系统代替脆弱的意志力。' },
+    { title: '聪明的投资者', author: '本杰明·格雷厄姆', tag: '投资', reason: '安全边际与“市场先生”两大隐喻依然是逆向风控的压舱石。' },
+  ];
+
+  function normBookTitle(t) {
+    return String(t || '').replace(/[《》「」『』"'“”‘’]/g, '').replace(/\s+/g, '').toLowerCase();
+  }
+
+  function isBookOwned(title) {
+    const norm = normBookTitle(title);
+    return state.books.some((b) => normBookTitle(b.title) === norm);
+  }
+
+  function pickLocalBookRecs(seedOffset = 0) {
+    const today = todayStr();
+    let h = 2166136261;
+    for (let i = 0; i < today.length; i++) {
+      h ^= today.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const filtered = LOCAL_BOOK_REC_POOL.filter((b) => !isBookOwned(b.title));
+    const pool = filtered.length >= 3 ? filtered : LOCAL_BOOK_REC_POOL;
+    const start = ((h >>> 0) + seedOffset * 3) % pool.length;
+    return [0, 1, 2].map((i) => ({ ...pool[(start + i) % pool.length] }));
+  }
+
+  function renderBookRecs() {
+    if (!els['book-recs-list']) return;
+    if (els['btn-book-recs-refresh']) {
+      els['btn-book-recs-refresh'].disabled = state.bookRecsLoading;
+      els['btn-book-recs-refresh'].textContent = state.bookRecsLoading ? '加载中…' : '换一批';
+    }
+    if (els['book-recs-date']) {
+      els['book-recs-date'].textContent = state.bookRecsDate ? `${state.bookRecsDate} 更新` : '今日精选';
+    }
+    if (state.bookRecsLoading && state.bookRecs.length === 0) {
+      els['book-recs-list'].innerHTML = '<div class="book-recs-loading">正在为你挑选今日书单…</div>';
+      return;
+    }
+    if (state.bookRecs.length === 0) {
+      els['book-recs-list'].innerHTML = '<div class="book-recs-loading">暂无推荐，点击右上角「换一批」获取</div>';
+      return;
+    }
+    els['book-recs-list'].innerHTML = state.bookRecs.map((b, idx) => {
+      const owned = isBookOwned(b.title);
+      return `
+        <article class="book-rec-item">
+          <div class="book-rec-top">
+            <span class="book-rec-tag">${escapeHtml(b.tag || '思维')}</span>
+            <span class="book-rec-author">${escapeHtml(b.author || '')}</span>
+          </div>
+          <h4 class="book-rec-title">《${escapeHtml(b.title)}》</h4>
+          <p class="book-rec-reason">${escapeHtml(b.reason || '')}</p>
+          <button type="button" class="chip-btn book-rec-btn ${owned ? 'is-owned' : 'accent-chip'}" data-collect-rec="${idx}" ${owned ? 'disabled' : ''}>
+            ${owned ? '✓ 已在书单' : '+ 收藏到想读'}
+          </button>
+        </article>`;
+    }).join('');
+  }
+
+  async function loadBookRecommendations({ force = false } = {}) {
+    if (state.mode === 'locked' || state.bookRecsLoading) return;
+    if (!force && state.bookRecsLoaded && state.bookRecs.length > 0 && state.bookRecsDate === todayStr()) {
+      renderBookRecs();
+      return;
+    }
+    state.bookRecsLoading = true;
+    renderBookRecs();
+    try {
+      if (state.mode === 'cloud') {
+        const res = await apiDirect(`/api/books/recommendations${force ? '?refresh=1' : ''}`);
+        state.bookRecs = Array.isArray(res.books) ? res.books.slice(0, 3) : [];
+        state.bookRecsDate = res.date || todayStr();
+        state.bookRecsLoaded = true;
+      } else {
+        if (force) state.bookRecsSeed += 1;
+        state.bookRecs = pickLocalBookRecs(state.bookRecsSeed);
+        state.bookRecsDate = todayStr();
+        state.bookRecsLoaded = true;
+      }
+    } catch (err) {
+      if (state.bookRecs.length === 0) {
+        state.bookRecs = pickLocalBookRecs(state.bookRecsSeed);
+        state.bookRecsDate = todayStr();
+      }
+      window.AiCore?.showGlobalToast?.(err?.message || '拉取每日推荐失败，已展示精选备选', true);
+    } finally {
+      state.bookRecsLoading = false;
+      renderBookRecs();
+    }
+  }
+
+  async function collectRecommendedBook(idx) {
+    const item = state.bookRecs[idx];
+    if (!item || isBookOwned(item.title)) return;
+    await addBook({
+      title: item.title,
+      author: item.author || '',
+      status: 'want',
+      progress: 0,
+      rating: 0,
+      note: item.reason ? `每日推荐：${item.reason}` : '每日推荐收藏',
+    });
+    window.AiCore?.showGlobalToast?.(`已将《${item.title}》加入想读书单`);
+    renderBookRecs();
+  }
+
   function renderBooksView() {
     const counts = { total: state.books.length, reading: 0, done: 0, want: 0 };
     state.books.forEach((b) => { if (counts[b.status] !== undefined) counts[b.status]++; });
@@ -564,7 +660,10 @@
       return true;
     });
     if (filtered.length === 0) {
-      els['books-list'].innerHTML = '<div class="event-empty">当前筛选下暂无书籍记录</div>';
+      els['books-list'].innerHTML = window.AiCore?.emptyStateHtml
+        ? window.AiCore.emptyStateHtml('当前筛选下暂无书籍记录', { className: 'event-empty calm-empty' })
+        : '<div class="event-empty">当前筛选下暂无书籍记录</div>';
+      renderBookRecs();
       return;
     }
     els['books-list'].innerHTML = filtered.map((b) => {
@@ -594,6 +693,7 @@
           ${b.note ? `<p class="book-note">${escapeHtml(b.note)}</p>` : ''}
         </article>`;
     }).join('');
+    renderBookRecs();
   }
 
   function syncTargetInputs() {
@@ -779,7 +879,9 @@
     renderRebalanceDashboard(allocMap, investableCny);
 
     els['assets-list'].innerHTML = state.assets.length === 0
-      ? '<li class="event-empty">暂无资产或负债条目，可在上方录入</li>'
+      ? (window.AiCore?.emptyStateHtml
+          ? window.AiCore.emptyStateHtml('暂无资产或负债条目，可在上方录入', { tag: 'li', className: 'event-empty calm-empty' })
+          : '<li class="event-empty">暂无资产或负债条目，可在上方录入</li>')
       : state.assets.map((a) => {
           const meta = ASSET_CATEGORIES[a.category] || ASSET_CATEGORIES.other_asset;
           const rMeta = RISK_TAGS[a.risk_tag] || RISK_TAGS.other;
@@ -811,7 +913,9 @@
     if (!els['notes-list']) return;
     const filtered = state.notes.filter((n) => state.noteFilter === 'all' || n.dimension === state.noteFilter);
     if (filtered.length === 0) {
-      els['notes-list'].innerHTML = '<div class="event-empty">暂无闪念记录，上方可随时记下一句话灵感</div>';
+      els['notes-list'].innerHTML = window.AiCore?.emptyStateHtml
+        ? window.AiCore.emptyStateHtml('暂无闪念记录，上方可随时记下一句话灵感', { className: 'event-empty calm-empty' })
+        : '<div class="event-empty">暂无闪念记录，上方可随时记下一句话灵感</div>';
       return;
     }
     els['notes-list'].innerHTML = filtered.map((n) => {
@@ -1129,6 +1233,7 @@
     if (els['vault-panel-books']) els['vault-panel-books'].hidden = valid !== 'books';
     if (els['vault-panel-assets']) els['vault-panel-assets'].hidden = valid !== 'assets';
     if (els['vault-panel-notes']) els['vault-panel-notes'].hidden = valid !== 'notes';
+    if (valid === 'books') loadBookRecommendations({ force: false });
   }
 
   function shiftMonth(delta) {
@@ -1203,13 +1308,15 @@
       });
     }
 
-    // Improve Quota & Stage Goal
-    if (els['improve-quota-form']) {
-      els['improve-quota-form'].addEventListener('submit', (e) => {
-        e.preventDefault();
-        const v = Math.max(0, Number(els['improve-quota-input']?.value) || 0);
-        saveSettingsPatch({ daily_improve_quota: v });
-        window.AiCore?.showGlobalToast?.('已更新每日改善额度');
+    // Stage Goal & Book Recommendations
+    if (els['btn-book-recs-refresh']) {
+      els['btn-book-recs-refresh'].addEventListener('click', () => loadBookRecommendations({ force: true }));
+    }
+    if (els['book-recs-list']) {
+      els['book-recs-list'].addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-collect-rec]');
+        if (!btn) return;
+        collectRecommendedBook(Number(btn.dataset.collectRec));
       });
     }
     if (els['btn-toggle-stage-goal']) {
@@ -1508,8 +1615,6 @@
     return {
       unlocked: true,
       masked: state.masked,
-      dailyQuota: Math.max(0, Number(state.settings.daily_improve_quota) || 50),
-      todayImproveSpent: state.todayImproveSpent,
       doneThisYear: countDoneBooksThisYear(),
       readingGoal: Math.max(1, Number(state.settings.reading_year_goal) || 12),
     };

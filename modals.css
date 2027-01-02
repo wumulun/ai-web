@@ -962,15 +962,25 @@
   padding: 18px 8px;
 }
 .aic-welcome-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 15px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
+  width: 96px;
+  height: 96px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--md-on-surface-variant);
   display: grid;
   place-items: center;
-  font-size: 20px;
-  font-weight: 700;
+}
+.aic-welcome-icon svg {
+  width: 96px;
+  height: 96px;
+  display: block;
+}
+@media (min-width: 769px) {
+  .aic-welcome-icon,
+  .aic-welcome-icon svg {
+    width: 112px;
+    height: 112px;
+  }
 }
 .aic-welcome h3 { margin: 2px 0 0; font-size: 17px; font-weight: 700; color: var(--md-on-surface); }
 .aic-welcome p { margin: 0; max-width: 300px; font-size: 12.5px; line-height: 1.5; color: var(--md-on-surface-variant); }
@@ -1432,6 +1442,10 @@
   html.input-focused .ai-fab {
     display: none !important;
   }
+
+  html.input-focused .aic-welcome-icon {
+    display: none;
+  }
 }
 
 @media (max-width: 768px) and (max-height: 520px) {
@@ -1439,7 +1453,8 @@
     gap: 6px;
     padding: 8px 12px 10px;
   }
-  .aic-subbar {
+  .aic-subbar,
+  .aic-welcome-icon {
     display: none;
   }
   .aic-image-list li {

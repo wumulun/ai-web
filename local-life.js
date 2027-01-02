@@ -110,6 +110,12 @@
 
   function build(panel) {
     const head = node('header', 'panel local-life-head');
+    head.dataset.city = city;
+    const artBj = node('div', 'local-life-art art-beijing');
+    artBj.setAttribute('aria-hidden', 'true');
+    const artTy = node('div', 'local-life-art art-taiyuan');
+    artTy.setAttribute('aria-hidden', 'true');
+
     const intro = node('div', 'local-life-intro');
     intro.append(node('h2', '', '本地生活'), node('p', '', '查看固定公开来源的活动快照。时间、地点和参与方式以原公告为准。'));
 
@@ -136,13 +142,13 @@
     refresh.type = 'button';
     refresh.addEventListener('click', () => openCity({ force: true }));
     controls.append(fieldset, refresh);
-    head.append(intro, controls);
+    head.append(artBj, artTy, intro, controls);
 
     const status = node('p', 'local-life-status');
     status.setAttribute('role', 'status');
     const body = node('div', 'local-life-body');
     panel.replaceChildren(head, status, body);
-    return { refresh, status, body };
+    return { head, refresh, status, body };
   }
 
   function describe(view) {
@@ -218,7 +224,14 @@
       } else if (snapshot.hadInvalidRows || statuses.some((s) => ['not_ready', 'unavailable', 'stale'].includes(s))) {
         message = '暂无可展示活动，部分来源未提供可用的近期数据。';
       }
-      itemsSection.append(node('p', 'local-life-empty', message));
+      const emptyWrap = node('div', 'local-life-empty calm-empty');
+      if (window.AiCore?.emptyStateSvg) {
+        const svgHolder = node('span', 'calm-empty-art');
+        svgHolder.innerHTML = window.AiCore.emptyStateSvg();
+        emptyWrap.append(svgHolder);
+      }
+      emptyWrap.append(node('p', '', message));
+      itemsSection.append(emptyWrap);
     }
 
     const sources = snapshot.sources.length
@@ -263,6 +276,7 @@
   }
 
   function openCity({ force = false } = {}) {
+    if (ui?.head) ui.head.dataset.city = city;
     const base = resolveApiUrl().replace(/\/+$/, '');
     const key = `${base}:${city}`;
     if (!views.has(key)) views.set(key, { snapshot: null, pending: false, failed: false, checkedAt: 0 });

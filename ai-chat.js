@@ -329,6 +329,7 @@
     state.open = true;
     window.AiCore.modalStack.open('ai-chat', els.aiChatModal, (fromPop) => closeModal(fromPop));
     if (isUnlocked()) {
+      if (els.aicMessages && !els.aicMessages.children.length) renderMessages({ scrollTop: true });
       if (!state.config || state.models.length === 0) await loadConfigAndModels(false);
       await loadSessions();
     }
@@ -505,12 +506,24 @@
     if (state.messages.length === 0) {
       els.aicMessages.innerHTML = `
         <div class="aic-welcome">
-          <div class="aic-welcome-icon" aria-hidden="true">✦</div>
+          <div class="aic-welcome-icon" aria-hidden="true">
+            <svg viewBox="0 0 112 112" fill="none">
+              <ellipse cx="56" cy="56" rx="44" ry="19" transform="rotate(-32 56 56)" stroke="#8fb3e8" stroke-opacity="0.45" stroke-width="1.6"/>
+              <path d="M21 76c14 14 54-10 70-40" stroke="#8fb3e8" stroke-opacity="0.28" stroke-width="6" stroke-linecap="round"/>
+              <ellipse cx="56" cy="56" rx="44" ry="19" transform="rotate(28 56 56)" stroke="currentColor" stroke-opacity="0.42" stroke-width="1.4"/>
+              <ellipse cx="56" cy="56" rx="44" ry="16" stroke="currentColor" stroke-opacity="0.34" stroke-width="1.2"/>
+              <circle cx="29" cy="36" r="4.5" fill="#9a8ce6" stroke="#cfe0ff" stroke-width="1.2"/>
+              <circle cx="71" cy="24" r="3.8" fill="#8fb3e8" stroke="#cfe0ff" stroke-width="1.1"/>
+              <circle cx="88" cy="65" r="4.2" fill="#62b6a5" stroke="#cfe0ff" stroke-width="1.2"/>
+              <path d="M56 39l4.2 12.8L73 56l-12.8 4.2L56 73l-4.2-12.8L39 56l12.8-4.2L56 39Z" fill="#e5be7e" fill-opacity="0.88" stroke="#df866b" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M56 44l2.4 9.6L68 56l-9.6 2.4L56 68l-2.4-9.6L44 56l9.6-2.4L56 44Z" fill="#f7e6c4" fill-opacity="0.55"/>
+            </svg>
+          </div>
           <h3>有什么可以帮你？</h3>
           <p>最新对话会紧邻上方输入框显示；开启「附带我的数据」可结合 D1 精确汇总分析。</p>
           <div class="aic-starter-grid">
-            <button type="button" class="aic-starter-card" data-qscope="all" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">
-              <strong>今日概览</strong><span>消费余量 + 雷达要点</span>
+            <button type="button" class="aic-starter-card" data-qscope="all" data-qprompt="结合我的数据，总结本月的消费预算进度和信号雷达重点。">
+              <strong>今日概览</strong><span>预算进度 + 雷达要点</span>
             </button>
             <button type="button" class="aic-starter-card" data-qscope="portfolio" data-qprompt="我的资产配置和科技关联敞口有什么需要注意的风险红线？">
               <strong>风控检查</strong><span>红线与科技敞口</span>

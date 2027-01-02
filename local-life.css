@@ -13,13 +13,97 @@
 }
 
 .local-life-head {
+  position: relative;
+  overflow: hidden;
+  min-height: 112px;
   justify-content: space-between;
   gap: 12px 20px;
+  background: var(--md-surface-container);
+}
+
+.local-life-head::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(25, 29, 37, 0.94) 0%, rgba(25, 29, 37, 0.80) 44%, rgba(25, 29, 37, 0.24) 78%, rgba(25, 29, 37, 0.08) 100%);
+}
+
+.local-life-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-color: #191d25;
+  background-position: right center;
+  background-size: auto 115%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.local-life-art.art-beijing {
+  background-image: url('./illustrations/local-life-beijing.webp?v=33');
+}
+
+.local-life-art.art-taiyuan {
+  background-image: url('./illustrations/local-life-taiyuan.webp?v=33');
+}
+
+.local-life-head[data-city="beijing"] .art-beijing,
+.local-life-head[data-city="taiyuan"] .art-taiyuan {
+  opacity: 1;
+}
+
+.local-life-intro,
+.local-life-controls {
+  position: relative;
+  z-index: 2;
 }
 
 .local-life-intro {
   flex: 1 1 250px;
   min-width: 0;
+}
+
+/* Light mode: cohesive Morandi deep-slate hero frame (no harsh white edge or color inversion) */
+html[data-theme="light"] .local-life-head {
+  background: #191d25;
+  color: #eef2f9;
+  border-color: rgba(25, 29, 37, 0.16);
+  --local-life-secondary: rgba(215, 224, 240, 0.82);
+}
+html[data-theme="light"] .local-life-head .local-life-cities {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 18, 25, 0.48);
+  backdrop-filter: blur(6px);
+}
+html[data-theme="light"] .local-life-head .local-life-city span {
+  color: rgba(226, 232, 245, 0.84);
+}
+html[data-theme="light"] .local-life-head .local-life-city input:checked + span {
+  background: rgba(229, 190, 126, 0.24);
+  color: #f6e7c8;
+}
+html[data-theme="light"] .local-life-head .local-life-refresh {
+  background: rgba(15, 18, 25, 0.56);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #eef2f9;
+  backdrop-filter: blur(6px);
+}
+
+@media (max-width: 768px) {
+  .local-life-head {
+    min-height: 118px;
+  }
+  .local-life-art {
+    background-size: auto 108%;
+    background-position: right -16px center;
+  }
+  .local-life-head::after {
+    background: linear-gradient(90deg, rgba(25, 29, 37, 0.92) 0%, rgba(25, 29, 37, 0.72) 52%, rgba(25, 29, 37, 0.22) 100%);
+  }
 }
 
 .local-life-head h2,

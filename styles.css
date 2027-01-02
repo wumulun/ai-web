@@ -2191,17 +2191,17 @@ body {
 }
 
 .vault-lock-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 22px;
-  margin: 0 auto;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
+  width: 124px;
+  height: 96px;
+  border-radius: 0;
+  margin: 0 auto 2px;
+  background: transparent;
+  color: var(--md-on-surface-variant);
   display: grid;
   place-items: center;
 }
 
-.vault-lock-icon svg { width: 28px; height: 28px; }
+.vault-lock-icon svg { width: 124px; height: 96px; display: block; }
 .vault-lock-card h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
 .vault-lock-desc { font-size: 13px; color: var(--md-on-surface-variant); line-height: 1.6; }
 
@@ -4688,13 +4688,15 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
   user-select: none;
 }
 
-/* Today 2×2 Cockpit */
+/* Today 3-Card Cockpit with Morandi Corner Watermarks */
 .today-cockpit-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .cockpit-tile {
+  position: relative;
+  overflow: hidden;
   text-align: left;
   border: 1px solid var(--md-outline-variant);
   border-radius: 16px;
@@ -4711,9 +4713,30 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
 }
 .cockpit-tile:hover { background: var(--md-surface-container-high); }
 .cockpit-tile:active { transform: scale(0.98); }
+.cockpit-label,
+.cockpit-val,
+.cockpit-sub {
+  position: relative;
+  z-index: 1;
+}
 .cockpit-label { font-size: 11px; font-weight: 600; color: var(--md-on-surface-variant); }
 .cockpit-val { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cockpit-sub { font-size: 11px; color: var(--md-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cockpit-wm {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  width: 46px;
+  height: 46px;
+  pointer-events: none;
+  color: var(--md-on-surface-variant);
+  opacity: 0.24;
+  z-index: 0;
+  transition: opacity 0.25s ease;
+}
+.cockpit-wm svg { width: 100%; height: 100%; display: block; }
+html[data-theme="light"] .cockpit-wm { opacity: 0.22; }
+html[data-quiet="1"] .cockpit-wm { opacity: 0.04; }
 
 /* Tools Subtabs (3 equal columns) */
 .tools-subtabs {
@@ -4972,7 +4995,7 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
 }
 .feeds-calm-footer p { margin: 0; font-size: 12.5px; color: var(--md-on-surface-variant); }
 
-/* Vault Enhancements: Improve Quota, Stage Goal, Emergency Fund, Risk Redlines, Yield, Notes */
+/* Vault Enhancements: Stage Goal, Emergency Fund, Risk Redlines, Yield, Notes */
 .improve-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .improve-quota-form { display: flex; align-items: center; gap: 6px; }
 .improve-quota-form input {
@@ -4984,14 +5007,13 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
   color: var(--md-on-surface);
   font-size: 13px;
 }
-.improve-metrics, .emergency-metrics {
+.emergency-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 0;
 }
-.emergency-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0; }
-.improve-metrics > div, .emergency-metrics > div {
+.emergency-metrics > div {
   background: var(--md-surface-container-low);
   border-radius: 12px;
   padding: 8px 10px;
@@ -4999,13 +5021,152 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
   flex-direction: column;
   gap: 2px;
 }
-.improve-metrics span, .emergency-metrics span { font-size: 11px; color: var(--md-on-surface-variant); }
-.improve-metrics strong, .emergency-metrics strong { font-size: 15px; font-weight: 700; }
-.improve-metrics .is-highlight, .emergency-metrics .is-highlight { background: rgba(20, 184, 166, 0.12); }
-.improve-metrics .is-highlight strong, .emergency-metrics .is-highlight strong { color: #0d9488; }
-[data-theme="dark"] .improve-metrics .is-highlight strong,
+.emergency-metrics span { font-size: 11px; color: var(--md-on-surface-variant); }
+.emergency-metrics strong { font-size: 15px; font-weight: 700; }
+.emergency-metrics .is-highlight { background: rgba(20, 184, 166, 0.12); }
+.emergency-metrics .is-highlight strong { color: #0d9488; }
 [data-theme="dark"] .emergency-metrics .is-highlight strong { color: #2dd4bf; }
 .vault-progress-fill.improve-fill { background: #14b8a6; }
+
+/* Rail Relax Scene Illustration Banner */
+.rail-scene-banner {
+  margin: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--md-outline-variant);
+  background: #191d25;
+  height: 196px;
+}
+.rail-scene-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+  display: block;
+}
+html[data-theme="light"] .rail-scene-banner {
+  border-color: rgba(25, 29, 37, 0.14);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
+}
+
+/* Global Calm Empty State Illustration */
+.calm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--md-on-surface-variant);
+}
+.calm-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.calm-empty-svg {
+  width: 112px;
+  height: 84px;
+  display: block;
+  color: var(--md-on-surface-variant);
+}
+.calm-empty-art {
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* Daily Book Recommendations */
+.book-recs-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.book-recs-head h3 { margin: 0 0 2px; }
+.book-recs-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.book-recs-date {
+  font-size: 11.5px;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+.book-recs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.book-rec-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  min-width: 0;
+}
+.book-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.book-rec-tag {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.book-rec-author {
+  font-size: 11.5px;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.book-rec-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+  line-height: 1.35;
+}
+.book-rec-reason {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--md-on-surface-variant);
+  flex: 1 1 auto;
+}
+.book-rec-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 12px;
+  height: 30px;
+  padding: 0 11px;
+}
+.book-rec-btn.is-owned {
+  opacity: 0.72;
+  cursor: default;
+}
+.book-recs-loading {
+  grid-column: 1 / -1;
+  padding: 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--md-on-surface-variant);
+}
 
 .stage-goal-summary { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: var(--md-surface-container-low); }
 .stage-goal-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr auto; gap: 8px; margin-top: 10px; }
@@ -5186,13 +5347,19 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
   .primary-tab svg { width: 20px; height: 20px; }
   .nav-label { font-size: 10.5px; }
 
-  /* Today 2×2 Cockpit */
+  /* Today 3-Card Cockpit (2 top + 1 full-width bottom) */
   .today-cockpit-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  .today-cockpit-grid .cockpit-tile:nth-child(3) {
+    grid-column: 1 / -1;
+  }
   .cockpit-tile { padding: 10px 11px; border-radius: 14px; }
   .cockpit-val { font-size: 15px; }
+  .cockpit-wm { width: 42px; height: 42px; right: 5px; bottom: 3px; }
+  .rail-scene-banner { height: 156px; }
+  .book-recs-grid { grid-template-columns: minmax(0, 1fr); }
 
   /* Single-row equal-width subtabs & action buttons (ZERO orphan wraps) */
   .tools-subtabs { max-width: 100%; }
@@ -5307,7 +5474,6 @@ html[data-quiet="1"] #markets-radar-view .radar-sig-pill {
   .rail-config-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rail-config-form button { grid-column: 1 / -1; }
   .radar-pinned-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-  .improve-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   .emergency-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .emergency-metrics strong { font-size: 13px; }
   .notes-dim-pills { gap: 5px; }
