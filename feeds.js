@@ -40,7 +40,7 @@
     isRefreshing: false,
     isGeneratingDigest: false,
     isLoadingDigests: false,
-    viewMode: 'digests', // 'digests' (default) | 'stream' | 'local-life'
+    viewMode: window.AiCore.getSectionView('feeds', VIEW_MODES),
     lowStim: localStorage.getItem(STORAGE_LOW_STIM) !== '0',
     apiUrl: DEFAULT_API_URL,
     token: '',
@@ -1473,6 +1473,7 @@
 
   function setViewMode(mode) {
     state.viewMode = VIEW_MODES.includes(mode) ? mode : 'digests';
+    window.AiCore.rememberSectionView('feeds', state.viewMode);
     setModeTabStop();
     renderModeView();
     if (state.viewMode === 'local-life') {
@@ -1496,8 +1497,9 @@
     state.apiUrl = resolveApiUrl();
     state.token = readToken();
     updateAuthChrome();
+    setModeTabStop();
+    renderModeView();
     if (state.viewMode === 'local-life') {
-      renderModeView();
       activateLocalLife();
       return;
     }

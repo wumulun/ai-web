@@ -34,13 +34,13 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=38" />
+  <link rel="manifest" href="./manifest.webmanifest?v=39" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/orbit-180.png?v=27" />
   <link rel="icon" type="image/svg+xml" href="./icons/orbit.svg?v=27" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/orbit-192.png?v=27" />
-  <link rel="stylesheet" href="./styles.css?v=38" />
-  <link rel="stylesheet" href="./modals.css?v=38" />
-  <link rel="stylesheet" href="./local-life.css?v=38" />
+  <link rel="stylesheet" href="./styles.css?v=39" />
+  <link rel="stylesheet" href="./modals.css?v=39" />
+  <link rel="stylesheet" href="./local-life.css?v=39" />
 </head>
 <body>
   <div class="app-shell">
@@ -260,7 +260,7 @@
             <div class="rail-phases-row" id="rail-phases-row"></div>
 
             <figure class="rail-scene-banner">
-              <img src="./illustrations/tool-rail-relax.webp?v=38" alt="高铁车窗远山与咖啡书本插画" loading="lazy" decoding="async" />
+              <img src="./illustrations/tool-rail-relax.webp?v=39" alt="高铁车窗远山与咖啡书本插画" loading="lazy" decoding="async" />
             </figure>
 
             <div class="rail-clock-wrap">
@@ -1368,7 +1368,7 @@
       <div class="pwa-modal-head">
         <div>
           <h2 id="settings-modal-title">设置</h2>
-          <p id="settings-version-label">AI Assistant · v38</p>
+          <p id="settings-version-label">AI Assistant · v39</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
@@ -1390,7 +1390,12 @@
               <button type="submit" class="chip-btn accent-chip">保存名称</button>
               <button type="button" class="chip-btn" id="settings-brand-reset">恢复默认</button>
             </div>
-            <p class="settings-brand-hint" id="settings-brand-hint">只保存在当前浏览器或 PWA，不同步，也不改变桌面图标名称。</p>
+            <p class="settings-brand-hint" id="settings-brand-hint">名称仅保存在本机。已安装的桌面图标由系统管理，网页不能自动改名。</p>
+            <details class="settings-brand-hint">
+              <summary>怎样修改桌面图标名称？</summary>
+              <p>长按桌面图标，若有「编辑」或「重命名」，可粘贴上面的名称。若没有，可在浏览器「添加到主屏幕」时查看是否允许编辑名称；若系统也不提供该选项，请保留原图标，不用卸载。</p>
+              <button type="button" class="chip-btn" id="settings-brand-copy">复制已保存的名称</button>
+            </details>
           </form>
           <div class="settings-section">
             <h4>主题色盘</h4>
@@ -1466,6 +1471,10 @@
           <label class="vault-checkbox">
             <input id="ai-chat-economy-chk" type="checkbox" checked />
             <span>Chat 省 Token 模式（默认开：近 6 轮、低思考、限 800 tokens）</span>
+          </label>
+          <label class="vault-checkbox">
+            <input id="ai-default-web-search" type="checkbox" />
+            <span>AI 对话默认联网搜索（默认关闭，本机即时保存；对话内可临时切换）</span>
           </label>
           <label class="vault-checkbox">
             <input id="ai-bg-external-chk" type="checkbox" />
@@ -1823,7 +1832,7 @@
               <input type="checkbox" id="aic-attach-data" />
               <span>附带我的数据</span>
             </label>
-            <label class="aic-ctx-pill" id="aic-web-pill" title="按需开启 Google 联网搜索（默认关，不耗搜索配额）">
+            <label class="aic-ctx-pill" id="aic-web-pill" title="临时切换本次对话的 Google 联网搜索；默认值可在 AI 引擎设置修改">
               <input type="checkbox" id="aic-web-search" />
               <span>🌐 联网搜索</span>
             </label>
@@ -1872,14 +1881,14 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=38"></script>
-  <script src="./core.js?v=38"></script>
-  <script src="./calendar.js?v=38"></script>
-  <script src="./markets.js?v=38"></script>
-  <script src="./signals.js?v=38"></script>
-  <script src="./local-life.js?v=38"></script>
-  <script src="./feeds.js?v=38"></script>
-  <script src="./vault.js?v=38"></script>
-  <script src="./ai-chat.js?v=38"></script>
+  <script src="./pwa.js?v=39"></script>
+  <script src="./core.js?v=39"></script>
+  <script src="./calendar.js?v=39"></script>
+  <script src="./markets.js?v=39"></script>
+  <script src="./signals.js?v=39"></script>
+  <script src="./local-life.js?v=39"></script>
+  <script src="./feeds.js?v=39"></script>
+  <script src="./vault.js?v=39"></script>
+  <script src="./ai-chat.js?v=39"></script>
 </body>
 </html>

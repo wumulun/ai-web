@@ -30,6 +30,7 @@
     contextScope: 'portfolio', // 'all' | 'portfolio' | 'radar' | 'life'
   };
 
+  const STORAGE_WEB_SEARCH_DEFAULT = 'aiweb_chat_web_search_default_v1';
   const $ = (id) => document.getElementById(id);
   const els = {};
 
@@ -52,7 +53,7 @@
       // Settings AI Dual Switches
       'ai-key-status', 'ai-daily-usage-pill',
       'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
-      'ai-chat-economy-chk', 'ai-daily-limit',
+      'ai-chat-economy-chk', 'ai-daily-limit', 'ai-default-web-search',
       'ai-bg-external-chk', 'ai-bg-model-row', 'ai-bg-model-sel', 'ai-bg-model-custom',
       'ai-fallback-chk', 'btn-ai-save-config', 'btn-ai-test-conn', 'ai-test-result',
     ];
@@ -327,9 +328,22 @@
     if (els.aicTabCapture) els.aicTabCapture.classList.toggle('active', state.mode === 'capture');
   }
 
+  function getDefaultWebSearch() {
+    try { return localStorage.getItem(STORAGE_WEB_SEARCH_DEFAULT) === '1'; }
+    catch (_) { return false; }
+  }
+
+  function applyDefaultWebSearch() {
+    const enabled = getDefaultWebSearch();
+    if (els.aiDefaultWebSearch) els.aiDefaultWebSearch.checked = enabled;
+    if (els.aicWebSearch) els.aicWebSearch.checked = enabled;
+    els.aicWebPill?.classList.toggle('is-on', enabled);
+  }
+
   async function openModal(defaultMode = 'chat') {
     if (!els.aiChatModal) return;
     closePicker();
+    if (!state.open) applyDefaultWebSearch();
     state.mode = defaultMode === 'capture' ? 'capture' : 'chat';
     renderModalAuth();
     state.open = true;
@@ -729,6 +743,7 @@
 
   function startNewChatSession() {
     if (state.streaming) return;
+    applyDefaultWebSearch();
     clearChatImages();
     revokeMessageImages();
     state.activeSessionId = '';
@@ -1635,6 +1650,20 @@
     }
 
     // Settings AI Dual Switches
+    els.aiDefaultWebSearch?.addEventListener('change', () => {
+      try {
+        localStorage.setItem(STORAGE_WEB_SEARCH_DEFAULT, els.aiDefaultWebSearch.checked ? '1' : '0');
+        window.AiCore?.showGlobalToast?.('联网搜索默认值已保存到本机');
+      } catch (_) {
+        window.AiCore?.showGlobalToast?.('无法保存联网搜索默认值', true);
+      }
+      applyDefaultWebSearch();
+    });
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_WEB_SEARCH_DEFAULT || event.key === null) {
+        if (els.aiDefaultWebSearch) els.aiDefaultWebSearch.checked = getDefaultWebSearch();
+      }
+    });
     if (els.btnAiRefreshModels) {
       els.btnAiRefreshModels.addEventListener('click', async () => {
         els.btnAiRefreshModels.disabled = true;
@@ -1675,6 +1704,7 @@
     if (state.initialized) return;
     state.initialized = true;
     cacheEls();
+    applyDefaultWebSearch();
     bindEvents();
     bindChatViewport();
     syncSettingsVisibility();

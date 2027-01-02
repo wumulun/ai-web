@@ -76,7 +76,7 @@
 
   const state = {
     initialized: false,
-    mode: 'radar', // 'radar' (default) | 'board'
+    mode: window.AiCore.getSectionView('markets', ['radar', 'board']),
     loadedPublic: false,
     loadedCustom: false,
     isLoading: false,
@@ -242,8 +242,7 @@
     return sig.signal_type === filter;
   }
 
-  function setMode(mode) {
-    state.mode = mode === 'radar' ? 'radar' : 'board';
+  function renderMode() {
     const isRadar = state.mode === 'radar';
     if (els.marketsModeBoard) {
       els.marketsModeBoard.classList.toggle('active', !isRadar);
@@ -256,8 +255,13 @@
     if (els.marketsBoardView) els.marketsBoardView.hidden = isRadar;
     if (els.marketsRadarView) els.marketsRadarView.hidden = !isRadar;
     if (els.radarQuickMeta) els.radarQuickMeta.hidden = !isRadar;
+  }
 
-    if (isRadar) {
+  function setMode(mode) {
+    state.mode = mode === 'board' ? 'board' : 'radar';
+    window.AiCore.rememberSectionView('markets', state.mode);
+    renderMode();
+    if (state.mode === 'radar') {
       if (!state.loadedPublic) loadPublicSignals();
       else renderAll();
       if (state.token && !state.loadedCustom) loadCustomWatchlist();
@@ -1533,6 +1537,7 @@
     state.apiUrl = resolveApiUrl();
     state.token = readToken();
     cacheEls();
+    renderMode();
     bindEvents();
 
     // Silently prefetch public count badge when user opens Markets tab

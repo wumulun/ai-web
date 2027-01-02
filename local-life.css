@@ -44,11 +44,11 @@
 }
 
 .local-life-art.art-beijing {
-  background-image: url('./illustrations/local-life-beijing.webp?v=38');
+  background-image: url('./illustrations/local-life-beijing.webp?v=39');
 }
 
 .local-life-art.art-taiyuan {
-  background-image: url('./illustrations/local-life-taiyuan.webp?v=38');
+  background-image: url('./illustrations/local-life-taiyuan.webp?v=39');
 }
 
 .local-life-head[data-city="beijing"] .art-beijing,

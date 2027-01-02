@@ -132,7 +132,7 @@
     mode: 'locked', // 'locked' | 'cloud' | 'local'
     apiUrl: resolveInitialApiUrl(),
     token: '',
-    subTab: 'budget',
+    subTab: window.AiCore.getSectionView('vault', ['budget', 'books', 'assets', 'notes']),
     month: currentMonthStr(),
     bookFilter: 'all',
     bookQuery: '',
@@ -1221,9 +1221,10 @@
   // UI Navigation & Event Bindings
   // =========================================================================
 
-  function switchSubTab(sub) {
+  function switchSubTab(sub, remember = true) {
     const valid = ['budget', 'books', 'assets', 'notes'].includes(sub) ? sub : 'budget';
     state.subTab = valid;
+    if (remember) window.AiCore.rememberSectionView('vault', valid);
     document.querySelectorAll('#vault-workspace .vault-subtab').forEach((btn) => {
       const act = btn.dataset.subtab === valid;
       btn.classList.toggle('active', act);
@@ -1593,7 +1594,7 @@
       els['vault-api-url'].value = state.apiUrl;
       els['exp-date'].value = todayStr();
       bindEvents();
-      switchSubTab(state.subTab || 'budget');
+      switchSubTab(state.subTab, false);
       const savedToken = readSavedToken();
       if (savedToken && state.apiUrl) {
         state.token = savedToken;

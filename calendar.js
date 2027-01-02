@@ -149,7 +149,7 @@
     showInvestNodes: localStorage.getItem(STORAGE_INVEST_NODES_KEY) !== '0',
     events: loadJson(STORAGE_EVENTS_KEY, {}),
     activeTab: 'calendar',
-    activeTool: 'calendar', // 'calendar' | 'rail' | 'review'
+    activeTool: window.AiCore.getSectionView('tools', ['calendar', 'rail', 'review']),
   };
 
   const railState = {
@@ -315,9 +315,10 @@
     }
   }
 
-  function switchTool(toolKey) {
+  function switchTool(toolKey, remember = true) {
     const target = toolKey === 'rail' || toolKey === 'review' ? toolKey : 'calendar';
     calState.activeTool = target;
+    if (remember) window.AiCore.rememberSectionView('tools', target);
     document.querySelectorAll('.tools-subtabs .tool-subtab').forEach((btn) => {
       const act = btn.dataset.tool === target;
       btn.classList.toggle('active', act);
@@ -1043,6 +1044,7 @@
     loadDraftForWeek(reviewState.weekKey);
     renderRailView();
     renderReviewView();
+    if (calState.activeTool !== 'calendar') switchTool(calState.activeTool, false);
     bindEvents();
 
     updateGlobalClock();

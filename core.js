@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v38';
+  const APP_VERSION = 'v39';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -58,7 +58,7 @@
     const ids = [
       'global-toast',
       'topbar-row-main', 'brand-group', 'brand-title',
-      'settings-brand-form', 'settings-brand-name', 'settings-brand-reset',
+      'settings-brand-form', 'settings-brand-name', 'settings-brand-reset', 'settings-brand-copy',
       'btn-feedback', 'feedback-open-badge',
       'sync-queue-pill', 'sync-queue-count', 'btn-sync-now',
       'btn-quiet-mode', 'btn-settings',
@@ -93,6 +93,18 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function getSectionView(section, choices) {
+    try {
+      const saved = localStorage.getItem(`aiweb_submenu_v1_${section}`);
+      if (choices.includes(saved)) return saved;
+    } catch (_) {}
+    return choices[0];
+  }
+
+  function rememberSectionView(section, view) {
+    try { localStorage.setItem(`aiweb_submenu_v1_${section}`, view); } catch (_) {}
   }
 
   function getApiRoute() {
@@ -1134,6 +1146,19 @@
       saveBrandName(els.settingsBrandName?.value);
     });
     els.settingsBrandReset?.addEventListener('click', () => saveBrandName(''));
+    els.settingsBrandCopy?.addEventListener('click', async () => {
+      const name = readBrandName() || DEFAULT_BRAND_NAME;
+      try {
+        await navigator.clipboard.writeText(name);
+        showGlobalToast('已复制名称，可粘贴到桌面名称编辑框');
+      } catch (_) {
+        if (els.settingsBrandName) {
+          els.settingsBrandName.value = name;
+          els.settingsBrandName.select();
+        }
+        showGlobalToast('可长按左上角名称输入框手动复制', true);
+      }
+    });
     window.addEventListener('storage', (event) => {
       if (event.key === STORAGE_BRAND_NAME || event.key === null) renderBrandName();
     });
@@ -1381,6 +1406,8 @@
     escapeHtml,
     emptyStateSvg,
     emptyStateHtml,
+    getSectionView,
+    rememberSectionView,
     getApiRoute,
     setApiRoute,
     resolveApiUrl,
