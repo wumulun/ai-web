@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v29';
+  const APP_VERSION = 'v30';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -1255,17 +1255,20 @@
   }
 
   // =========================================================================
-  // Global Mobile Soft-Keyboard Viewport Lift Fix (v29)
-  // Handles BOTH interactive-widget=resizes-content (Android Chrome/Xiaomi PWA)
-  // AND resizes-visual (iOS Safari / older WebViews) for modals & page forms.
+  // Global Mobile Soft-Keyboard Viewport Lift Fix (v30)
+  // Handles Android resizes-content (inset === 0) AND iOS resizes-visual
+  // without ever misclassifying a shrunk keyboard viewport as closed.
   // =========================================================================
 
   function initKeyboardViewportFix() {
     const root = document.documentElement;
     const vv = window.visualViewport;
     const vk = navigator.virtualKeyboard;
-    let width = window.innerWidth;
-    let restingHeight = Math.max(window.innerHeight, vv?.height || 0);
+    const orientKey = (w, h) => (w > h ? 'landscape' : 'portrait');
+    const restingByOrient = {
+      portrait: Math.max(window.innerHeight, vv?.height || 0),
+      landscape: Math.max(window.innerHeight, vv?.height || 0),
+    };
     let editingUntil = 0;
     let focusOutTimer = 0;
     let frame = 0;
@@ -1316,7 +1319,7 @@
         return;
       }
 
-      // Page-level inputs (记录 / 工具 / 行情 / 信息): ensure focused input sits well above IME
+      // Page-level inputs (记录 / 工具 / 行情 / 信息): keep input & submit comfortably above IME
       const innerScroller = findScrollableAncestor(el, null);
       if (innerScroller) {
         const scRect = innerScroller.getBoundingClientRect();
@@ -1332,7 +1335,6 @@
       const safeTop = top + 16;
       const safeBottom = bottom - 22;
       if (rect.bottom > safeBottom) {
-        // Place the input near the lower third of the visible area so its submit button stays visible too
         const desiredBottom = Math.max(safeTop + rect.height + 8, top + (bottom - top) * 0.68);
         window.scrollBy(0, Math.ceil(rect.bottom - Math.min(safeBottom, desiredBottom)));
       } else if (rect.top < safeTop) {
@@ -1355,16 +1357,19 @@
       const overlayTop = keyboard?.height > 0 && keyboard.top > top ? keyboard.top : height;
       const bottom = Math.max(top + 1, Math.min(visualBottom, overlayTop));
       const inset = Math.max(0, height - bottom);
-      if (Math.abs(nextWidth - width) > 70) {
-        restingHeight = Math.max(height, viewportHeight);
-      }
-      width = nextWidth;
+
       const recentEdit = isEditing || Date.now() < editingUntil;
+      const bucket = orientKey(nextWidth, height);
+      // Never overwrite restingHeight with a shrunk keyboard-state height during editing.
       if (unzoomed && !recentEdit && inset < 60) {
-        restingHeight = Math.max(restingHeight, height, viewportHeight);
+        restingByOrient[bucket] = Math.max(height, viewportHeight);
       }
+      const restingHeight = restingByOrient[bucket] || Math.max(height, viewportHeight);
       const shrunkByLayout = unzoomed && (restingHeight - viewportHeight > 80 || restingHeight - height > 80);
-      const keyboardOpen = isMobile && recentEdit && (inset > 60 || shrunkByLayout);
+      const compactFocusedViewport = unzoomed && isEditing && viewportHeight <= 520
+        && (restingHeight >= 600 || (window.screen?.height || 0) >= 640);
+      const keyboardOpen = isMobile && recentEdit && (inset > 60 || shrunkByLayout || compactFocusedViewport);
+
       const visibleHeight = Math.floor(bottom - top);
       const key = [Math.round(top), visibleHeight, Math.ceil(inset), keyboardOpen].join(':');
       if (key !== measured) {
@@ -1400,10 +1405,7 @@
     vv?.addEventListener('scroll', schedule);
     vk?.addEventListener('geometrychange', settle);
     window.addEventListener('resize', schedule);
-    window.addEventListener('orientationchange', () => {
-      restingHeight = window.innerHeight;
-      settle();
-    });
+    window.addEventListener('orientationchange', settle);
     window.addEventListener('pageshow', settle);
     document.addEventListener('focusin', (e) => {
       if (!editable(e.target)) return;

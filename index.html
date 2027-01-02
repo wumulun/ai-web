@@ -34,12 +34,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=29" />
+  <link rel="manifest" href="./manifest.webmanifest?v=30" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/orbit-180.png?v=27" />
   <link rel="icon" type="image/svg+xml" href="./icons/orbit.svg?v=27" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/orbit-192.png?v=27" />
-  <link rel="stylesheet" href="./styles.css?v=29" />
-  <link rel="stylesheet" href="./local-life.css?v=29" />
+  <link rel="stylesheet" href="./styles.css?v=30" />
+  <link rel="stylesheet" href="./local-life.css?v=30" />
 </head>
 <body>
   <div class="app-shell">
@@ -1804,7 +1804,17 @@
           <button type="button" data-cap-ex="闪念：少看盘多专注核心主业">💡 记条闪念</button>
         </div>
         <form class="aic-capture-form" id="aic-capture-form">
-          <textarea id="aic-capture-input" rows="3" maxlength="600" placeholder="记一笔消费 / 加一本书 / 存一条闪念 / 提一个应用反馈..." required></textarea>
+          <div class="aic-capture-tools">
+            <input id="aic-cap-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden />
+            <button type="button" id="aic-cap-image-add" class="chip-btn aic-cap-image-add" aria-label="上传小票或截图（最多 2 张）">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.4"/><path d="m4 17 5-4 3 2 4-5 4 4"/></svg>
+              <span>传图 / 截图</span>
+            </button>
+            <span class="aic-cap-hint">支持小票、账单或书封截图（最多 2 张，可 Ctrl+V 粘贴）</span>
+          </div>
+          <ul class="aic-image-list" id="aic-cap-image-list" aria-label="待解析截图" hidden></ul>
+          <p class="aic-image-note" id="aic-cap-image-note" role="status" hidden></p>
+          <textarea id="aic-capture-input" rows="3" maxlength="600" placeholder="记一笔消费 / 加一本书 / 存一条闪念，或上传/粘贴小票与书封截图..."></textarea>
           <button type="submit" class="pwa-primary-btn" id="aic-capture-parse-btn">AI 解析预览</button>
         </form>
         <div class="aic-capture-preview" id="aic-capture-preview" hidden></div>
@@ -1812,14 +1822,14 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=29"></script>
-  <script src="./core.js?v=29"></script>
-  <script src="./calendar.js?v=29"></script>
-  <script src="./markets.js?v=29"></script>
-  <script src="./signals.js?v=29"></script>
-  <script src="./local-life.js?v=29"></script>
-  <script src="./feeds.js?v=29"></script>
-  <script src="./vault.js?v=29"></script>
-  <script src="./ai-chat.js?v=29"></script>
+  <script src="./pwa.js?v=30"></script>
+  <script src="./core.js?v=30"></script>
+  <script src="./calendar.js?v=30"></script>
+  <script src="./markets.js?v=30"></script>
+  <script src="./signals.js?v=30"></script>
+  <script src="./local-life.js?v=30"></script>
+  <script src="./feeds.js?v=30"></script>
+  <script src="./vault.js?v=30"></script>
+  <script src="./ai-chat.js?v=30"></script>
 </body>
 </html>

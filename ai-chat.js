@@ -23,6 +23,9 @@
     historyPushed: false,
     capturePreview: null,
     captureMeta: '',
+    captureImages: [],
+    preparingCaptureImages: false,
+    captureImageEpoch: 0,
     contextScope: 'portfolio', // 'all' | 'portfolio' | 'radar' | 'life'
   };
 
@@ -40,6 +43,7 @@
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
       'aic-image-input', 'aic-image-add', 'aic-image-list', 'aic-image-note',
       'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
+      'aic-cap-image-input', 'aic-cap-image-add', 'aic-cap-image-list', 'aic-cap-image-note',
       // Settings AI Dual Switches
       'ai-key-status', 'ai-daily-usage-pill',
       'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
@@ -733,7 +737,9 @@
               }
               renderMessages();
             } else if (curEvent === 'error') {
-              asstMsg.content += `\n\n[错误] ${payload.error || '生成失败'}`;
+              const errMsg = payload.error || '生成失败';
+              asstMsg.content += `\n\n[错误] ${errMsg}`;
+              window.AiCore?.showGlobalToast?.(errMsg, true);
               renderMessages();
             }
           }
@@ -744,7 +750,11 @@
       if (err?.name === 'AbortError') {
         asstMsg.content += asstMsg.content ? '\n\n（已中止）' : '（已中止）';
       } else {
-        asstMsg.content = `[错误] ${err.message || '发送失败'}`;
+        const msg = err instanceof TypeError
+          ? '网络连接失败，请检查线路或网络状态'
+          : (err.message || '发送失败');
+        asstMsg.content = `[错误] ${msg}`;
+        window.AiCore?.showGlobalToast?.(msg, true);
       }
       renderMessages();
     } finally {
@@ -832,24 +842,115 @@
     `;
   }
 
+  function syncCaptureImageControls() {
+    if (!els.aicCapImageAdd || !els.aicCapImageList || !els.aicCapImageNote) return;
+    const hasImages = state.captureImages.length > 0;
+    els.aicCapImageAdd.disabled = state.preparingCaptureImages || state.captureImages.length >= MAX_IMAGES;
+    if (els.aicCaptureParseBtn) els.aicCaptureParseBtn.disabled = state.preparingCaptureImages;
+    els.aicCapImageList.querySelectorAll('button').forEach((btn) => { btn.disabled = state.preparingCaptureImages; });
+    els.aicCapImageNote.hidden = !hasImages && !state.preparingCaptureImages;
+    els.aicCapImageNote.textContent = state.preparingCaptureImages ? '正在压缩截图…' : '解析时仅用于当次识别，原图不会存入云端历史。';
+  }
+
+  function renderCaptureImages() {
+    if (!els.aicCapImageList) return;
+    els.aicCapImageList.replaceChildren();
+    state.captureImages.forEach((attachment, index) => {
+      const tile = document.createElement('li');
+      const img = document.createElement('img');
+      img.alt = `待解析截图 ${index + 1}`;
+      img.src = attachment.url;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.dataset.removeCapImage = String(index);
+      remove.setAttribute('aria-label', `移除截图 ${index + 1}`);
+      remove.textContent = '×';
+      tile.append(img, remove);
+      els.aicCapImageList.append(tile);
+    });
+    els.aicCapImageList.hidden = !state.captureImages.length;
+    syncCaptureImageControls();
+  }
+
+  function clearCaptureImages() {
+    state.captureImageEpoch++;
+    state.preparingCaptureImages = false;
+    for (const img of state.captureImages) URL.revokeObjectURL(img.url);
+    state.captureImages = [];
+    if (els.aicCapImageInput) els.aicCapImageInput.value = '';
+    renderCaptureImages();
+  }
+
+  async function addCaptureImages(files) {
+    if (!isUnlocked() || state.preparingCaptureImages || !files.length) return;
+    const available = MAX_IMAGES - state.captureImages.length;
+    if (files.length > available) window.AiCore?.showGlobalToast?.('每次最多上传 2 张截图', true);
+    const epoch = state.captureImageEpoch;
+    state.preparingCaptureImages = true;
+    syncCaptureImageControls();
+    try {
+      for (const file of files.slice(0, available)) {
+        try {
+          const attachment = await compressChatImage(file);
+          if (epoch !== state.captureImageEpoch || !isUnlocked()) {
+            URL.revokeObjectURL(attachment.url);
+            return;
+          }
+          state.captureImages.push(attachment);
+          renderCaptureImages();
+        } catch (err) {
+          if (epoch !== state.captureImageEpoch) return;
+          window.AiCore?.showGlobalToast?.(err.message || '无法添加截图', true);
+        }
+      }
+    } finally {
+      if (epoch === state.captureImageEpoch) {
+        state.preparingCaptureImages = false;
+        syncCaptureImageControls();
+      }
+    }
+  }
+
   async function handleQuickCaptureParse(e) {
     e.preventDefault();
     const text = (els.aicCaptureInput?.value || '').trim();
-    if (!text || !isUnlocked()) return;
+    const images = state.captureImages.map((img) => img.data);
+    if ((!text && !images.length) || state.preparingCaptureImages || !isUnlocked()) {
+      if (!text && !images.length && isUnlocked()) {
+        window.AiCore?.showGlobalToast?.('请输入快记文字或上传小票/截图', true);
+      }
+      return;
+    }
     if (els.aicCaptureParseBtn) {
       els.aicCaptureParseBtn.disabled = true;
-      els.aicCaptureParseBtn.textContent = '解析中...';
+      els.aicCaptureParseBtn.textContent = images.length ? '识图解析中...' : '解析中...';
     }
     try {
-      const res = await apiJson('/api/ai/quick-capture', { method: 'POST', body: JSON.stringify({ text }) });
+      const res = await apiJson('/api/ai/quick-capture', {
+        method: 'POST',
+        body: JSON.stringify({
+          text,
+          images: images.length ? images : undefined,
+        }),
+      });
       state.capturePreview = res.preview;
       state.captureMeta = res.provider === 'workers_ai' ? 'Workers AI' : res.model || '';
+      if (res.dailyUsage) {
+        if (state.config) state.config.dailyUsage = res.dailyUsage;
+        renderDailyUsagePill(res.dailyUsage);
+      }
+      if (res.fallbackReason && res.fallbackFrom) {
+        window.AiCore?.showGlobalToast?.(`已回退免费模型：${res.fallbackReason}`);
+      }
       renderCapturePreview();
     } catch (err) {
-      window.AiCore?.showGlobalToast?.(err.message || '解析失败', true);
+      const msg = err instanceof TypeError
+        ? '网络连接失败，请检查线路或网络状态'
+        : (err.message || '解析失败');
+      window.AiCore?.showGlobalToast?.(msg, true);
     } finally {
       if (els.aicCaptureParseBtn) {
-        els.aicCaptureParseBtn.disabled = false;
+        els.aicCaptureParseBtn.disabled = state.preparingCaptureImages;
         els.aicCaptureParseBtn.textContent = 'AI 解析预览';
       }
     }
@@ -898,6 +999,7 @@
       }
       state.capturePreview = null;
       if (els.aicCaptureInput) els.aicCaptureInput.value = '';
+      clearCaptureImages();
       renderCapturePreview();
       window.AiCore?.showGlobalToast?.('快记已入库');
       window.dispatchEvent(new CustomEvent('aiweb:sync-flushed', { detail: { synced: 1, remaining: 0 } }));
@@ -1077,6 +1179,38 @@
       });
     }
     if (els.aicCaptureForm) els.aicCaptureForm.addEventListener('submit', handleQuickCaptureParse);
+    if (els.aicCapImageAdd) {
+      els.aicCapImageAdd.addEventListener('click', () => els.aicCapImageInput?.click());
+    }
+    if (els.aicCapImageInput) {
+      els.aicCapImageInput.addEventListener('change', () => {
+        const files = [...(els.aicCapImageInput.files || [])];
+        els.aicCapImageInput.value = '';
+        addCaptureImages(files);
+      });
+    }
+    if (els.aicCapImageList) {
+      els.aicCapImageList.addEventListener('click', (e) => {
+        const remove = e.target.closest('button[data-remove-cap-image]');
+        if (!remove || state.preparingCaptureImages) return;
+        const [img] = state.captureImages.splice(Number(remove.dataset.removeCapImage), 1);
+        if (img) URL.revokeObjectURL(img.url);
+        renderCaptureImages();
+      });
+    }
+    if (els.aicCaptureInput) {
+      els.aicCaptureInput.addEventListener('paste', (e) => {
+        const items = [...(e.clipboardData?.items || [])];
+        const files = items
+          .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+          .map((it) => it.getAsFile())
+          .filter(Boolean);
+        if (files.length) {
+          e.preventDefault();
+          addCaptureImages(files);
+        }
+      });
+    }
     if (els.aicCapturePreview) {
       els.aicCapturePreview.addEventListener('click', (e) => {
         if (e.target.closest('#qcp-confirm-btn')) confirmCaptureSave();
@@ -1114,6 +1248,7 @@
       if (!isUnlocked()) {
         state.abortCtrl?.abort();
         clearChatImages();
+        clearCaptureImages();
         revokeMessageImages();
         state.config = null;
         state.sessions = [];
