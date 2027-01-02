@@ -11,7 +11,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v24';
+  const APP_VERSION = 'v25';
   const HK_PROXY_URL = 'https://43.134.213.133';
   const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
   const DEFAULT_API_URL = HK_PROXY_URL;
@@ -1244,6 +1244,86 @@
     });
   }
 
+  // =========================================================================
+  // Global Mobile Soft-Keyboard Viewport Lift Fix
+  // Keeps bottom sheets, feedback composer, AI chat & inline forms above IME
+  // =========================================================================
+
+  function initKeyboardViewportFix() {
+    const root = document.documentElement;
+    let baseHeight = Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight);
+
+    const isEditable = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA') return !el.disabled && !el.readOnly;
+      if (tag === 'INPUT') {
+        const type = String(el.type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file', 'color', 'hidden'].includes(type) && !el.disabled && !el.readOnly;
+      }
+      return Boolean(el.isContentEditable);
+    };
+
+    const syncViewportVars = () => {
+      const vv = window.visualViewport;
+      const vvh = Math.round(vv ? vv.height : window.innerHeight);
+      const offsetTop = Math.round(vv ? vv.offsetTop : 0);
+      const kbInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      const focused = isEditable(document.activeElement);
+
+      if (!focused && vvh > baseHeight - 80) {
+        baseHeight = Math.max(vvh, Math.round(window.innerHeight));
+      }
+      const isKbOpen = focused && (kbInset > 60 || baseHeight - vvh > 120);
+
+      root.style.setProperty('--vv-height', `${vvh}px`);
+      root.style.setProperty('--vv-offset-top', `${offsetTop}px`);
+      root.style.setProperty('--kb-inset', `${kbInset}px`);
+      root.classList.toggle('kb-open', isKbOpen);
+
+      if (isKbOpen && document.activeElement?.id === 'aic-input') {
+        const msgs = document.getElementById('aic-messages');
+        if (msgs) msgs.scrollTop = msgs.scrollHeight;
+      }
+    };
+
+    const ensureTargetVisible = (target) => {
+      if (!isEditable(target)) return;
+      syncViewportVars();
+      if (target.id === 'aic-input') {
+        const msgs = document.getElementById('aic-messages');
+        if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        return;
+      }
+      try {
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } catch (_) {}
+    };
+
+    syncViewportVars();
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportVars);
+      window.visualViewport.addEventListener('scroll', syncViewportVars);
+    }
+    window.addEventListener('resize', syncViewportVars);
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => {
+        baseHeight = Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight);
+        syncViewportVars();
+      }, 260);
+    });
+    document.addEventListener('focusin', (e) => {
+      const target = e.target;
+      if (!isEditable(target)) return;
+      setTimeout(() => ensureTargetVisible(target), 120);
+      setTimeout(() => ensureTargetVisible(target), 320);
+    });
+    document.addEventListener('focusout', () => {
+      setTimeout(syncViewportVars, 160);
+    });
+  }
+
   function init() {
     if (state.initialized) return;
     state.initialized = true;
@@ -1253,6 +1333,7 @@
     renderSyncQueueUI();
     bindEvents();
     initBottomSheetGestures();
+    initKeyboardViewportFix();
     refreshCockpit();
     prefetchCockpitPublic();
     if (navigator.onLine && isCloudUnlocked() && state.queue.length > 0) {

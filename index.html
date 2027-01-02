@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="dark" data-palette="titanium" data-color-scheme="cn" data-quiet="0">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>AI Assistant · 减负型个人决策驾驶舱</title>
   <meta name="description" content="AI Assistant — 今日驾驶舱、通用工具、投资信号雷达、AI 精选简报与个人私密记录空间。" />
 
@@ -34,11 +34,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest?v=24" />
+  <link rel="manifest" href="./manifest.webmanifest?v=25" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=24" />
+  <link rel="stylesheet" href="./styles.css?v=25" />
 </head>
 <body>
   <div class="app-shell">
@@ -1353,7 +1353,7 @@
       <div class="pwa-modal-head">
         <div>
           <h2 id="settings-modal-title">设置</h2>
-          <p id="settings-version-label">AI Assistant · v24</p>
+          <p id="settings-version-label">AI Assistant · v25</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
@@ -1730,7 +1730,7 @@
   <!-- Floating Compact AI Assistant Trigger (does not disturb 4-tab nav) -->
   <button id="btn-ai-fab" class="ai-fab" type="button" aria-label="打开 AI 助手与快记" title="AI 助手 / 快记">✦ AI</button>
 
-  <!-- 10. Encapsulated Personal AI Chat & Quick-Capture Bottom Sheet -->
+  <!-- 10. Encapsulated Personal AI Chat & Quick-Capture Bottom Sheet (v25 polished UI) -->
   <div class="pwa-modal ai-chat-modal" id="ai-chat-modal" role="dialog" aria-modal="true" aria-labelledby="aic-title" hidden>
     <div class="pwa-modal-backdrop" id="aic-backdrop"></div>
     <div class="pwa-modal-sheet aic-sheet">
@@ -1740,13 +1740,21 @@
           <button type="button" class="aic-mode-btn active" id="aic-tab-chat" data-aic-mode="chat">对话</button>
           <button type="button" class="aic-mode-btn" id="aic-tab-capture" data-aic-mode="capture">快记</button>
         </div>
+        <div class="aic-top-actions">
+          <button type="button" class="chip-btn aic-top-btn" id="aic-new-top" aria-label="新对话">新对话</button>
+          <button type="button" class="chip-btn aic-top-btn" id="aic-sess-toggle">会话</button>
+          <button type="button" class="icon-btn square" id="aic-close" aria-label="关闭 AI 助手">×</button>
+        </div>
+      </div>
+
+      <div class="aic-subbar" id="aic-subbar">
         <select id="aic-model-sel" class="aic-model-sel" aria-label="切换对话模型"></select>
-        <button type="button" class="chip-btn aic-sess-btn" id="aic-sess-toggle">会话</button>
-        <button type="button" class="icon-btn square" id="aic-close" aria-label="关闭 AI 助手">×</button>
+        <span class="aic-economy-badge" id="aic-economy-badge">省Token</span>
       </div>
 
       <!-- Locked Guide Overlay -->
       <div class="aic-locked-view" id="aic-locked-view" hidden>
+        <div class="aic-welcome-icon" aria-hidden="true">✦</div>
         <h3 id="aic-title">AI 助手需要解锁</h3>
         <p>为保护你的 Gemini API 额度与个人数据，所有 AI 对话、快记与持仓解读均强制 Bearer Token 鉴权。</p>
         <button type="button" class="pwa-primary-btn" id="aic-goto-unlock">前往「记录」解锁口令</button>
@@ -1762,40 +1770,41 @@
           <div class="aic-sess-list" id="aic-sess-list"></div>
         </div>
 
-        <div class="aic-messages" id="aic-messages">
-          <div class="aic-empty">纯净通用对话模式。勾选下方「附带我的数据」即可结合 D1 精确快照分析。</div>
-        </div>
+        <div class="aic-messages" id="aic-messages"></div>
 
         <div class="aic-composer">
-          <div class="aic-composer-meta">
-            <label class="aic-ctx-toggle">
+          <div class="aic-toolbar">
+            <label class="aic-ctx-pill" id="aic-ctx-pill">
               <input type="checkbox" id="aic-attach-data" />
               <span>附带我的数据</span>
             </label>
             <div class="aic-ctx-scopes" id="aic-ctx-scopes" hidden>
               <button type="button" class="aic-scope-btn active" data-ctx-scope="portfolio">仅持仓</button>
               <button type="button" class="aic-scope-btn" data-ctx-scope="radar">仅雷达</button>
-              <button type="button" class="aic-scope-btn" data-ctx-scope="life">消费/生活</button>
+              <button type="button" class="aic-scope-btn" data-ctx-scope="life">生活</button>
               <button type="button" class="aic-scope-btn" data-ctx-scope="all">全部</button>
             </div>
-            <div class="aic-quick-chips" id="aic-quick-chips">
-              <button type="button" data-qscope="all" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">今日概览</button>
-              <button type="button" data-qscope="portfolio" data-qprompt="我的资产配置和科技关联敞口有什么需要注意的风险红线？">风控检查</button>
-              <button type="button" data-qscope="life" data-qprompt="用 3 句话给我一个今天不焦虑的行动清单。">减负清单</button>
-              <button type="button" data-qscope="life" data-qprompt="帮我梳理最近闪念和周复盘里的关键主题。">复盘脉络</button>
-            </div>
           </div>
-          <form class="aic-input-row" id="aic-form">
-            <textarea id="aic-input" rows="1" maxlength="4000" placeholder="输入问题...（Enter 发送，Shift+Enter 换行）"></textarea>
-            <button type="submit" class="chip-btn accent-chip" id="aic-send-btn">发送</button>
-            <button type="button" class="chip-btn danger-chip" id="aic-stop-btn" hidden>停止</button>
+          <form class="aic-input-shell" id="aic-form">
+            <textarea id="aic-input" rows="1" maxlength="4000" placeholder="问点什么…（Enter 发送）"></textarea>
+            <button type="submit" class="aic-send-circle" id="aic-send-btn" aria-label="发送消息">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            </button>
+            <button type="button" class="aic-send-circle is-stop" id="aic-stop-btn" aria-label="停止生成" hidden>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>
+            </button>
           </form>
         </div>
       </div>
 
       <!-- Quick Capture Panel -->
       <div class="aic-capture-panel" id="aic-capture-panel" hidden>
-        <p class="panel-sub">输入一句自然语言（例如：“刚喝了 28 元手冲咖啡”或“想读《原则》”），AI 自动解析为结构化预览，确认后入库。</p>
+        <p class="panel-sub">输入一句自然语言，AI 自动解析为结构化预览卡，确认后一键入库（断网走离线队列）。</p>
+        <div class="aic-capture-examples" id="aic-capture-examples">
+          <button type="button" data-cap-ex="刚喝了 28 元手冲咖啡">☕ 28元咖啡</button>
+          <button type="button" data-cap-ex="想读《原则》瑞·达利欧">📖 想读《原则》</button>
+          <button type="button" data-cap-ex="闪念：少看盘多专注核心主业">💡 记条闪念</button>
+        </div>
         <form class="aic-capture-form" id="aic-capture-form">
           <textarea id="aic-capture-input" rows="3" maxlength="600" placeholder="记一笔消费 / 加一本书 / 存一条闪念 / 提一个应用反馈..." required></textarea>
           <button type="submit" class="pwa-primary-btn" id="aic-capture-parse-btn">AI 解析预览</button>
@@ -1805,13 +1814,13 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=24"></script>
-  <script src="./core.js?v=24"></script>
-  <script src="./calendar.js?v=24"></script>
-  <script src="./markets.js?v=24"></script>
-  <script src="./signals.js?v=24"></script>
-  <script src="./feeds.js?v=24"></script>
-  <script src="./vault.js?v=24"></script>
-  <script src="./ai-chat.js?v=24"></script>
+  <script src="./pwa.js?v=25"></script>
+  <script src="./core.js?v=25"></script>
+  <script src="./calendar.js?v=25"></script>
+  <script src="./markets.js?v=25"></script>
+  <script src="./signals.js?v=25"></script>
+  <script src="./feeds.js?v=25"></script>
+  <script src="./vault.js?v=25"></script>
+  <script src="./ai-chat.js?v=25"></script>
 </body>
 </html>

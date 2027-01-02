@@ -29,12 +29,13 @@
   function cacheEls() {
     const ids = [
       'btn-ai-fab', 'ai-chat-modal', 'aic-backdrop', 'aic-close',
-      'aic-tab-chat', 'aic-tab-capture', 'aic-model-sel', 'aic-sess-toggle',
+      'aic-tab-chat', 'aic-tab-capture', 'aic-subbar', 'aic-model-sel', 'aic-economy-badge',
+      'aic-new-top', 'aic-sess-toggle',
       'aic-locked-view', 'aic-goto-unlock',
       'aic-chat-panel', 'aic-sessions-drawer', 'aic-new-session', 'aic-sess-list',
-      'aic-messages', 'aic-attach-data', 'aic-ctx-scopes', 'aic-quick-chips',
+      'aic-messages', 'aic-attach-data', 'aic-ctx-pill', 'aic-ctx-scopes',
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
-      'aic-capture-panel', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
+      'aic-capture-panel', 'aic-capture-examples', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
       // Settings AI Dual Switches
       'settings-ai-section', 'settings-tab-ai', 'ai-key-status', 'ai-daily-usage-pill',
       'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
@@ -249,6 +250,11 @@
     populateModelSelect(els.aiBgModelSel, state.config.ai_bg_model);
     if (els.aiBgModelCustom) els.aiBgModelCustom.value = '';
     if (els.aiFallbackChk) els.aiFallbackChk.checked = state.config.ai_fallback_free !== false;
+    if (els.aicEconomyBadge) {
+      const econ = state.config.ai_chat_economy !== false;
+      els.aicEconomyBadge.textContent = econ ? '省Token' : '标准深度';
+      els.aicEconomyBadge.classList.toggle('is-econ', econ);
+    }
   }
 
   async function saveSettingsConfig() {
@@ -311,11 +317,13 @@
 
   function renderModalAuth() {
     const unlocked = isUnlocked();
+    const inChat = unlocked && state.mode === 'chat';
     if (els.aicLockedView) els.aicLockedView.hidden = unlocked;
-    if (els.aicChatPanel) els.aicChatPanel.hidden = !unlocked || state.mode !== 'chat';
+    if (els.aicChatPanel) els.aicChatPanel.hidden = !inChat;
     if (els.aicCapturePanel) els.aicCapturePanel.hidden = !unlocked || state.mode !== 'capture';
-    if (els.aicModelSel) els.aicModelSel.hidden = !unlocked || state.mode !== 'chat';
-    if (els.aicSessToggle) els.aicSessToggle.hidden = !unlocked || state.mode !== 'chat';
+    if (els.aicSubbar) els.aicSubbar.hidden = !inChat;
+    if (els.aicNewTop) els.aicNewTop.hidden = !inChat;
+    if (els.aicSessToggle) els.aicSessToggle.hidden = !inChat;
     if (els.aicTabChat) els.aicTabChat.classList.toggle('active', state.mode === 'chat');
     if (els.aicTabCapture) els.aicTabCapture.classList.toggle('active', state.mode === 'capture');
   }
@@ -390,29 +398,72 @@
     }
   }
 
+  function autoSizeInput() {
+    if (!els.aicInput) return;
+    els.aicInput.style.height = 'auto';
+    const nextH = Math.min(104, Math.max(36, els.aicInput.scrollHeight));
+    els.aicInput.style.height = `${nextH}px`;
+  }
+
+  function startNewChatSession() {
+    state.activeSessionId = '';
+    state.messages = [];
+    renderMessages();
+    renderSessions();
+    if (els.aicSessionsDrawer) els.aicSessionsDrawer.hidden = true;
+  }
+
   function renderMessages() {
     if (!els.aicMessages) return;
     if (state.messages.length === 0) {
-      els.aicMessages.innerHTML = '<div class="aic-empty">纯净通用对话模式。勾选下方「附带我的数据」即可结合 D1 精确快照分析。</div>';
+      els.aicMessages.innerHTML = `
+        <div class="aic-welcome">
+          <div class="aic-welcome-icon" aria-hidden="true">✦</div>
+          <h3>有什么可以帮你？</h3>
+          <p>默认纯净通用对话；开启左下角「附带我的数据」可结合 D1 精确汇总分析。</p>
+          <div class="aic-starter-grid">
+            <button type="button" class="aic-starter-card" data-qscope="all" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">
+              <strong>今日概览</strong><span>消费余量 + 雷达要点</span>
+            </button>
+            <button type="button" class="aic-starter-card" data-qscope="portfolio" data-qprompt="我的资产配置和科技关联敞口有什么需要注意的风险红线？">
+              <strong>风控检查</strong><span>红线与科技敞口</span>
+            </button>
+            <button type="button" class="aic-starter-card" data-qscope="life" data-qprompt="用 3 句话给我一个今天不焦虑的行动清单。">
+              <strong>减负清单</strong><span>3 句话今日聚焦</span>
+            </button>
+            <button type="button" class="aic-starter-card" data-qscope="life" data-qprompt="帮我梳理最近闪念和周复盘里的关键主题。">
+              <strong>复盘脉络</strong><span>闪念与周复盘归纳</span>
+            </button>
+          </div>
+        </div>`;
       return;
     }
     els.aicMessages.innerHTML = state.messages
-      .map((m) => {
+      .map((m, idx) => {
         const isUser = m.role === 'user';
+        if (isUser) {
+          return `
+            <div class="aic-msg is-user">
+              <div class="aic-msg-bubble">${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
+            </div>`;
+        }
         const rawReason = String(m.fallbackReason || '').trim();
         const shortReason = rawReason.length > 72 ? `${rawReason.slice(0, 72)}…` : rawReason;
         const fallbackNote = m.fallbackFrom
           ? ` · 已从 ${escapeHtml(m.fallbackFrom)} 回退${shortReason ? `（原因：${escapeHtml(shortReason)}）` : ''}`
           : '';
-        const badge = !isUser && m.model
-          ? `<div class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}</div>`
+        const modelText = m.model ? `${escapeHtml(m.provider === 'workers_ai' ? 'Workers AI' : m.model)}${fallbackNote}` : '';
+        const bodyHtml = m.content
+          ? renderMarkdown(m.content)
+          : '<div class="aic-typing" aria-label="生成中"><i></i><i></i><i></i></div>';
+        const footHtml = m.content
+          ? `<div class="aic-msg-foot"><span class="aic-msg-meta"${rawReason ? ` title="${escapeHtml(rawReason)}"` : ''}>${modelText}</span><button type="button" class="aic-copy-msg" data-copy-msg="${idx}">复制</button></div>`
           : '';
         return `
-          <div class="aic-msg ${isUser ? 'is-user' : 'is-asst'}">
-            <div class="aic-msg-bubble">${isUser ? escapeHtml(m.content).replace(/\n/g, '<br>') : renderMarkdown(m.content || '…')}</div>
-            ${badge}
-          </div>
-        `;
+          <div class="aic-msg is-asst">
+            <div class="aic-msg-bubble">${bodyHtml}</div>
+            ${footHtml}
+          </div>`;
       })
       .join('');
     els.aicMessages.scrollTop = els.aicMessages.scrollHeight;
@@ -435,7 +486,10 @@
     const asstMsg = { role: 'assistant', content: '', provider: '', model: '', fallbackFrom: '', fallbackReason: '' };
     state.messages.push(asstMsg);
     renderMessages();
-    if (els.aicInput) els.aicInput.value = '';
+    if (els.aicInput) {
+      els.aicInput.value = '';
+      autoSizeInput();
+    }
 
     setStreaming(true);
     state.abortCtrl = new AbortController();
@@ -654,7 +708,7 @@
             status: 'open',
             context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
             viewport: `${window.innerWidth}×${window.innerHeight}`,
-            app_version: window.AiCore?.APP_VERSION || 'v24',
+            app_version: window.AiCore?.APP_VERSION || 'v25',
           },
         }, { label: '快记反馈' });
       } else {
@@ -695,13 +749,10 @@
       });
     }
     if (els.aicNewSession) {
-      els.aicNewSession.addEventListener('click', () => {
-        state.activeSessionId = '';
-        state.messages = [];
-        renderMessages();
-        renderSessions();
-        if (els.aicSessionsDrawer) els.aicSessionsDrawer.hidden = true;
-      });
+      els.aicNewSession.addEventListener('click', startNewChatSession);
+    }
+    if (els.aicNewTop) {
+      els.aicNewTop.addEventListener('click', startNewChatSession);
     }
     if (els.aicSessList) {
       els.aicSessList.addEventListener('click', async (e) => {
@@ -737,6 +788,7 @@
       });
     }
     if (els.aicInput) {
+      els.aicInput.addEventListener('input', autoSizeInput);
       els.aicInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
@@ -749,7 +801,9 @@
     }
     if (els.aicAttachData) {
       els.aicAttachData.addEventListener('change', () => {
-        if (els.aicCtxScopes) els.aicCtxScopes.hidden = !els.aicAttachData.checked;
+        const on = Boolean(els.aicAttachData.checked);
+        if (els.aicCtxScopes) els.aicCtxScopes.hidden = !on;
+        if (els.aicCtxPill) els.aicCtxPill.classList.toggle('is-on', on);
       });
     }
     if (els.aicCtxScopes) {
@@ -760,19 +814,12 @@
         els.aicCtxScopes.querySelectorAll('[data-ctx-scope]').forEach((b) => b.classList.toggle('active', b === btn));
       });
     }
-    if (els.aicQuickChips) {
-      els.aicQuickChips.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-qprompt]');
-        if (!b) return;
-        if (els.aicAttachData) els.aicAttachData.checked = true;
-        if (b.dataset.qscope) {
-          state.contextScope = b.dataset.qscope;
-          if (els.aicCtxScopes) {
-            els.aicCtxScopes.hidden = false;
-            els.aicCtxScopes.querySelectorAll('[data-ctx-scope]').forEach((x) => x.classList.toggle('active', x.dataset.ctxScope === state.contextScope));
-          }
-        }
-        sendChatMessage(b.dataset.qprompt);
+    if (els.aicCaptureExamples) {
+      els.aicCaptureExamples.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cap-ex]');
+        if (!btn || !els.aicCaptureInput) return;
+        els.aicCaptureInput.value = btn.dataset.capEx || '';
+        els.aicCaptureInput.focus();
       });
     }
     window.addEventListener('aiweb:ai-usage-updated', (ev) => {
@@ -783,6 +830,30 @@
     });
     if (els.aicMessages) {
       els.aicMessages.addEventListener('click', (e) => {
+        const starter = e.target.closest('[data-qprompt]');
+        if (starter) {
+          if (els.aicAttachData) els.aicAttachData.checked = true;
+          if (els.aicCtxPill) els.aicCtxPill.classList.add('is-on');
+          if (starter.dataset.qscope) {
+            state.contextScope = starter.dataset.qscope;
+            if (els.aicCtxScopes) {
+              els.aicCtxScopes.hidden = false;
+              els.aicCtxScopes.querySelectorAll('[data-ctx-scope]').forEach((x) => x.classList.toggle('active', x.dataset.ctxScope === state.contextScope));
+            }
+          }
+          sendChatMessage(starter.dataset.qprompt);
+          return;
+        }
+        const copyWhole = e.target.closest('[data-copy-msg]');
+        if (copyWhole) {
+          const msg = state.messages[Number(copyWhole.dataset.copyMsg)];
+          if (msg?.content && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(msg.content).then(() => {
+              window.AiCore?.showGlobalToast?.('已复制回复');
+            }).catch(() => {});
+          }
+          return;
+        }
         const cp = e.target.closest('.md-copy-btn');
         if (!cp) return;
         const pre = cp.closest('.md-code-wrap')?.querySelector('code');
