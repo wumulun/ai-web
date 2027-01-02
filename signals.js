@@ -105,7 +105,7 @@
       'radar-pinned-count', 'radar-pinned-fold-sum', 'radar-pinned-grid', 'btn-radar-manage-pins',
       'radar-pulse-badge', 'radar-pulse-summary', 'radar-pulse-date', 'radar-pulse-grid',
       'radar-signals-fold-sum',
-      'radar-ai-brief-card', 'radar-ai-brief-meta', 'btn-radar-ai-brief', 'radar-ai-brief-content',
+      'radar-ai-brief-card', 'radar-ai-brief-meta', 'btn-radar-ai-brief', 'btn-radar-ai-brief-force', 'radar-ai-brief-content',
       'btn-radar-rules', 'btn-radar-custom', 'radar-custom-count', 'btn-radar-refresh',
       'radar-toast', 'radar-custom-drawer', 'radar-custom-hint', 'btn-radar-goto-vault',
       'radar-custom-form', 'radar-cw-code', 'radar-cw-name', 'radar-cw-market', 'radar-cw-horizon', 'radar-cw-submit',
@@ -136,12 +136,12 @@
   }
 
   function resolveApiUrl() {
+    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
     try {
+      const route = localStorage.getItem('aiweb_api_route_v1');
+      if (route === 'cf') return 'https://ai-web-vault-api.429055295.workers.dev';
       const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      if (!saved || saved === 'https://ai-web-vault-api.429055295.workers.dev') {
-        return DEFAULT_API_URL;
-      }
-      return saved;
+      return saved || DEFAULT_API_URL;
     } catch (_) {
       return DEFAULT_API_URL;
     }
@@ -171,6 +171,7 @@
   }
 
   async function apiFetch(path, options = {}) {
+    state.apiUrl = resolveApiUrl();
     const url = `${state.apiUrl}${path}`;
     const headers = {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -750,26 +751,33 @@
     }
   }
 
-  async function handleGeneratePortfolioBrief() {
+  async function handleGeneratePortfolioBrief(force = false) {
     if (!window.AiCore?.isCloudUnlocked?.()) {
       showToast('请先在「记录」解锁口令', true);
       return;
     }
-    const btn = els.btnRadarAiBrief;
+    const btn = force ? els.btnRadarAiBriefForce : els.btnRadarAiBrief;
     if (btn) { btn.disabled = true; btn.textContent = '解读中...'; }
     if (els.radarAiBriefContent) els.radarAiBriefContent.innerHTML = '<div class="rab-loading">正在基于精确快照生成 30 秒解读...</div>';
     try {
+      state.apiUrl = resolveApiUrl();
       const res = await fetch(`${state.apiUrl}/api/ai/portfolio-brief`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${window.AiCore.readToken()}`,
         },
+        body: JSON.stringify({ force: Boolean(force) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (els.radarAiBriefMeta) {
-        els.radarAiBriefMeta.textContent = data.provider === 'workers_ai' ? 'Workers AI' : data.model || '已生成';
+        const modelLabel = data.provider === 'workers_ai' ? 'Workers AI' : data.model || '已生成';
+        els.radarAiBriefMeta.textContent = `${modelLabel}${data.cached ? ' · 当日缓存' : ''}`;
+      }
+      if (els.btnRadarAiBriefForce) els.btnRadarAiBriefForce.hidden = false;
+      if (data.dailyUsage) {
+        window.dispatchEvent(new CustomEvent('aiweb:ai-usage-updated', { detail: data.dailyUsage }));
       }
       const mkList = (arr, cls, lbl) => (Array.isArray(arr) && arr.length > 0
         ? arr.map((t) => `<li><span class="rf-tier ${cls}">${lbl}</span><span>${escapeHtml(t)}</span></li>`).join('')
@@ -784,7 +792,7 @@
     } catch (err) {
       if (els.radarAiBriefContent) els.radarAiBriefContent.textContent = `解读失败：${err.message}`;
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '生成 30 秒解读'; }
+      if (btn) { btn.disabled = false; btn.textContent = force ? '强制重算' : '生成 30 秒解读'; }
     }
   }
 
@@ -800,11 +808,15 @@
     window.AiCore?.refreshCockpit?.();
   }
 
-  async function loadPublicSignals() {
+  async function loadPublicSignals({ force = false } = {}) {
     state.isLoading = true;
     renderCards();
     try {
-      const data = await apiFetch('/api/signals/public');
+      const ttlMs = window.AiCore?.isTradingHoursBeijing?.() ? 5 * 60 * 1000 : 30 * 60 * 1000;
+      const res = window.AiCore?.cachedGetJson
+        ? await window.AiCore.cachedGetJson('/api/signals/public', { cacheKey: 'signals_public', ttlMs, force })
+        : { data: await apiFetch('/api/signals/public') };
+      const data = res?.data || {};
       state.publicSignals = Array.isArray(data.signals) ? data.signals : [];
       state.groups = Array.isArray(data.groups) ? data.groups : [];
       state.macro = data.macro || null;
@@ -858,11 +870,11 @@
         if (state.customWatchlist.length > 0) {
           await apiFetch('/api/signals/refresh', { method: 'POST', auth: true, body: JSON.stringify({ batch: 'custom' }) });
         }
-        await Promise.all([loadPublicSignals(), loadCustomWatchlist()]);
+        await Promise.all([loadPublicSignals({ force: true }), loadCustomWatchlist()]);
         showToast('已刷新全部监控信号');
       } else {
         const res = await apiFetch('/api/signals/public/refresh', { method: 'POST' });
-        await loadPublicSignals();
+        await loadPublicSignals({ force: true });
         showToast(res.skipped ? res.reason || '刚刚已刷新' : '已刷新 31 只内置标的信号');
       }
     } catch (err) {
@@ -922,11 +934,17 @@
 
   function openRulesModal() {
     renderRulesModal();
-    if (els.radarRulesModal) els.radarRulesModal.hidden = false;
+    if (els.radarRulesModal) {
+      els.radarRulesModal.hidden = false;
+      document.body.style.overflow = 'hidden';
+    }
   }
 
   function closeRulesModal() {
-    if (els.radarRulesModal) els.radarRulesModal.hidden = true;
+    if (els.radarRulesModal) {
+      els.radarRulesModal.hidden = true;
+      document.body.style.overflow = '';
+    }
   }
 
   // =========================================================================
@@ -1285,7 +1303,20 @@
     }
     const seq = ++state.rkReqSeq;
     try {
-      const data = await apiFetch(`/api/signals/kline/${encodeURIComponent(state.rkAsset.asset_id)}?tf=${state.rkTf}`);
+      const kPath = `/api/signals/kline/${encodeURIComponent(state.rkAsset.asset_id)}?tf=${state.rkTf}`;
+      const kKey = `kline_${state.rkAsset.asset_id}_${state.rkTf}`;
+      const res = window.AiCore?.cachedGetJson
+        ? await window.AiCore.cachedGetJson(kPath, {
+            cacheKey: kKey,
+            isStillFresh: (entry) => {
+              if (!entry || !entry.data) return false;
+              const bjToday = window.AiCore.getBeijingDateStr();
+              if (entry.data.bar_status === 'closed' && entry.bjDate === bjToday) return true;
+              return Date.now() - (Number(entry.ts) || 0) < 5 * 60 * 1000;
+            },
+          })
+        : { data: await apiFetch(kPath) };
+      const data = res?.data || {};
       if (seq !== state.rkReqSeq) return;
       state.rkBars = Array.isArray(data.bars) ? data.bars : [];
       state.rkBoll = computeBollSeries(state.rkBars, 20, 2);
@@ -1368,8 +1399,14 @@
     });
 
     if (els.btnRadarAiBrief) {
-      els.btnRadarAiBrief.addEventListener('click', handleGeneratePortfolioBrief);
+      els.btnRadarAiBrief.addEventListener('click', () => handleGeneratePortfolioBrief(false));
     }
+    if (els.btnRadarAiBriefForce) {
+      els.btnRadarAiBriefForce.addEventListener('click', () => handleGeneratePortfolioBrief(true));
+    }
+    window.addEventListener('aiweb:api-route-changed', () => {
+      state.apiUrl = resolveApiUrl();
+    });
 
     if (els.btnRadarManagePins) els.btnRadarManagePins.addEventListener('click', openPinModal);
     if (els.rpinClose) els.rpinClose.addEventListener('click', () => closePinModal(false));

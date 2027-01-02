@@ -2,20 +2,20 @@
    AI Web Service Worker — App Shell Offline Support & Fresh Updates
    ========================================================================== */
 
-const CACHE_NAME = 'ai-web-shell-v22';
+const CACHE_NAME = 'ai-web-shell-v23';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=22',
-  './pwa.js?v=22',
-  './core.js?v=22',
-  './calendar.js?v=22',
-  './markets.js?v=22',
-  './signals.js?v=22',
-  './feeds.js?v=22',
-  './vault.js?v=22',
-  './ai-chat.js?v=22',
-  './manifest.webmanifest',
+  './styles.css?v=23',
+  './pwa.js?v=23',
+  './core.js?v=23',
+  './calendar.js?v=23',
+  './markets.js?v=23',
+  './signals.js?v=23',
+  './feeds.js?v=23',
+  './vault.js?v=23',
+  './ai-chat.js?v=23',
+  './manifest.webmanifest?v=23',
   './icons/icon.svg?v=14',
   './icons/icon-192.png?v=14',
   './icons/icon-512.png?v=14',

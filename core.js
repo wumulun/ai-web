@@ -11,11 +11,17 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v22';
-  const DEFAULT_API_URL = 'https://43.134.213.133';
-  const LEGACY_WORKERS_URL = 'https://ai-web-vault-api.429055295.workers.dev';
+  const APP_VERSION = 'v23';
+  const HK_PROXY_URL = 'https://43.134.213.133';
+  const DIRECT_CF_URL = 'https://ai-web-vault-api.429055295.workers.dev';
+  const DEFAULT_API_URL = HK_PROXY_URL;
+  const LEGACY_WORKERS_URL = DIRECT_CF_URL;
 
   const STORAGE_API_URL = 'aiweb_vault_api_url_v1';
+  const STORAGE_API_ROUTE = 'aiweb_api_route_v1'; // 'hk' | 'cf'
+  const STORAGE_READER_AUTOFETCH = 'aiweb_reader_auto_fetch_v1'; // default '0' (false)
+  const STORAGE_CACHE_PRIORITY = 'aiweb_save_data_cache_v1'; // default '1' (true)
+  const CACHE_KEY_PREFIX = 'aiweb_c_';
   const STORAGE_TOKEN_LOCAL = 'aiweb_vault_token_local_v1';
   const STORAGE_TOKEN_SESSION = 'aiweb_vault_token_session_v1';
   const STORAGE_SYNC_QUEUE = 'aiweb_sync_queue_v1';
@@ -39,6 +45,7 @@
     fbCategory: 'bug',
     fbHistoryPushed: false,
     settingsHistoryPushed: false,
+    settingsTab: 'appearance',
     prefetchedRadar: null,
     prefetchedDigest: null,
     isPrefetchingCockpit: false,
@@ -57,9 +64,12 @@
       'markets-quiet-banner', 'feeds-quiet-banner',
       // Settings Modal
       'settings-modal', 'settings-backdrop', 'settings-close',
+      'settings-tabs', 'settings-tab-ai',
       'settings-palette-grid', 'settings-theme-toggle', 'settings-theme-label',
       'settings-color-toggle', 'settings-color-label',
-      'settings-pwa-btn', 'settings-sync-status', 'settings-sync-btn', 'settings-version-label',
+      'settings-reader-autofetch', 'settings-cache-priority', 'settings-api-route-group',
+      'settings-api-route-hint', 'btn-clear-data-cache',
+      'settings-pwa-btn', 'settings-pwa-label', 'settings-sync-status', 'settings-sync-btn', 'settings-version-label',
       // Feedback Modal
       'feedback-modal', 'feedback-backdrop', 'feedback-close',
       'feedback-form', 'feedback-cat-group', 'feedback-content', 'feedback-context-preview',
@@ -85,13 +95,148 @@
       .replace(/"/g, '&quot;');
   }
 
+  function getApiRoute() {
+    try {
+      const r = localStorage.getItem(STORAGE_API_ROUTE);
+      if (r === 'cf') return 'cf';
+      if (r === 'hk') return 'hk';
+    } catch (_) {}
+    return 'hk';
+  }
+
   function resolveApiUrl() {
     try {
+      const route = localStorage.getItem(STORAGE_API_ROUTE);
+      if (route === 'cf') return DIRECT_CF_URL;
+      if (route === 'hk') return HK_PROXY_URL;
       const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      if (!saved || saved === LEGACY_WORKERS_URL) return DEFAULT_API_URL;
+      if (!saved || saved === LEGACY_WORKERS_URL) return HK_PROXY_URL;
       return saved;
     } catch (_) {
-      return DEFAULT_API_URL;
+      return HK_PROXY_URL;
+    }
+  }
+
+  function setApiRoute(route) {
+    const next = route === 'cf' ? 'cf' : 'hk';
+    const nextUrl = next === 'cf' ? DIRECT_CF_URL : HK_PROXY_URL;
+    try {
+      localStorage.setItem(STORAGE_API_ROUTE, next);
+      localStorage.setItem(STORAGE_API_URL, nextUrl);
+    } catch (_) {}
+    syncSettingsUI();
+    window.dispatchEvent(new CustomEvent('aiweb:api-route-changed', { detail: { route: next, url: nextUrl } }));
+    showGlobalToast(next === 'cf' ? '已切换为直连 Cloudflare（不消耗中转机流量）' : '已切换为香港中转线路');
+  }
+
+  function getReaderAutoFetch() {
+    try {
+      return localStorage.getItem(STORAGE_READER_AUTOFETCH) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function setReaderAutoFetch(enabled) {
+    try {
+      localStorage.setItem(STORAGE_READER_AUTOFETCH, enabled ? '1' : '0');
+    } catch (_) {}
+    showGlobalToast(enabled ? '已开启阅读器自动抓取原文' : '已关闭自动抓取（默认 0 请求按需加载）');
+  }
+
+  function getCachePriority() {
+    try {
+      return localStorage.getItem(STORAGE_CACHE_PRIORITY) !== '0';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function setCachePriority(enabled) {
+    try {
+      localStorage.setItem(STORAGE_CACHE_PRIORITY, enabled ? '1' : '0');
+    } catch (_) {}
+    showGlobalToast(enabled ? '已开启省流缓存优先（TTL + ETag/304）' : '已关闭本地优先缓存（每次请求校对服务端）');
+  }
+
+  function getBeijingDateStr() {
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function isTradingHoursBeijing() {
+    const bj = new Date(Date.now() + 8 * 3600 * 1000);
+    const day = bj.getUTCDay();
+    if (day === 0 || day === 6) return false;
+    const mins = bj.getUTCHours() * 60 + bj.getUTCMinutes();
+    return (mins >= 9 * 60 + 15 && mins <= 11 * 60 + 35) || (mins >= 13 * 60 && mins <= 16 * 60 + 10);
+  }
+
+  function readDataCache(cacheKey) {
+    try {
+      const raw = localStorage.getItem(`${CACHE_KEY_PREFIX}${cacheKey}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && parsed.data !== undefined ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeDataCache(cacheKey, entry) {
+    try {
+      localStorage.setItem(`${CACHE_KEY_PREFIX}${cacheKey}`, JSON.stringify(entry));
+    } catch (_) {}
+  }
+
+  function clearDataCache() {
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(CACHE_KEY_PREFIX)) keys.push(k);
+      }
+      keys.forEach((k) => localStorage.removeItem(k));
+    } catch (_) {}
+    showGlobalToast('已清空本地接口缓存');
+  }
+
+  async function cachedGetJson(path, { cacheKey, ttlMs = 15 * 60 * 1000, force = false, isStillFresh = null, timeoutMs = 8000 } = {}) {
+    const entry = cacheKey ? readDataCache(cacheKey) : null;
+    const cachePriority = getCachePriority();
+    if (!force && cachePriority && entry) {
+      const fresh = typeof isStillFresh === 'function' ? Boolean(isStillFresh(entry)) : Date.now() - (Number(entry.ts) || 0) < ttlMs;
+      if (fresh) {
+        return { data: entry.data, fromCache: true, status: 200, etag: entry.etag || '' };
+      }
+    }
+
+    const headers = {};
+    if (entry?.etag) headers['If-None-Match'] = entry.etag;
+
+    try {
+      const res = await fetchWithTimeout(`${resolveApiUrl()}${path}`, { method: 'GET', headers }, timeoutMs);
+      if (res.status === 304 && entry) {
+        const nextEntry = { ...entry, ts: Date.now(), bjDate: getBeijingDateStr() };
+        if (cacheKey) writeDataCache(cacheKey, nextEntry);
+        return { data: entry.data, fromCache: true, status: 304, etag: entry.etag || '' };
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (entry) return { data: entry.data, fromCache: true, stale: true, status: res.status, etag: entry.etag || '' };
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      const etag = res.headers.get('ETag') || '';
+      if (cacheKey) {
+        writeDataCache(cacheKey, { ts: Date.now(), etag, data, bjDate: getBeijingDateStr() });
+      }
+      return { data, fromCache: false, status: res.status, etag };
+    } catch (err) {
+      if (entry) {
+        return { data: entry.data, fromCache: true, stale: true, status: 0, etag: entry.etag || '' };
+      }
+      throw err;
     }
   }
 
@@ -355,6 +500,24 @@
   // Unified Settings Modal (⚙)
   // =========================================================================
 
+  function switchSettingsTab(tabKey) {
+    const unlocked = isCloudUnlocked();
+    const allowed = unlocked ? ['appearance', 'network', 'ai', 'app'] : ['appearance', 'network', 'app'];
+    const target = allowed.includes(tabKey) ? tabKey : 'appearance';
+    state.settingsTab = target;
+    if (els.settingsTabAi) els.settingsTabAi.hidden = !unlocked;
+    if (els.settingsTabs) {
+      els.settingsTabs.querySelectorAll('[data-stab]').forEach((btn) => {
+        const act = btn.dataset.stab === target;
+        btn.classList.toggle('active', act);
+        btn.setAttribute('aria-selected', String(act));
+      });
+    }
+    document.querySelectorAll('#settings-modal .settings-tab-panel').forEach((panel) => {
+      panel.hidden = panel.dataset.spanel !== target;
+    });
+  }
+
   function syncSettingsUI() {
     const curPal = document.documentElement.getAttribute('data-palette') || 'titanium';
     if (els.settingsPaletteGrid) {
@@ -372,14 +535,36 @@
     if (els.settingsColorLabel) {
       els.settingsColorLabel.textContent = curScheme === 'cn' ? '红涨绿跌（点击切换）' : '绿涨红跌（点击切换）';
     }
+    if (els.settingsReaderAutofetch) {
+      els.settingsReaderAutofetch.checked = getReaderAutoFetch();
+    }
+    if (els.settingsCachePriority) {
+      els.settingsCachePriority.checked = getCachePriority();
+    }
+    const curRoute = getApiRoute();
+    if (els.settingsApiRouteGroup) {
+      els.settingsApiRouteGroup.querySelectorAll('[data-api-route]').forEach((btn) => {
+        const act = btn.dataset.apiRoute === curRoute;
+        btn.classList.toggle('active', act);
+        btn.setAttribute('aria-pressed', String(act));
+      });
+    }
+    if (els.settingsApiRouteHint) {
+      els.settingsApiRouteHint.textContent = curRoute === 'cf'
+        ? `当前：${DIRECT_CF_URL}（适合可直连 CF 的网络，零消耗中转机）`
+        : `当前：${HK_PROXY_URL}（国内手机推荐，经香港机中转）`;
+    }
     if (els.settingsPwaBtn) {
       const standalone = window.PwaHelper?.isStandalone?.() || false;
-      els.settingsPwaBtn.textContent = standalone ? '已作为 App 运行' : '查看桌面安装指引';
       els.settingsPwaBtn.disabled = standalone;
+      if (els.settingsPwaLabel) {
+        els.settingsPwaLabel.textContent = standalone ? '已作为 App 运行' : '查看指引 ↗';
+      }
     }
     if (els.settingsVersionLabel) {
       els.settingsVersionLabel.textContent = `AI Assistant · ${APP_VERSION}`;
     }
+    switchSettingsTab(state.settingsTab);
     renderSyncQueueUI();
   }
 
@@ -676,31 +861,182 @@
   }
 
   async function prefetchCockpitPublic() {
-    if (state.isPrefetchingCockpit || !navigator.onLine) return;
+    if (state.isPrefetchingCockpit) return;
     state.isPrefetchingCockpit = true;
-    const apiUrl = resolveApiUrl();
+    const ttlMs = isTradingHoursBeijing() ? 5 * 60 * 1000 : 30 * 60 * 1000;
     try {
-      const [sigRes, digRes] = await Promise.all([
-        fetchWithTimeout(`${apiUrl}/api/signals/public`, {}, 6000).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetchWithTimeout(`${apiUrl}/api/feeds/digests`, {}, 6000).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      ]);
-      if (sigRes && Array.isArray(sigRes.signals)) {
-        const oppCount = sigRes.signals.filter((s) => s.signal_type === 'opportunity').length;
-        const riskCount = sigRes.signals.filter((s) => s.signal_type === 'risk' || s.signal_type === 'risk_high').length;
+      const res = await cachedGetJson('/api/cockpit/lite', { cacheKey: 'cockpit_lite', ttlMs, timeoutMs: 6000 });
+      const data = res?.data;
+      if (data?.radar) {
         state.prefetchedRadar = {
-          oppCount,
-          riskCount,
-          blocked: Boolean(sigRes.macro?.gate_blocked),
-          headline: sigRes.todayFocus?.headline || sigRes.macro?.gate_summary || '风险门状态已更新',
+          oppCount: Number(data.radar.oppCount) || 0,
+          riskCount: Number(data.radar.riskCount) || 0,
+          blocked: Boolean(data.radar.blocked),
+          headline: data.radar.headline || '风险门状态已更新',
         };
       }
-      if (digRes && Array.isArray(digRes.digests) && digRes.digests.length > 0) {
-        state.prefetchedDigest = digRes.digests[0];
+      if (data?.digest) {
+        state.prefetchedDigest = data.digest;
       }
       refreshCockpit();
+    } catch (_) {
+      // Silently fail; cockpit keeps graceful placeholders
     } finally {
       state.isPrefetchingCockpit = false;
     }
+  }
+
+  // =========================================================================
+  // Unified Bottom-Sheet Touch Drag-to-Close Gestures
+  // =========================================================================
+
+  function initBottomSheetGestures() {
+    document.querySelectorAll('.pwa-modal').forEach((modal) => {
+      const sheet = modal.querySelector('.pwa-modal-sheet');
+      const backdrop = modal.querySelector('.pwa-modal-backdrop');
+      if (!sheet || sheet.dataset.dragBound === '1') return;
+      sheet.dataset.dragBound = '1';
+
+      let startY = 0;
+      let startX = 0;
+      let startTime = 0;
+      let dragging = false;
+      let eligible = false;
+      let fromHeader = false;
+      let activeScroller = null;
+      let lastDy = 0;
+
+      const findScroller = (target) => {
+        let el = target;
+        while (el && el !== sheet) {
+          if (el.nodeType === 1) {
+            const st = getComputedStyle(el);
+            if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
+              return el;
+            }
+          }
+          el = el.parentElement;
+        }
+        return sheet;
+      };
+
+      const resetVisual = (animate = true) => {
+        if (animate) {
+          sheet.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+          if (backdrop) backdrop.style.transition = 'opacity 220ms ease';
+        } else {
+          sheet.style.transition = '';
+          if (backdrop) backdrop.style.transition = '';
+        }
+        sheet.style.transform = '';
+        if (backdrop) backdrop.style.opacity = '';
+        sheet.classList.remove('is-sheet-dragging');
+        if (animate) {
+          setTimeout(() => {
+            sheet.style.transition = '';
+            if (backdrop) backdrop.style.transition = '';
+          }, 240);
+        }
+      };
+
+      sheet.addEventListener('touchstart', (e) => {
+        if (modal.hidden || !e.touches || e.touches.length !== 1) {
+          eligible = false;
+          return;
+        }
+        const target = e.target;
+        if (target.closest('canvas, #rk-stage, input[type="range"], select, textarea')) {
+          eligible = false;
+          return;
+        }
+        fromHeader = Boolean(target.closest('.sheet-grabber, .pwa-modal-head, .rk-head, .feed-reader-topbar, .aic-topbar'));
+        activeScroller = findScroller(target);
+        if (!fromHeader && activeScroller && activeScroller.scrollTop > 1) {
+          eligible = false;
+          return;
+        }
+        eligible = true;
+        dragging = false;
+        lastDy = 0;
+        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX;
+        startTime = Date.now();
+      }, { passive: true });
+
+      sheet.addEventListener('touchmove', (e) => {
+        if (!eligible || !e.touches || e.touches.length !== 1) return;
+        const dy = e.touches[0].clientY - startY;
+        const dx = e.touches[0].clientX - startX;
+
+        if (!dragging) {
+          if (dy <= 6 || Math.abs(dx) > dy * 1.1) {
+            if (Math.abs(dx) > 10 || dy < -6) eligible = false;
+            return;
+          }
+          if (!fromHeader && activeScroller && activeScroller.scrollTop > 1) {
+            eligible = false;
+            return;
+          }
+          dragging = true;
+          sheet.style.transition = 'none';
+          if (backdrop) backdrop.style.transition = 'none';
+          sheet.classList.add('is-sheet-dragging');
+        }
+
+        if (dy < 0) {
+          lastDy = 0;
+          sheet.style.transform = 'translateY(0px)';
+          if (backdrop) backdrop.style.opacity = '';
+          return;
+        }
+        lastDy = dy;
+        sheet.style.transform = `translateY(${Math.round(dy)}px)`;
+        if (backdrop) {
+          const ratio = Math.max(0.15, 1 - dy / 340);
+          backdrop.style.opacity = String(ratio);
+        }
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      const onTouchEnd = () => {
+        if (!eligible && !dragging) return;
+        const elapsed = Math.max(1, Date.now() - startTime);
+        const velocity = lastDy / elapsed; // px/ms
+        const shouldClose = dragging && (lastDy >= 80 || (velocity >= 0.55 && lastDy >= 32));
+        eligible = false;
+        dragging = false;
+
+        if (shouldClose) {
+          sheet.style.transition = 'transform 180ms ease-in';
+          if (backdrop) backdrop.style.transition = 'opacity 180ms ease-in';
+          sheet.style.transform = 'translateY(105%)';
+          if (backdrop) backdrop.style.opacity = '0';
+          setTimeout(() => {
+            sheet.style.transition = '';
+            sheet.style.transform = '';
+            if (backdrop) {
+              backdrop.style.transition = '';
+              backdrop.style.opacity = '';
+            }
+            sheet.classList.remove('is-sheet-dragging');
+            const closeBtn = modal.querySelector('#settings-close, #feedback-close, #rk-close, #rpin-close, #vexp-close, #aedit-close, #pwa-modal-close, #radar-rules-close, #feed-reader-close, #aic-close');
+            if (closeBtn) closeBtn.click();
+            else {
+              modal.hidden = true;
+              document.body.style.overflow = '';
+            }
+          }, 180);
+        } else if (lastDy > 0) {
+          resetVisual(true);
+        } else {
+          resetVisual(false);
+        }
+        lastDy = 0;
+      };
+
+      sheet.addEventListener('touchend', onTouchEnd, { passive: true });
+      sheet.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    });
   }
 
   // =========================================================================
@@ -742,6 +1078,30 @@
     if (els.btnSettings) els.btnSettings.addEventListener('click', openSettingsModal);
     if (els.settingsClose) els.settingsClose.addEventListener('click', () => closeSettingsModal(false));
     if (els.settingsBackdrop) els.settingsBackdrop.addEventListener('click', () => closeSettingsModal(false));
+
+    if (els.settingsTabs) {
+      els.settingsTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-stab]');
+        if (!btn) return;
+        switchSettingsTab(btn.dataset.stab);
+      });
+    }
+    if (els.settingsReaderAutofetch) {
+      els.settingsReaderAutofetch.addEventListener('change', () => setReaderAutoFetch(els.settingsReaderAutofetch.checked));
+    }
+    if (els.settingsCachePriority) {
+      els.settingsCachePriority.addEventListener('change', () => setCachePriority(els.settingsCachePriority.checked));
+    }
+    if (els.settingsApiRouteGroup) {
+      els.settingsApiRouteGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-api-route]');
+        if (!btn) return;
+        setApiRoute(btn.dataset.apiRoute);
+      });
+    }
+    if (els.btnClearDataCache) {
+      els.btnClearDataCache.addEventListener('click', clearDataCache);
+    }
 
     if (els.settingsPaletteGrid) {
       els.settingsPaletteGrid.addEventListener('click', (e) => {
@@ -873,6 +1233,7 @@
     window.addEventListener('aiweb:vault-auth-changed', (ev) => {
       renderFeedbackList();
       refreshCockpit();
+      switchSettingsTab(state.settingsTab);
       if (ev?.detail?.unlocked && navigator.onLine && state.queue.length > 0) {
         flushQueue({ silent: false });
       }
@@ -891,6 +1252,7 @@
     renderFeedbackBadge();
     renderSyncQueueUI();
     bindEvents();
+    initBottomSheetGestures();
     refreshCockpit();
     prefetchCockpitPublic();
     if (navigator.onLine && isCloudUnlocked() && state.queue.length > 0) {
@@ -907,7 +1269,19 @@
   window.AiCore = {
     APP_VERSION,
     DEFAULT_API_URL,
+    HK_PROXY_URL,
+    DIRECT_CF_URL,
+    getApiRoute,
+    setApiRoute,
     resolveApiUrl,
+    getReaderAutoFetch,
+    setReaderAutoFetch,
+    getCachePriority,
+    setCachePriority,
+    isTradingHoursBeijing,
+    getBeijingDateStr,
+    cachedGetJson,
+    clearDataCache,
     readToken,
     isCloudUnlocked,
     requestOrQueue,
@@ -917,6 +1291,7 @@
     setQuietMode,
     openSettingsModal,
     closeSettingsModal,
+    switchSettingsTab,
     openFeedbackModal,
     closeFeedbackModal,
     syncFeedbackFromSnapshot,

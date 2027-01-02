@@ -59,6 +59,7 @@
     readerItem: null,
     readerHistoryPushed: false,
     readerReqSeq: 0,
+    articleCache: new Map(),
   };
 
   const $ = (id) => document.getElementById(id);
@@ -93,12 +94,12 @@
   }
 
   function resolveApiUrl() {
+    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
     try {
+      const route = localStorage.getItem('aiweb_api_route_v1');
+      if (route === 'cf') return 'https://ai-web-vault-api.429055295.workers.dev';
       const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      if (!saved || saved === 'https://ai-web-vault-api.429055295.workers.dev') {
-        return DEFAULT_API_URL;
-      }
-      return saved;
+      return saved || DEFAULT_API_URL;
     } catch (_) {
       return DEFAULT_API_URL;
     }
@@ -238,13 +239,16 @@
     return data;
   }
 
-  async function loadPublicFeeds(forceRender = true) {
+  async function loadPublicFeeds(forceRender = true, { force = false } = {}) {
     state.apiUrl = resolveApiUrl();
     if (forceRender && !state.loadedPublic && els['feeds-list']) {
       els['feeds-list'].innerHTML = '<div class="feeds-empty">正在拉取最新知乎、投资与 AI 信息…</div>';
     }
     try {
-      const data = await apiFetch('/api/feeds/public');
+      const res = window.AiCore?.cachedGetJson
+        ? await window.AiCore.cachedGetJson('/api/feeds/public', { cacheKey: 'feeds_public', ttlMs: 15 * 60 * 1000, force })
+        : { data: await apiFetch('/api/feeds/public') };
+      const data = res?.data || {};
       state.publicItems = Array.isArray(data.items) ? data.items : [];
       state.sources = Array.isArray(data.sources) ? data.sources : [];
       state.lastRefreshedAt = data.lastRefreshedAt || '';
@@ -306,7 +310,7 @@
       } else {
         showToast(`已刷新 ${res.okCount || 0} 个源，共获取 ${res.itemCount || 0} 条最新动态`);
       }
-      await loadPublicFeeds(false);
+      await loadPublicFeeds(false, { force: true });
       if (isCloudUnlocked()) await loadPersonalFeeds();
     } catch (err) {
       showToast(err.message || '刷新失败', true);
@@ -338,13 +342,16 @@
     }
   }
 
-  async function loadDigests(forceRender = false) {
+  async function loadDigests(forceRender = false, { force = false } = {}) {
     state.apiUrl = resolveApiUrl();
     if ((forceRender || !state.loadedDigests) && els['feeds-digests-list']) {
       els['feeds-digests-list'].innerHTML = '<div class="feeds-empty">正在加载 AI 精选简报…</div>';
     }
     try {
-      const data = await apiFetch('/api/feeds/digests');
+      const res = window.AiCore?.cachedGetJson
+        ? await window.AiCore.cachedGetJson('/api/feeds/digests', { cacheKey: 'feeds_digests', ttlMs: 60 * 60 * 1000, force })
+        : { data: await apiFetch('/api/feeds/digests') };
+      const data = res?.data || {};
       state.digests = Array.isArray(data.digests) ? data.digests : [];
       state.loadedDigests = true;
       renderDigests();
@@ -766,6 +773,61 @@
     }
   }
 
+  function renderReaderParagraphs(paragraphs) {
+    return paragraphs
+      .map((p) => {
+        const tag = typeof p === 'object' && p ? p.tag : 'p';
+        const txt = typeof p === 'object' && p ? p.text : String(p || '');
+        if (tag === 'h1' || tag === 'h2' || tag === 'h3') return `<h3 class="reader-h">${escapeHtml(txt)}</h3>`;
+        if (tag === 'blockquote') return `<blockquote class="reader-q">${escapeHtml(txt)}</blockquote>`;
+        if (tag === 'li') return `<p class="reader-li">• ${escapeHtml(txt)}</p>`;
+        return `<p>${escapeHtml(txt)}</p>`;
+      })
+      .join('');
+  }
+
+  async function fetchReaderArticleBody(item, reqId) {
+    if (!item || !item.url || !els['feed-reader-body']) return;
+    const cached = state.articleCache.get(item.url);
+    if (cached && Array.isArray(cached) && cached.length > 0) {
+      els['feed-reader-body'].innerHTML = renderReaderParagraphs(cached);
+      return;
+    }
+    els['feed-reader-body'].innerHTML = '<div class="feed-reader-loading">正在经中转机提取网页正文，可随时点击「外部浏览器打开 ↗」...</div>';
+    try {
+      state.apiUrl = resolveApiUrl();
+      const data = await apiFetch(`/api/feeds/article?url=${encodeURIComponent(item.url)}`, { method: 'GET' }, false);
+      if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
+      if (data && data.ok && Array.isArray(data.paragraphs) && data.paragraphs.length > 0) {
+        state.articleCache.set(item.url, data.paragraphs);
+        els['feed-reader-body'].innerHTML = renderReaderParagraphs(data.paragraphs);
+      } else {
+        const reason = data?.fallbackReason || '该站点暂不支持内嵌正文提取，请查看上方摘要或使用外部浏览器打开。';
+        els['feed-reader-body'].innerHTML =
+          `<div class="feed-reader-fallback"><p>${escapeHtml(reason)}</p>` +
+          `<a class="chip-btn accent-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">在外部浏览器查看原文 ↗</a></div>`;
+      }
+    } catch (_) {
+      if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
+      els['feed-reader-body'].innerHTML =
+        `<div class="feed-reader-fallback"><p>正文加载失败，可先阅读摘要或点击下方在外部浏览器中打开原文。</p>` +
+        `<a class="chip-btn accent-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">在外部浏览器查看原文 ↗</a></div>`;
+    }
+  }
+
+  function renderReaderOnDemandPrompt(item) {
+    if (!els['feed-reader-body']) return;
+    els['feed-reader-body'].innerHTML =
+      `<div class="feed-reader-ondemand">` +
+      `<p>已默认关闭自动抓取原文（<strong>0 网络请求</strong>，节省香港中转机流量）。你可直接阅读上方摘要，或按需选择：</p>` +
+      `<div class="feed-reader-ondemand-actions">` +
+      `<button type="button" class="chip-btn accent-chip" id="feed-reader-load-btn">按需加载正文（经中转机）</button>` +
+      `<a class="chip-btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">外部浏览器打开 ↗（手机直连）</a>` +
+      `</div>` +
+      `<p class="feed-reader-ondemand-tip">如需恢复自动抓取，可在右上角「⚙ 设置 → 省流网络」开启。</p>` +
+      `</div>`;
+  }
+
   async function openReaderModal(item) {
     if (!item || !item.url || !els['feed-reader-modal']) return;
     state.readerItem = item;
@@ -799,9 +861,6 @@
     if (els['feed-reader-external']) {
       els['feed-reader-external'].href = item.url;
     }
-    if (els['feed-reader-body']) {
-      els['feed-reader-body'].innerHTML = '<div class="feed-reader-loading">正在尝试提取网页正文，可随时点击「← 返回信息」或底部「外部浏览器打开 ↗」...</div>';
-    }
     if (els['feed-reader-scroll']) els['feed-reader-scroll'].scrollTop = 0;
 
     syncReaderBookmarkBtn();
@@ -816,32 +875,14 @@
       } catch (_) {}
     }
 
-    // Fetch clean readable article content via Worker proxy
-    try {
-      const data = await apiFetch(`/api/feeds/article?url=${encodeURIComponent(item.url)}`, { method: 'GET' }, false);
-      if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
-      if (data && data.ok && Array.isArray(data.paragraphs) && data.paragraphs.length > 0) {
-        els['feed-reader-body'].innerHTML = data.paragraphs
-          .map((p) => {
-            const tag = typeof p === 'object' && p ? p.tag : 'p';
-            const txt = typeof p === 'object' && p ? p.text : String(p || '');
-            if (tag === 'h1' || tag === 'h2' || tag === 'h3') return `<h3 class="reader-h">${escapeHtml(txt)}</h3>`;
-            if (tag === 'blockquote') return `<blockquote class="reader-q">${escapeHtml(txt)}</blockquote>`;
-            if (tag === 'li') return `<p class="reader-li">• ${escapeHtml(txt)}</p>`;
-            return `<p>${escapeHtml(txt)}</p>`;
-          })
-          .join('');
-      } else {
-        const reason = data?.fallbackReason || '该站点暂不支持内嵌正文提取，请查看上方摘要或使用外部浏览器打开。';
-        els['feed-reader-body'].innerHTML =
-          `<div class="feed-reader-fallback"><p>${escapeHtml(reason)}</p>` +
-          `<a class="chip-btn accent-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">在外部浏览器查看原文 ↗</a></div>`;
-      }
-    } catch (_) {
-      if (reqId !== state.readerReqSeq || !els['feed-reader-body']) return;
-      els['feed-reader-body'].innerHTML =
-        `<div class="feed-reader-fallback"><p>正文加载失败，可先阅读摘要或点击下方在外部浏览器中打开原文。</p>` +
-        `<a class="chip-btn accent-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">在外部浏览器查看原文 ↗</a></div>`;
+    const cached = state.articleCache.get(item.url);
+    const autoFetch = Boolean(window.AiCore?.getReaderAutoFetch?.());
+    if (cached && cached.length > 0) {
+      els['feed-reader-body'].innerHTML = renderReaderParagraphs(cached);
+    } else if (autoFetch) {
+      await fetchReaderArticleBody(item, reqId);
+    } else {
+      renderReaderOnDemandPrompt(item);
     }
   }
 
@@ -949,8 +990,15 @@
     if (els['feeds-gen-digest-btn']) {
       els['feeds-gen-digest-btn'].addEventListener('click', handleGenerateDigest);
     }
+    if (els['feed-reader-body']) {
+      els['feed-reader-body'].addEventListener('click', (e) => {
+        if (e.target.closest('#feed-reader-load-btn') && state.readerItem) {
+          fetchReaderArticleBody(state.readerItem, ++state.readerReqSeq);
+        }
+      });
+    }
     if (els['feeds-digests-refresh-btn']) {
-      els['feeds-digests-refresh-btn'].addEventListener('click', () => loadDigests(true));
+      els['feeds-digests-refresh-btn'].addEventListener('click', () => loadDigests(true, { force: true }));
     }
     if (els['feeds-digests-list']) {
       els['feeds-digests-list'].addEventListener('click', async (e) => {
@@ -1270,9 +1318,12 @@
       });
     }
 
-    // Sync immediately when Vault unlocks or locks
+    // Sync immediately when Vault unlocks/locks or API route switches
     window.addEventListener('aiweb:vault-auth-changed', () => {
       reloadAuth();
+    });
+    window.addEventListener('aiweb:api-route-changed', () => {
+      state.apiUrl = resolveApiUrl();
     });
   }
 

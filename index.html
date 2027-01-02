@@ -34,11 +34,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AI Assistant" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="manifest" href="./manifest.webmanifest?v=23" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg?v=14" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14" />
-  <link rel="stylesheet" href="./styles.css?v=22" />
+  <link rel="stylesheet" href="./styles.css?v=23" />
 </head>
 <body>
   <div class="app-shell">
@@ -411,8 +411,11 @@
           </button>
           <div class="radar-fold-body" id="radar-fold-body-ai-brief" hidden>
             <div class="rab-toolbar">
-              <span class="panel-sub">基于 D1 精确计算后的敞口、红线与当前信号生成</span>
-              <button id="btn-radar-ai-brief" class="chip-btn accent-chip" type="button">生成 30 秒解读</button>
+              <span class="panel-sub">基于 D1 精确计算后的敞口、红线与当前信号生成（同日指纹不变自动复用缓存）</span>
+              <div class="rab-actions">
+                <button id="btn-radar-ai-brief-force" class="chip-btn" type="button" hidden>强制重算</button>
+                <button id="btn-radar-ai-brief" class="chip-btn accent-chip" type="button">生成 30 秒解读</button>
+              </div>
             </div>
             <div id="radar-ai-brief-content" class="rab-content">点击右上角按钮按需生成个人解读。</div>
           </div>
@@ -1342,52 +1345,91 @@
        BOTTOM-SHEET MODALS (All feature uniform grab handle on mobile)
        ===================================================================== -->
 
-  <!-- 1. Unified Settings Modal (⚙) -->
+  <!-- 1. Unified Settings Modal (⚙ — 4 clean categories) -->
   <div class="pwa-modal settings-modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
     <div class="pwa-modal-backdrop" id="settings-backdrop"></div>
     <div class="pwa-modal-sheet settings-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="pwa-modal-head">
         <div>
-          <h2 id="settings-modal-title">外观与设置</h2>
-          <p id="settings-version-label">AI Assistant · v21</p>
+          <h2 id="settings-modal-title">设置</h2>
+          <p id="settings-version-label">AI Assistant · v23</p>
         </div>
         <button id="settings-close" class="icon-btn square" type="button" aria-label="关闭设置">×</button>
       </div>
+
+      <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置分类">
+        <button type="button" class="settings-tab-btn active" data-stab="appearance" role="tab" aria-selected="true">外观</button>
+        <button type="button" class="settings-tab-btn" data-stab="network" role="tab" aria-selected="false">省流网络</button>
+        <button type="button" class="settings-tab-btn" id="settings-tab-ai" data-stab="ai" role="tab" aria-selected="false" hidden>AI 引擎</button>
+        <button type="button" class="settings-tab-btn" data-stab="app" role="tab" aria-selected="false">应用同步</button>
+      </div>
+
       <div class="settings-body">
-        <div class="settings-section">
-          <h4>主题色盘</h4>
-          <div class="settings-palette-grid" id="settings-palette-grid" role="radiogroup">
-            <button class="settings-pal-btn" data-palette="titanium" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-titanium"></i><span>钛空灰蓝</span></button>
-            <button class="settings-pal-btn" data-palette="champagne" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-champagne"></i><span>香槟黑金</span></button>
-            <button class="settings-pal-btn" data-palette="dusk" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-dusk"></i><span>暗夜暮紫</span></button>
-            <button class="settings-pal-btn" data-palette="celadon" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-celadon"></i><span>松烟青瓷</span></button>
-            <button class="settings-pal-btn" data-palette="mono" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-mono"></i><span>极简黑白</span></button>
+        <!-- Tab 1: 外观 -->
+        <div class="settings-tab-panel" data-spanel="appearance">
+          <div class="settings-section">
+            <h4>主题色盘</h4>
+            <div class="settings-palette-grid" id="settings-palette-grid" role="radiogroup">
+              <button class="settings-pal-btn" data-palette="titanium" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-titanium"></i><span>钛空灰蓝</span></button>
+              <button class="settings-pal-btn" data-palette="champagne" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-champagne"></i><span>香槟黑金</span></button>
+              <button class="settings-pal-btn" data-palette="dusk" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-dusk"></i><span>暗夜暮紫</span></button>
+              <button class="settings-pal-btn" data-palette="celadon" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-celadon"></i><span>松烟青瓷</span></button>
+              <button class="settings-pal-btn" data-palette="mono" role="radio" aria-checked="false" type="button"><i class="pal-swatch sw-mono"></i><span>极简黑白</span></button>
+            </div>
+          </div>
+          <div class="settings-rows">
+            <button id="settings-theme-toggle" class="settings-row-btn" type="button">
+              <span>深浅外观</span>
+              <strong id="settings-theme-label">深色模式</strong>
+            </button>
+            <button id="settings-color-toggle" class="settings-row-btn" type="button">
+              <span>涨跌配色习惯</span>
+              <strong id="settings-color-label">红涨绿跌</strong>
+            </button>
           </div>
         </div>
-        <div class="settings-rows">
-          <button id="settings-theme-toggle" class="settings-row-btn" type="button">
-            <span>深浅外观</span>
-            <strong id="settings-theme-label">深色模式</strong>
-          </button>
-          <button id="settings-color-toggle" class="settings-row-btn" type="button">
-            <span>涨跌配色习惯</span>
-            <strong id="settings-color-label">红涨绿跌</strong>
-          </button>
-          <button id="settings-pwa-btn" class="settings-row-btn" type="button">
-            <span>安装到桌面 (PWA)</span>
-            <strong>查看指引 ↗</strong>
-          </button>
+
+        <!-- Tab 2: 省流与网络 -->
+        <div class="settings-tab-panel" data-spanel="network" hidden>
+          <div class="settings-rows">
+            <label class="settings-switch-row">
+              <div>
+                <strong>省流缓存优先（TTL + ETag/304）</strong>
+                <small>缓存期内重开 App 0 请求秒开，仅点刷新才拉新</small>
+              </div>
+              <input id="settings-cache-priority" type="checkbox" checked />
+            </label>
+            <label class="settings-switch-row">
+              <div>
+                <strong>信息阅读器自动抓取原文</strong>
+                <small>默认关闭：点击资讯 0 请求先看摘要，按需再抓正文</small>
+              </div>
+              <input id="settings-reader-autofetch" type="checkbox" />
+            </label>
+          </div>
+          <div class="settings-section">
+            <h4>API 请求线路</h4>
+            <div class="settings-route-group" id="settings-api-route-group" role="group" aria-label="API 线路切换">
+              <button type="button" class="chip-btn active" data-api-route="hk">香港中转</button>
+              <button type="button" class="chip-btn" data-api-route="cf">直连 Cloudflare</button>
+            </div>
+            <p class="settings-route-hint tabular" id="settings-api-route-hint">当前：https://43.134.213.133（国内手机推荐）</p>
+          </div>
+          <div class="settings-sync-box">
+            <span>接口本地缓存（不影响个人记录与离线队列）</span>
+            <button id="btn-clear-data-cache" class="chip-btn" type="button">清空缓存</button>
+          </div>
         </div>
-        <div class="settings-sync-box">
-          <span id="settings-sync-status">全部记录已同步</span>
-          <button id="settings-sync-btn" class="chip-btn accent-chip" type="button" disabled>立即同步</button>
-        </div>
-        <!-- AI Engine Dual Switches (Strictly hidden until unlocked!) -->
-        <div class="settings-section settings-ai-section" id="settings-ai-section" hidden>
+
+        <!-- Tab 3: AI 引擎 (Strictly hidden until unlocked!) -->
+        <div class="settings-tab-panel settings-ai-section" id="settings-ai-section" data-spanel="ai" hidden>
           <div class="ai-sec-head">
-            <h4>AI 引擎与动态模型开关</h4>
-            <span class="ai-key-pill" id="ai-key-status">检测中</span>
+            <h4>AI 引擎与省费开关</h4>
+            <div class="ai-head-pills">
+              <span class="ai-key-pill" id="ai-daily-usage-pill">今日 --</span>
+              <span class="ai-key-pill" id="ai-key-status">检测中</span>
+            </div>
           </div>
           <label class="vault-field">
             <span>① Chat 对话模型（默认 gemini-3.5-flash-lite）</span>
@@ -1398,13 +1440,21 @@
             <input id="ai-chat-model-custom" type="text" placeholder="或手动输入自定义模型 ID（如 gemini-3.5-flash-lite）" />
           </label>
           <label class="vault-checkbox">
+            <input id="ai-chat-economy-chk" type="checkbox" checked />
+            <span>Chat 省 Token 模式（默认开：近 6 轮、低思考、限 800 tokens）</span>
+          </label>
+          <label class="vault-checkbox">
             <input id="ai-bg-external-chk" type="checkbox" />
-            <span>② 后台 AI（简报/快记/解读）也使用外部模型（默认关＝强制免费 Workers AI）</span>
+            <span>② 后台 AI（简报/快记/解读）也使用外部模型（默认关＝免费 Workers AI）</span>
           </label>
           <label class="vault-field" id="ai-bg-model-row" hidden>
             <span>后台外部模型</span>
             <select id="ai-bg-model-sel" aria-label="选择后台模型"></select>
             <input id="ai-bg-model-custom" type="text" placeholder="或手动输入自定义模型 ID" />
+          </label>
+          <label class="vault-field ai-limit-field">
+            <span>每日 Gemini 软上限（超限自动切免费 Workers AI）</span>
+            <input id="ai-daily-limit" type="number" min="1" max="500" step="1" value="20" />
           </label>
           <label class="vault-checkbox">
             <input id="ai-fallback-chk" type="checkbox" checked />
@@ -1415,6 +1465,21 @@
             <button id="btn-ai-test-conn" class="chip-btn" type="button">测试 Gemini 连通性</button>
           </div>
           <div class="ai-test-result tabular" id="ai-test-result" hidden></div>
+        </div>
+
+        <!-- Tab 4: 应用与同步 -->
+        <div class="settings-tab-panel" data-spanel="app" hidden>
+          <div class="settings-rows">
+            <button id="settings-pwa-btn" class="settings-row-btn" type="button">
+              <span>安装到桌面 (PWA · 竖屏锁定)</span>
+              <strong id="settings-pwa-label">查看指引 ↗</strong>
+            </button>
+          </div>
+          <div class="settings-sync-box">
+            <span id="settings-sync-status">全部记录已同步</span>
+            <button id="settings-sync-btn" class="chip-btn accent-chip" type="button" disabled>立即同步</button>
+          </div>
+          <p class="settings-route-hint">提示：所有底部抽屉均支持按住顶部抓手条或滚动到顶后下拉关闭；小米手机安装为 PWA 后已自动锁定竖屏。</p>
         </div>
       </div>
     </div>
@@ -1707,11 +1772,17 @@
               <input type="checkbox" id="aic-attach-data" />
               <span>附带我的数据</span>
             </label>
+            <div class="aic-ctx-scopes" id="aic-ctx-scopes" hidden>
+              <button type="button" class="aic-scope-btn active" data-ctx-scope="portfolio">仅持仓</button>
+              <button type="button" class="aic-scope-btn" data-ctx-scope="radar">仅雷达</button>
+              <button type="button" class="aic-scope-btn" data-ctx-scope="life">消费/生活</button>
+              <button type="button" class="aic-scope-btn" data-ctx-scope="all">全部</button>
+            </div>
             <div class="aic-quick-chips" id="aic-quick-chips">
-              <button type="button" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">今日概览</button>
-              <button type="button" data-qprompt="我的资产配置和科技关联敞口有什么需要注意的风险红线？">风控检查</button>
-              <button type="button" data-qprompt="用 3 句话给我一个今天不焦虑的行动清单。">减负清单</button>
-              <button type="button" data-qprompt="帮我梳理最近闪念和周复盘里的关键主题。">复盘脉络</button>
+              <button type="button" data-qscope="all" data-qprompt="结合我的数据，总结今天的消费余量和信号雷达重点。">今日概览</button>
+              <button type="button" data-qscope="portfolio" data-qprompt="我的资产配置和科技关联敞口有什么需要注意的风险红线？">风控检查</button>
+              <button type="button" data-qscope="life" data-qprompt="用 3 句话给我一个今天不焦虑的行动清单。">减负清单</button>
+              <button type="button" data-qscope="life" data-qprompt="帮我梳理最近闪念和周复盘里的关键主题。">复盘脉络</button>
             </div>
           </div>
           <form class="aic-input-row" id="aic-form">
@@ -1734,13 +1805,13 @@
     </div>
   </div>
 
-  <script src="./pwa.js?v=22"></script>
-  <script src="./core.js?v=22"></script>
-  <script src="./calendar.js?v=22"></script>
-  <script src="./markets.js?v=22"></script>
-  <script src="./signals.js?v=22"></script>
-  <script src="./feeds.js?v=22"></script>
-  <script src="./vault.js?v=22"></script>
-  <script src="./ai-chat.js?v=22"></script>
+  <script src="./pwa.js?v=23"></script>
+  <script src="./core.js?v=23"></script>
+  <script src="./calendar.js?v=23"></script>
+  <script src="./markets.js?v=23"></script>
+  <script src="./signals.js?v=23"></script>
+  <script src="./feeds.js?v=23"></script>
+  <script src="./vault.js?v=23"></script>
+  <script src="./ai-chat.js?v=23"></script>
 </body>
 </html>

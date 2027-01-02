@@ -956,10 +956,12 @@
   const DEFAULT_SIGNAL_API_URL = 'https://43.134.213.133';
 
   function getRadarApiUrl() {
+    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
     try {
+      const route = localStorage.getItem('aiweb_api_route_v1');
+      if (route === 'cf') return 'https://ai-web-vault-api.429055295.workers.dev';
       const saved = (localStorage.getItem('aiweb_vault_api_url_v1') || '').trim().replace(/\/+$/, '');
-      if (!saved || saved === 'https://ai-web-vault-api.429055295.workers.dev') return DEFAULT_SIGNAL_API_URL;
-      return saved;
+      return saved || DEFAULT_SIGNAL_API_URL;
     } catch (_) {
       return DEFAULT_SIGNAL_API_URL;
     }

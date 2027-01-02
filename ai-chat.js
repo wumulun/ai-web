@@ -20,6 +20,7 @@
     historyPushed: false,
     capturePreview: null,
     captureMeta: '',
+    contextScope: 'portfolio', // 'all' | 'portfolio' | 'radar' | 'life'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -31,12 +32,13 @@
       'aic-tab-chat', 'aic-tab-capture', 'aic-model-sel', 'aic-sess-toggle',
       'aic-locked-view', 'aic-goto-unlock',
       'aic-chat-panel', 'aic-sessions-drawer', 'aic-new-session', 'aic-sess-list',
-      'aic-messages', 'aic-attach-data', 'aic-quick-chips',
+      'aic-messages', 'aic-attach-data', 'aic-ctx-scopes', 'aic-quick-chips',
       'aic-form', 'aic-input', 'aic-send-btn', 'aic-stop-btn',
       'aic-capture-panel', 'aic-capture-form', 'aic-capture-input', 'aic-capture-parse-btn', 'aic-capture-preview',
       // Settings AI Dual Switches
-      'settings-ai-section', 'ai-key-status',
+      'settings-ai-section', 'settings-tab-ai', 'ai-key-status', 'ai-daily-usage-pill',
       'ai-chat-model-sel', 'btn-ai-refresh-models', 'ai-chat-model-custom',
+      'ai-chat-economy-chk', 'ai-daily-limit',
       'ai-bg-external-chk', 'ai-bg-model-row', 'ai-bg-model-sel', 'ai-bg-model-custom',
       'ai-fallback-chk', 'btn-ai-save-config', 'btn-ai-test-conn', 'ai-test-result',
     ];
@@ -206,12 +208,29 @@
 
   function syncSettingsVisibility() {
     const unlocked = isUnlocked();
+    if (els.settingsTabAi) els.settingsTabAi.hidden = !unlocked;
     if (els.settingsAiSection) {
       els.settingsAiSection.hidden = !unlocked;
+    }
+    if (!unlocked && window.AiCore?.switchSettingsTab) {
+      const curActive = document.querySelector('#settings-tab-ai.active');
+      if (curActive) window.AiCore.switchSettingsTab('appearance');
     }
     if (unlocked && (!state.config || state.models.length === 0)) {
       loadConfigAndModels(false);
     }
+  }
+
+  function renderDailyUsagePill(usage) {
+    if (!els.aiDailyUsagePill) return;
+    if (!usage) {
+      els.aiDailyUsagePill.textContent = '今日已用 --';
+      return;
+    }
+    const c = Number(usage.count) || 0;
+    const l = Number(usage.limit) || 20;
+    els.aiDailyUsagePill.textContent = `今日 ${c}/${l} 次`;
+    els.aiDailyUsagePill.className = `ai-key-pill tabular ${c >= l ? 'is-warn' : 'is-ok'}`;
   }
 
   function syncSettingsUI() {
@@ -220,8 +239,11 @@
       els.aiKeyStatus.textContent = state.config.geminiConfigured ? 'Key 已配置' : '未配置 Key';
       els.aiKeyStatus.className = `ai-key-pill ${state.config.geminiConfigured ? 'is-ok' : 'is-warn'}`;
     }
+    renderDailyUsagePill(state.config.dailyUsage);
     populateModelSelect(els.aiChatModelSel, state.config.ai_chat_model);
     if (els.aiChatModelCustom) els.aiChatModelCustom.value = '';
+    if (els.aiChatEconomyChk) els.aiChatEconomyChk.checked = state.config.ai_chat_economy !== false;
+    if (els.aiDailyLimit) els.aiDailyLimit.value = String(state.config.ai_daily_gemini_limit || 20);
     if (els.aiBgExternalChk) els.aiBgExternalChk.checked = Boolean(state.config.ai_bg_use_external);
     if (els.aiBgModelRow) els.aiBgModelRow.hidden = !Boolean(state.config.ai_bg_use_external);
     populateModelSelect(els.aiBgModelSel, state.config.ai_bg_model);
@@ -232,6 +254,8 @@
   async function saveSettingsConfig() {
     if (!isUnlocked()) return;
     const chatModel = (els.aiChatModelCustom?.value || '').trim() || els.aiChatModelSel?.value || 'gemini-3.5-flash-lite';
+    const chatEconomy = Boolean(els.aiChatEconomyChk?.checked);
+    const dailyLimit = Math.max(1, Math.min(500, Math.round(Number(els.aiDailyLimit?.value) || 20)));
     const bgUseExternal = Boolean(els.aiBgExternalChk?.checked);
     const bgModel = (els.aiBgModelCustom?.value || '').trim() || els.aiBgModelSel?.value || 'gemini-3.5-flash-lite';
     const fallbackFree = Boolean(els.aiFallbackChk?.checked);
@@ -240,6 +264,8 @@
         method: 'PUT',
         body: JSON.stringify({
           ai_chat_model: chatModel,
+          ai_chat_economy: chatEconomy,
+          ai_daily_gemini_limit: dailyLimit,
           ai_bg_use_external: bgUseExternal,
           ai_bg_model: bgModel,
           ai_fallback_free: fallbackFree,
@@ -248,7 +274,7 @@
       state.config = res.config;
       syncSettingsUI();
       populateModelSelect(els.aicModelSel, state.config.ai_chat_model);
-      window.AiCore?.showGlobalToast?.('AI 双开关与模型设置已保存');
+      window.AiCore?.showGlobalToast?.('AI 引擎与省费设置已保存');
     } catch (err) {
       window.AiCore?.showGlobalToast?.(`保存失败：${err.message}`, true);
     }
@@ -414,6 +440,8 @@
           message: clean,
           model,
           attachData,
+          contextScope: attachData ? state.contextScope : undefined,
+          economy: state.config?.ai_chat_economy !== false,
           stream: true,
         }),
         signal: state.abortCtrl.signal,
@@ -445,6 +473,13 @@
               asstMsg.provider = payload.provider || '';
               asstMsg.model = payload.model || '';
               asstMsg.fallbackFrom = payload.fallbackFrom || '';
+              if (payload.dailyUsage) {
+                if (state.config) state.config.dailyUsage = payload.dailyUsage;
+                renderDailyUsagePill(payload.dailyUsage);
+              }
+              if (payload.fallbackReason && payload.fallbackFrom) {
+                window.AiCore?.showGlobalToast?.(payload.fallbackReason);
+              }
             } else if (curEvent === 'delta') {
               asstMsg.content += payload.text || '';
               renderMessages();
@@ -452,6 +487,10 @@
               asstMsg.provider = payload.provider || asstMsg.provider;
               asstMsg.model = payload.model || asstMsg.model;
               asstMsg.fallbackFrom = payload.fallbackFrom || asstMsg.fallbackFrom;
+              if (payload.dailyUsage) {
+                if (state.config) state.config.dailyUsage = payload.dailyUsage;
+                renderDailyUsagePill(payload.dailyUsage);
+              }
               renderMessages();
             } else if (curEvent === 'error') {
               asstMsg.content += `\n\n[错误] ${payload.error || '生成失败'}`;
@@ -604,7 +643,7 @@
             status: 'open',
             context_view: window.AiCore?.getCurrentContextLabel?.() || '快记',
             viewport: `${window.innerWidth}×${window.innerHeight}`,
-            app_version: window.AiCore?.APP_VERSION || 'v22',
+            app_version: window.AiCore?.APP_VERSION || 'v23',
           },
         }, { label: '快记反馈' });
       } else {
@@ -697,14 +736,40 @@
     if (els.aicStopBtn) {
       els.aicStopBtn.addEventListener('click', () => { state.abortCtrl?.abort?.(); });
     }
+    if (els.aicAttachData) {
+      els.aicAttachData.addEventListener('change', () => {
+        if (els.aicCtxScopes) els.aicCtxScopes.hidden = !els.aicAttachData.checked;
+      });
+    }
+    if (els.aicCtxScopes) {
+      els.aicCtxScopes.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ctx-scope]');
+        if (!btn) return;
+        state.contextScope = btn.dataset.ctxScope || 'portfolio';
+        els.aicCtxScopes.querySelectorAll('[data-ctx-scope]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    }
     if (els.aicQuickChips) {
       els.aicQuickChips.addEventListener('click', (e) => {
         const b = e.target.closest('[data-qprompt]');
         if (!b) return;
         if (els.aicAttachData) els.aicAttachData.checked = true;
+        if (b.dataset.qscope) {
+          state.contextScope = b.dataset.qscope;
+          if (els.aicCtxScopes) {
+            els.aicCtxScopes.hidden = false;
+            els.aicCtxScopes.querySelectorAll('[data-ctx-scope]').forEach((x) => x.classList.toggle('active', x.dataset.ctxScope === state.contextScope));
+          }
+        }
         sendChatMessage(b.dataset.qprompt);
       });
     }
+    window.addEventListener('aiweb:ai-usage-updated', (ev) => {
+      if (ev?.detail) {
+        if (state.config) state.config.dailyUsage = ev.detail;
+        renderDailyUsagePill(ev.detail);
+      }
+    });
     if (els.aicMessages) {
       els.aicMessages.addEventListener('click', (e) => {
         const cp = e.target.closest('.md-copy-btn');

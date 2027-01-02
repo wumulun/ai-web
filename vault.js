@@ -18,12 +18,13 @@
   const DEFAULT_API_URL = 'https://43.134.213.133';
 
   function resolveInitialApiUrl() {
+    if (window.AiCore?.resolveApiUrl) return window.AiCore.resolveApiUrl();
     try {
+      const route = localStorage.getItem('aiweb_api_route_v1');
+      if (route === 'cf') return LEGACY_WORKERS_URL;
+      if (route === 'hk') return DEFAULT_API_URL;
       const saved = (localStorage.getItem(STORAGE_API_URL) || '').trim().replace(/\/+$/, '');
-      if (!saved || saved === LEGACY_WORKERS_URL) {
-        if (saved === LEGACY_WORKERS_URL) localStorage.setItem(STORAGE_API_URL, DEFAULT_API_URL);
-        return DEFAULT_API_URL;
-      }
+      if (!saved) return DEFAULT_API_URL;
       return saved;
     } catch (_) {
       return DEFAULT_API_URL;
@@ -1487,6 +1488,11 @@
 
     window.addEventListener('aiweb:auth-expired', (ev) => lockVault(ev?.detail?.message || '会话已过期，请重新解锁'));
     window.addEventListener('aiweb:sync-flushed', () => { if (state.mode === 'cloud') loadSnapshot().catch(() => {}); });
+    window.addEventListener('aiweb:api-route-changed', (ev) => {
+      const nextUrl = ev?.detail?.url || resolveInitialApiUrl();
+      state.apiUrl = nextUrl;
+      if (els['vault-api-url']) els['vault-api-url'].value = nextUrl;
+    });
   }
 
   async function activate() {

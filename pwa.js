@@ -145,9 +145,23 @@
     },
   };
 
+  function lockPortraitIfStandalone() {
+    if (!isStandalone()) return;
+    try {
+      const p = screen.orientation?.lock?.('portrait-primary');
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {
+      // Silently ignore on unsupported browsers / desktop
+    }
+  }
+
   registerServiceWorker();
   window.addEventListener('DOMContentLoaded', () => {
     syncThemeColorMeta();
     initInstallUI();
+    lockPortraitIfStandalone();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') lockPortraitIfStandalone();
   });
 })();
